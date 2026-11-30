@@ -77,7 +77,12 @@ export async function loadTranscript(
 	return saved ? { source: "note", transcript: saved } : null;
 }
 
-async function readNote({ vault, file, speakerTemplate }: SavedNote): Promise<Transcript | null> {
+/** The transcript in the episode's saved note, or null when the note holds none. */
+export async function readNote({
+	vault,
+	file,
+	speakerTemplate,
+}: SavedNote): Promise<Transcript | null> {
 	const parsed = parseTranscriptNote(await vault.cachedRead(file), speakerTemplate);
 	if (!parsed) return null;
 	return parsed.kind === "timed"

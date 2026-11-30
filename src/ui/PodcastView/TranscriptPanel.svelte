@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick, untrack } from "svelte";
+	import type { TFile } from "obsidian";
 	import type { Episode } from "src/types/Episode";
 	import { formatDuration } from "src/utility/formatDuration";
 	import { isLocalFile } from "src/utility/isLocalFile";
@@ -16,6 +17,8 @@
 		foldCase,
 		lineAt,
 		loadTranscript,
+		readNote,
+		type SavedNote,
 		type ShownTranscript,
 	} from "./transcript";
 
@@ -90,7 +93,7 @@
 			path === undefined
 				? undefined
 				: app.vault.on("modify", (file) => {
-						if (file.path === path) show(target);
+						if (file.path === path) reread(target);
 					});
 		return () => {
 			if (edited) app.vault.offref(edited);
@@ -130,14 +133,7 @@
 			return;
 		}
 		const { signal } = (controller = new AbortController());
-		const saved = note
-			? {
-					vault: app.vault,
-					file: note,
-					speakerTemplate: $settings.transcript.diarization.speakerTemplate,
-				}
-			: undefined;
-		loadTranscript(feeds, target, signal, saved).then(
+		loadTranscript(feeds, target, signal, note ? saved(note) : undefined).then(
 			(shown) => {
 				if (!signal.aborted) load = shown ? { kind: "ready", ...shown } : { kind: "none" };
 			},
@@ -145,6 +141,35 @@
 				if (!signal.aborted) load = { kind: "error" };
 			},
 		);
+	}
+
+	/**
+	 * Reads the edited note again. The feed's answer is the same as before, so a feed whose
+	 * transcript failed is not asked again on every save, and a feed's transcript stays.
+	 */
+	function reread(target: Episode) {
+		if (!note || load.kind === "loading" || (load.kind === "ready" && load.source === "feed"))
+			return;
+		controller.abort();
+		const { signal } = (controller = new AbortController());
+		readNote(saved(note)).then(
+			(transcript) => {
+				if (signal.aborted) return;
+				if (transcript) load = { kind: "ready", source: "note", transcript };
+				else show(target);
+			},
+			() => {
+				if (!signal.aborted) load = { kind: "error" };
+			},
+		);
+	}
+
+	function saved(file: TFile): SavedNote {
+		return {
+			vault: app.vault,
+			file,
+			speakerTemplate: $settings.transcript.diarization.speakerTemplate,
+		};
 	}
 
 	function seek(time: number) {

@@ -742,6 +742,23 @@ describe("a saved transcript note", () => {
 		expect(listeners.size).toBe(0);
 	});
 
+	test("shows an edit without asking the feed again when the note stands in for a failed feed", async () => {
+		fetchTextMock.mockRejectedValue(new NetworkError("unexpected-status", 500));
+		const played = episodeOf([VTT_LINK]);
+		const { saved, notes, modify } = noteSavedBefore(played, NOTE);
+		await openTranscript(played, 0);
+		await transcript();
+		const fetches = fetchTextMock.mock.calls.length;
+		const loads = loadFeed.mock.calls.length;
+
+		notes.set(saved.path, { file: saved, text: NOTE.replace("Field Notes\\.", "edited.") });
+		modify(saved);
+
+		await vi.waitFor(() => expect(rows()[0]).toBe("Maya Lind 0:00 Welcome back to edited."));
+		expect(fetchTextMock).toHaveBeenCalledTimes(fetches);
+		expect(loadFeed).toHaveBeenCalledTimes(loads);
+	});
+
 	test("stands in for a feed transcript that did not load, also offline", async () => {
 		fetchTextMock.mockRejectedValue(new NetworkError("unexpected-status", 500));
 		const played = episodeOf([VTT_LINK]);
@@ -754,14 +771,30 @@ describe("a saved transcript note", () => {
 		expect(within(heading()).getByText("Saved note")).toBeVisible();
 	});
 
-	test("gives way to the transcript the feed publishes", async () => {
+	test("gives way to the transcript the feed publishes, also once the note is edited", async () => {
 		const played = episodeOf([VTT_LINK]);
-		const { vault } = noteSavedBefore(played, NOTE);
+		const { vault, saved, modify } = noteSavedBefore(played, NOTE);
 		await openTranscript(played, 0);
 		await transcript();
+
+		modify(saved);
+		await tick();
 
 		expect(rows()).toHaveLength(LINES.length);
 		expect(within(heading()).getByText("Feed transcript")).toBeVisible();
 		expect(vault.cachedRead).not.toHaveBeenCalled();
+	});
+
+	test("a note edited down to no text shows no transcript", async () => {
+		const played = episodeOf([]);
+		const { saved, notes, modify } = noteSavedBefore(played, NOTE);
+		await openTranscript(played, 0);
+		await transcript();
+
+		notes.set(saved.path, { file: saved, text: "# Episode\n" });
+		modify(saved);
+
+		await screen.findByText("No transcript in this feed");
+		expect(button("Open note")).toBeVisible();
 	});
 });
