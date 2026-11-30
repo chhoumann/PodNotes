@@ -6,6 +6,7 @@ import {
 	closePopoutAndReload,
 	dismissNotices,
 	moveViewToPopout,
+	revealInFileExplorer,
 	runCommand,
 	placePodNotes,
 	setOffline,
@@ -22,6 +23,7 @@ import {
 	type FixtureServer,
 	pubDate,
 	startFixtureServer,
+	wav,
 } from "./journey/fixtures";
 import {
 	readVaultText,
@@ -516,6 +518,82 @@ describe("transcript journeys", () => {
 		expect(await readVaultText(obsidian, sandbox.path(NOTE_PATH))).toBe(saved);
 		expect(server.requests().length, "no request").toBe(requests);
 	});
+
+	test("a local file's saved transcript note shows in the panel, plays from a tapped line, and shows an edit", async () => {
+		const context = getContext();
+		const { obsidian, sandbox } = context;
+		await seedLibrary(context, null);
+		await placePodNotes(obsidian, { sidebar: 820 });
+		await obsidian.plugin("file-explorer").enable({ filter: "core" });
+		const audioPath = sandbox.path("Local Note.wav");
+		const notePath = sandbox.path("Transcripts/local file/Local Note.md");
+		const stamp = (seconds: number, label: string) =>
+			`[${label}](obsidian://podnotes?episodeName=Local%20Note&time=${seconds})`;
+		const note = (last: string) =>
+			[
+				"---\ntags: [transcript]\n---\n# Local Note\n\nPodcast: local file\nDate: 2026-11-30",
+				`${stamp(0.5, "00:00:00")} **Maya:** Welcome to the \\#local note.`,
+				`${stamp(10.5, "00:00:10")} **Ana:** Every room holds one idea.`,
+				`${stamp(20.25, "00:00:20")} **Ana:** ${last}`,
+			].join("\n\n");
+		await writeVaultFile(obsidian, audioPath, wav(30));
+		await writeVaultFile(obsidian, notePath, note("Walk the palace again."));
+
+		await revealInFileExplorer(obsidian, audioPath);
+		await click(obsidian, ui.fileExplorerItem(audioPath), { button: "right" });
+		await click(obsidian, ui.menuItem("Play with PodNotes"));
+		await waitForPlayback(
+			obsidian,
+			(playback) => playback.episode?.title === "Local Note" && playback.seconds > 0,
+			"the local file playing",
+		);
+		await click(obsidian, ui.playbackToggle);
+		await waitForPlayback(obsidian, (playback) => !playback.playing, "paused");
+		if (!(await isShown(obsidian, ui.fullPlayer))) await click(obsidian, ui.openPlayer);
+		await waitUntilShown(obsidian, ui.fullPlayer);
+		await click(obsidian, ui.playerPanel("Transcript"));
+
+		const lines = [
+			"Welcome to the #local note.",
+			"Every room holds one idea.",
+			"Walk the palace again.",
+		];
+		expect(
+			(
+				await eventually(
+					obsidian,
+					shownTranscript,
+					{ lines, current: lines[0], hit: null, marks: [] },
+					15_000,
+				)
+			).lines,
+		).toEqual(lines);
+		expect(
+			await obsidian.dev.evalJson<string>(
+				`document.querySelector(${jsLiteral(`${PLAYER_VIEW} section.pn-player .pn-panel-head`)}).textContent.replace(/\\s+/g, " ").trim()`,
+			),
+		).toBe("Saved note Open note");
+
+		await click(obsidian, line(lines[2]));
+		await waitForPlayback(
+			obsidian,
+			(playback) => playback.playing && playback.seconds >= 20.25 && playback.seconds < 24,
+			"playing from the tapped line",
+		);
+		expect((await shownTranscript()).current).toBe(lines[2]);
+		await click(obsidian, ui.playbackToggle);
+		await waitForPlayback(obsidian, (playback) => !playback.playing, "paused");
+
+		await obsidian.dev.evalJsonAsync(`(async () => {
+			const file = app.vault.getFileByPath(${jsLiteral(notePath)});
+			await app.vault.modify(file, ${jsLiteral(note("Then a week later."))});
+			return true;
+		})()`);
+		const edited = [...lines.slice(0, 2), "Then a week later."];
+		expect(
+			await eventually(obsidian, async () => (await shownTranscript()).lines, edited),
+		).toEqual(edited);
+	}, 120_000);
 
 	test("in the main area, a note PodNotes opens goes beside the view, which stays in sight, and in a sidebar to the main area", async () => {
 		const context = getContext();

@@ -1,3 +1,4 @@
+import { TFile } from "obsidian";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ParsedEpisodeDocument, TranscriptLink } from "src/parser/feedDocumentParser";
 import { FeedRepository } from "src/services/FeedRepository";
@@ -79,8 +80,10 @@ describe("loadTranscript", () => {
 		const { feeds } = repository([item]);
 		fetchTextMock.mockResolvedValue(transcriptFixture("buzzcast.json"));
 
-		const transcript = await loadTranscript(feeds, played, signal);
+		const shown = await loadTranscript(feeds, played, signal);
+		const transcript = shown?.transcript;
 
+		expect(shown?.source).toBe("feed");
 		expect(transcript?.kind).toBe("timed");
 		expect(transcript?.lines.slice(0, 3)).toEqual([
 			{
@@ -106,8 +109,11 @@ describe("loadTranscript", () => {
 		fetchTextMock.mockResolvedValue("First paragraph.\n\nSecond paragraph.");
 
 		await expect(loadTranscript(feeds, played, signal)).resolves.toEqual({
-			kind: "untimed",
-			lines: [{ text: "First paragraph." }, { text: "Second paragraph." }],
+			source: "feed",
+			transcript: {
+				kind: "untimed",
+				lines: [{ text: "First paragraph." }, { text: "Second paragraph." }],
+			},
 		});
 	});
 
@@ -130,7 +136,7 @@ describe("loadTranscript", () => {
 		fetchTextMock.mockResolvedValue(vtt("Only line."));
 
 		const loaded = await loadTranscript(feeds, first.played, signal);
-		expect(cachedTranscript(first.played)).toBe(loaded);
+		expect(cachedTranscript(first.played)).toBe(loaded?.transcript);
 		await loadTranscript(feeds, second.played, signal);
 
 		expect(cachedTranscript(first.played)).toBeUndefined();
@@ -149,8 +155,11 @@ describe("loadTranscript", () => {
 		expect(cachedTranscript(played)).toBeUndefined();
 
 		await expect(loadTranscript(feeds, played, signal)).resolves.toEqual({
-			kind: "timed",
-			lines: [{ start: 0, end: 1, speaker: undefined, text: "Back again." }],
+			source: "feed",
+			transcript: {
+				kind: "timed",
+				lines: [{ start: 0, end: 1, speaker: undefined, text: "Back again." }],
+			},
 		});
 		expect(fetchTextMock).toHaveBeenCalledTimes(2);
 	});
@@ -168,7 +177,7 @@ describe("loadTranscript", () => {
 		load.mockResolvedValueOnce({ feed: { title: "Show" }, episodes: [item] });
 		fetchTextMock.mockResolvedValue(vtt("Found once the feed loads."));
 		await expect(loadTranscript(feeds, played, signal)).resolves.toMatchObject({
-			kind: "timed",
+			transcript: { kind: "timed" },
 		});
 	});
 
@@ -215,7 +224,7 @@ describe("loadTranscript", () => {
 		const shown = await loadTranscript(feeds, played, signal);
 
 		expect(fetchTextMock).toHaveBeenCalledWith(captions, expect.anything());
-		expect(shown).toEqual({
+		expect(shown?.transcript).toEqual({
 			kind: "timed",
 			lines: [
 				{
@@ -238,7 +247,77 @@ describe("loadTranscript", () => {
 
 		fetchTextMock.mockResolvedValue(vtt("Found once the feed loads."));
 		await expect(loadTranscript(feeds, played, signal)).resolves.toMatchObject({
-			kind: "timed",
+			transcript: { kind: "timed" },
 		});
+	});
+});
+
+describe("loadTranscript with a saved transcript note", () => {
+	const NOTE = "# Episode\n\n[00:00:03](obsidian://podnotes?time=3.5) **Host:** From the note.";
+	const saved = (text = NOTE) => {
+		const cachedRead = vi.fn(async (_file: TFile) => text);
+		const file = Object.assign(new TFile(), { path: "Transcripts/Episode.md" });
+		return { cachedRead, note: { vault: { cachedRead }, file, speakerTemplate: "" } };
+	};
+	const fromNote = {
+		source: "note",
+		transcript: {
+			kind: "timed",
+			lines: [{ start: 3.5, speaker: "Host", text: "From the note." }],
+		},
+	};
+
+	test("shows the feed's transcript first, without reading the note", async () => {
+		const { item, played } = episode(20, [{ url: "20.vtt", type: "text/vtt" }]);
+		const { feeds } = repository([item]);
+		fetchTextMock.mockResolvedValue(vtt("From the feed."));
+		const { cachedRead, note } = saved();
+
+		const shown = await loadTranscript(feeds, played, signal, note);
+
+		expect(shown).toMatchObject({ source: "feed", transcript: { kind: "timed" } });
+		expect(cachedRead).not.toHaveBeenCalled();
+	});
+
+	test("reads the note when the feed publishes none, and reads it again each time", async () => {
+		const { item, played } = episode(21);
+		const { feeds } = repository([item]);
+		const { cachedRead, note } = saved();
+
+		await expect(loadTranscript(feeds, played, signal, note)).resolves.toEqual(fromNote);
+		cachedRead.mockResolvedValue(NOTE.replace("From the note.", "Edited."));
+		const edited = await loadTranscript(feeds, played, signal, note);
+
+		expect(edited?.transcript.lines).toEqual([
+			{ start: 3.5, speaker: "Host", text: "Edited." },
+		]);
+		expect(cachedRead).toHaveBeenCalledTimes(2);
+		expect(cachedTranscript(played), "the feed's none stays cached").toBeNull();
+	});
+
+	test("reads the note when the feed's transcript did not load", async () => {
+		const { item, played } = episode(22, [{ url: "22.vtt", type: "text/vtt" }]);
+		const { feeds } = repository([item]);
+		fetchTextMock.mockRejectedValue(new NetworkError("unexpected-status", 500));
+
+		await expect(loadTranscript(feeds, played, signal, saved().note)).resolves.toEqual(
+			fromNote,
+		);
+		await expect(loadTranscript(feeds, played, signal, saved("# Empty").note)).rejects.toThrow(
+			"The published transcript could not be fetched",
+		);
+	});
+
+	test("an untimed note is its paragraphs, and an empty note is no transcript", async () => {
+		const { item, played } = episode(23);
+		const { feeds } = repository([item]);
+
+		await expect(
+			loadTranscript(feeds, played, signal, saved("One.\n\nTwo.").note),
+		).resolves.toEqual({
+			source: "note",
+			transcript: { kind: "untimed", lines: [{ text: "One." }, { text: "Two." }] },
+		});
+		await expect(loadTranscript(feeds, played, signal, saved("").note)).resolves.toBeNull();
 	});
 });

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { tick } from "svelte";
+	import { tick, untrack } from "svelte";
+	import type { TFile } from "obsidian";
 	import type { Episode } from "src/types/Episode";
 	import { formatDuration } from "src/utility/formatDuration";
 	import { isLocalFile } from "src/utility/isLocalFile";
@@ -16,14 +17,16 @@
 		foldCase,
 		lineAt,
 		loadTranscript,
-		type Transcript,
+		readNote,
+		type SavedNote,
+		type ShownTranscript,
 	} from "./transcript";
 
 	type Load =
 		| { kind: "loading" }
 		| { kind: "error" }
 		| { kind: "none" }
-		| { kind: "ready"; transcript: Transcript };
+		| ({ kind: "ready" } & ShownTranscript);
 	type Line = { readonly start?: number; readonly speaker?: string; readonly text: string };
 
 	let {
@@ -67,17 +70,35 @@
 		void $rowHasNote;
 		return transcriptNote(app.vault, $settings, episode);
 	});
+	const notePath = $derived(note?.path);
 	const choice = $derived(transcriptionChoice($settings));
 	const provider = $derived(choice.server ? "your server" : choice.label);
 	// PodNotes cannot tell whether the user's own server charges.
 	const paid = $derived(!choice.server);
 
 	$effect(() => {
+		void episode;
 		finding = false;
 		query = "";
 		following = true;
-		show(episode);
-		return () => controller.abort();
+		load = { kind: "loading" };
+	});
+
+	// The note's lines show while the feed has none, so a note saved, moved or edited shows anew.
+	$effect(() => {
+		const target = episode;
+		const path = notePath;
+		untrack(() => show(target));
+		const edited =
+			path === undefined
+				? undefined
+				: app.vault.on("modify", (file) => {
+						if (file.path === path) reread(target);
+					});
+		return () => {
+			if (edited) app.vault.offref(edited);
+			controller.abort();
+		};
 	});
 
 	$effect(() => {
@@ -99,24 +120,56 @@
 		return () => scroller.removeEventListener("scroll", scrolled);
 	});
 
+	/** Loads the episode's transcript, and shows what is on screen until it has. */
 	function show(target: Episode) {
 		controller.abort();
 		const cached = cachedTranscript(target);
-		if (cached !== undefined) {
-			load = cached ? { kind: "ready", transcript: cached } : { kind: "none" };
+		if (cached) {
+			load = { kind: "ready", source: "feed", transcript: cached };
 			return;
 		}
-		load = { kind: "loading" };
+		if (cached === null && !note) {
+			load = { kind: "none" };
+			return;
+		}
 		const { signal } = (controller = new AbortController());
-		loadTranscript(feeds, target, signal).then(
-			(transcript) => {
-				if (!signal.aborted)
-					load = transcript ? { kind: "ready", transcript } : { kind: "none" };
+		loadTranscript(feeds, target, signal, note ? saved(note) : undefined).then(
+			(shown) => {
+				if (!signal.aborted) load = shown ? { kind: "ready", ...shown } : { kind: "none" };
 			},
 			() => {
 				if (!signal.aborted) load = { kind: "error" };
 			},
 		);
+	}
+
+	/**
+	 * Reads the edited note again. The feed's answer is the same as before, so a feed whose
+	 * transcript failed is not asked again on every save, and a feed's transcript stays.
+	 */
+	function reread(target: Episode) {
+		if (!note || load.kind === "loading" || (load.kind === "ready" && load.source === "feed"))
+			return;
+		controller.abort();
+		const { signal } = (controller = new AbortController());
+		readNote(saved(note)).then(
+			(transcript) => {
+				if (signal.aborted) return;
+				if (transcript) load = { kind: "ready", source: "note", transcript };
+				else show(target);
+			},
+			() => {
+				if (!signal.aborted) load = { kind: "error" };
+			},
+		);
+	}
+
+	function saved(file: TFile): SavedNote {
+		return {
+			vault: app.vault,
+			file,
+			speakerTemplate: $settings.transcript.diarization.speakerTemplate,
+		};
 	}
 
 	function seek(time: number) {
@@ -176,7 +229,13 @@
 							: "No transcript in this feed"}</span
 				>
 				{#if failed}
-					<button type="button" class="pn-btn" onclick={() => show(episode)}>Retry</button
+					<button
+						type="button"
+						class="pn-btn"
+						onclick={() => {
+							load = { kind: "loading" };
+							show(episode);
+						}}>Retry</button
 					>
 				{/if}
 				{#if note}
@@ -256,9 +315,14 @@
 			{@attach icon("x")}
 		></button>
 	{:else}
-		<span class="pn-tx-icon" {@attach icon("rss")}></span>
-		<span>Feed transcript</span>
-		<span class="pn-tag">Free</span>
+		{#if load.kind === "ready" && load.source === "note"}
+			<span class="pn-tx-icon" {@attach icon("file-text")}></span>
+			<span>Saved note</span>
+		{:else}
+			<span class="pn-tx-icon" {@attach icon("rss")}></span>
+			<span>Feed transcript</span>
+			<span class="pn-tag">Free</span>
+		{/if}
 		<span class="pn-spacer"></span>
 		<button
 			type="button"

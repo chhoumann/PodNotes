@@ -1,21 +1,20 @@
+import type { TFile, Vault } from "obsidian";
 import { get } from "svelte/store";
 import type { FeedRepository } from "src/services/FeedRepository";
 import {
 	fetchPublishedTranscript,
 	findPublishedTranscript,
 } from "src/services/publishedTranscript";
-import {
-	type GroupLimits,
-	groupCues,
-	type TranscriptParagraph,
-} from "src/services/publishedTranscript/render";
+import { parseTranscriptNote } from "src/services/publishedTranscript/note";
+import type { TranscriptCue } from "src/services/publishedTranscript/parse";
+import { type GroupLimits, groupCues } from "src/services/publishedTranscript/render";
 import type { Episode } from "src/types/Episode";
 import { getEpisodeKey } from "src/utility/episodeKey";
 
 const SENTENCES: GroupLimits = { soft: 5, hard: 30 };
 
 export type Transcript =
-	| { readonly kind: "timed"; readonly lines: readonly TranscriptParagraph[] }
+	| { readonly kind: "timed"; readonly lines: readonly TranscriptCue[] }
 	| { readonly kind: "untimed"; readonly lines: readonly { readonly text: string }[] };
 
 /** The last line that starts at or before `time`, or -1 before the first. */
@@ -33,6 +32,19 @@ export function foldCase(text: string): string {
 	return text.replace(/\u0130/g, "i").toLowerCase();
 }
 
+/** A transcript and where it came from: the episode's feed, or its saved transcript note. */
+export interface ShownTranscript {
+	readonly source: "feed" | "note";
+	readonly transcript: Transcript;
+}
+
+/** The episode's transcript note, which the panel reads when the feed has no transcript. */
+export interface SavedNote {
+	readonly vault: Pick<Vault, "cachedRead">;
+	readonly file: TFile;
+	readonly speakerTemplate: string;
+}
+
 let cached: { key: string; transcript: Transcript | null } | undefined;
 
 /** Undefined when not cached; null when the episode's feed publishes no transcript. */
@@ -41,10 +53,45 @@ export function cachedTranscript(episode: Episode): Transcript | null | undefine
 }
 
 /**
- * The episode's published transcript as lines, or null when its feed publishes none. Caches
- * the result, and throws when the transcript or the feed could not be read.
+ * The transcript the episode's feed publishes, or else the one in its saved note, or null when
+ * neither has one. Throws when the feed's could not be read and the note has none. Only the
+ * feed's is cached: Obsidian caches the note, and the note changes when it is edited.
  */
 export async function loadTranscript(
+	feeds: FeedRepository,
+	episode: Episode,
+	signal: AbortSignal,
+	note?: SavedNote,
+): Promise<ShownTranscript | null> {
+	let feed: Transcript | null;
+	try {
+		const known = cachedTranscript(episode);
+		feed = known === undefined ? await loadFeedTranscript(feeds, episode, signal) : known;
+	} catch (error) {
+		const saved = note && (await readNote(note));
+		if (saved) return { source: "note", transcript: saved };
+		throw error;
+	}
+	if (feed) return { source: "feed", transcript: feed };
+	const saved = note && (await readNote(note));
+	return saved ? { source: "note", transcript: saved } : null;
+}
+
+/** The transcript in the episode's saved note, or null when the note holds none. */
+export async function readNote({
+	vault,
+	file,
+	speakerTemplate,
+}: SavedNote): Promise<Transcript | null> {
+	const parsed = parseTranscriptNote(await vault.cachedRead(file), speakerTemplate);
+	if (!parsed) return null;
+	return parsed.kind === "timed"
+		? { kind: "timed", lines: parsed.cues }
+		: { kind: "untimed", lines: parsed.paragraphs.map((text) => ({ text })) };
+}
+
+/** The episode's published transcript as lines, or null when its feed publishes none. */
+async function loadFeedTranscript(
 	feeds: FeedRepository,
 	episode: Episode,
 	signal: AbortSignal,
