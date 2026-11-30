@@ -20,19 +20,19 @@ function check(name: string, contents: string | Buffer) {
 
 describe("bundle budget CLI", () => {
 	it("allows the raw budget boundary and rejects one extra byte", () => {
-		expect(check("boundary.js", "a".repeat(333_899)).status).toBe(0);
-		const result = check("over.js", "a".repeat(333_900));
+		expect(check("boundary.js", "a".repeat(336_387)).status).toBe(0);
+		const result = check("over.js", "a".repeat(336_388));
 		expect(result.status).toBe(1);
-		expect(result.stdout).toContain("budget 333899 bytes; OVER by 1 bytes");
+		expect(result.stdout).toContain("budget 336387 bytes; OVER by 1 bytes");
 	});
 
 	it("rejects gzip growth even when raw bytes fit", () => {
-		const result = check("gzip.js", randomBytes(110_000));
+		const result = check("gzip.js", randomBytes(111_000));
 		expect(result.status).toBe(1);
 		expect(result.stdout).toMatch(
-			/gzip \(level 9\): \d+ bytes; budget 109091 bytes; OVER by \d+ bytes/,
+			/gzip \(level 9\): \d+ bytes; budget 110129 bytes; OVER by \d+ bytes/,
 		);
-		expect(result.stdout).toContain("budget 333899 bytes; 223899 bytes remaining");
+		expect(result.stdout).toContain("budget 336387 bytes; 225387 bytes remaining");
 	});
 
 	it("fails on absent or empty artifacts instead of reporting a small build", () => {
