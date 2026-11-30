@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { tick } from "svelte";
+	import { tick, untrack } from "svelte";
 	import type { Episode } from "src/types/Episode";
 	import { formatDuration } from "src/utility/formatDuration";
 	import { isLocalFile } from "src/utility/isLocalFile";
@@ -16,14 +16,14 @@
 		foldCase,
 		lineAt,
 		loadTranscript,
-		type Transcript,
+		type ShownTranscript,
 	} from "./transcript";
 
 	type Load =
 		| { kind: "loading" }
 		| { kind: "error" }
 		| { kind: "none" }
-		| { kind: "ready"; transcript: Transcript };
+		| ({ kind: "ready" } & ShownTranscript);
 	type Line = { readonly start?: number; readonly speaker?: string; readonly text: string };
 
 	let {
@@ -67,17 +67,35 @@
 		void $rowHasNote;
 		return transcriptNote(app.vault, $settings, episode);
 	});
+	const notePath = $derived(note?.path);
 	const choice = $derived(transcriptionChoice($settings));
 	const provider = $derived(choice.server ? "your server" : choice.label);
 	// PodNotes cannot tell whether the user's own server charges.
 	const paid = $derived(!choice.server);
 
 	$effect(() => {
+		void episode;
 		finding = false;
 		query = "";
 		following = true;
-		show(episode);
-		return () => controller.abort();
+		load = { kind: "loading" };
+	});
+
+	// The note's lines show while the feed has none, so a note saved, moved or edited shows anew.
+	$effect(() => {
+		const target = episode;
+		const path = notePath;
+		untrack(() => show(target));
+		const edited =
+			path === undefined
+				? undefined
+				: app.vault.on("modify", (file) => {
+						if (file.path === path) show(target);
+					});
+		return () => {
+			if (edited) app.vault.offref(edited);
+			controller.abort();
+		};
 	});
 
 	$effect(() => {
@@ -99,19 +117,29 @@
 		return () => scroller.removeEventListener("scroll", scrolled);
 	});
 
+	/** Loads the episode's transcript, and shows what is on screen until it has. */
 	function show(target: Episode) {
 		controller.abort();
 		const cached = cachedTranscript(target);
-		if (cached !== undefined) {
-			load = cached ? { kind: "ready", transcript: cached } : { kind: "none" };
+		if (cached) {
+			load = { kind: "ready", source: "feed", transcript: cached };
 			return;
 		}
-		load = { kind: "loading" };
+		if (cached === null && !note) {
+			load = { kind: "none" };
+			return;
+		}
 		const { signal } = (controller = new AbortController());
-		loadTranscript(feeds, target, signal).then(
-			(transcript) => {
-				if (!signal.aborted)
-					load = transcript ? { kind: "ready", transcript } : { kind: "none" };
+		const saved = note
+			? {
+					vault: app.vault,
+					file: note,
+					speakerTemplate: $settings.transcript.diarization.speakerTemplate,
+				}
+			: undefined;
+		loadTranscript(feeds, target, signal, saved).then(
+			(shown) => {
+				if (!signal.aborted) load = shown ? { kind: "ready", ...shown } : { kind: "none" };
 			},
 			() => {
 				if (!signal.aborted) load = { kind: "error" };
@@ -176,7 +204,13 @@
 							: "No transcript in this feed"}</span
 				>
 				{#if failed}
-					<button type="button" class="pn-btn" onclick={() => show(episode)}>Retry</button
+					<button
+						type="button"
+						class="pn-btn"
+						onclick={() => {
+							load = { kind: "loading" };
+							show(episode);
+						}}>Retry</button
 					>
 				{/if}
 				{#if note}
@@ -256,9 +290,14 @@
 			{@attach icon("x")}
 		></button>
 	{:else}
-		<span class="pn-tx-icon" {@attach icon("rss")}></span>
-		<span>Feed transcript</span>
-		<span class="pn-tag">Free</span>
+		{#if load.kind === "ready" && load.source === "note"}
+			<span class="pn-tx-icon" {@attach icon("file-text")}></span>
+			<span>Saved note</span>
+		{:else}
+			<span class="pn-tx-icon" {@attach icon("rss")}></span>
+			<span>Feed transcript</span>
+			<span class="pn-tag">Free</span>
+		{/if}
 		<span class="pn-spacer"></span>
 		<button
 			type="button"

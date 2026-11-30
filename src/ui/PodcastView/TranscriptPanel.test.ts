@@ -130,18 +130,37 @@ async function openTranscript(played: Episode, time = 0, width = 320) {
 	return result;
 }
 
+/** A vault of notes and their text, which tells its listeners when a note is edited. */
+function vaultOf(notes: Map<string, { file: TFile; text: string }>) {
+	type Listener = { name: string; callback(file: TFile): void };
+	const listeners = new Set<Listener>();
+	const vault = {
+		getFileByPath: (path: string) => notes.get(path)?.file ?? null,
+		cachedRead: vi.fn(async (file: TFile) => notes.get(file.path)?.text ?? ""),
+		on: (name: string, callback: (file: TFile) => void): Listener => {
+			const listener = { name, callback };
+			listeners.add(listener);
+			return listener;
+		},
+		offref: (listener: Listener) => listeners.delete(listener),
+	};
+	Object.assign(services.app, { vault });
+	const openFile = vi.fn((_file: TFile) => {});
+	Object.assign(services.app.workspace, { getLeaf: vi.fn(() => ({ openFile })) });
+	const modify = (file: TFile) => {
+		for (const { name, callback } of listeners) if (name === "modify") callback(file);
+	};
+	return { vault, listeners, openFile, modify };
+}
+
 /** A transcript note saved before for `played`, and the spy that opens a note. */
-function noteSavedBefore(played: Episode) {
+function noteSavedBefore(played: Episode, text = "") {
 	const { settings } = get(plugin);
 	settings.transcript.path = "Transcripts/{{title}}.md";
 	plugin.set(get(plugin));
 	const saved = Object.assign(new TFile(), { path: `Transcripts/${played.title}.md` });
-	Object.assign(services.app, {
-		vault: { getFileByPath: (path: string) => (path === saved.path ? saved : null) },
-	});
-	const openFile = vi.fn((_file: TFile) => {});
-	Object.assign(services.app.workspace, { getLeaf: vi.fn(() => ({ openFile })) });
-	return { saved, openFile };
+	const notes = new Map([[saved.path, { file: saved, text }]]);
+	return { saved, notes, ...vaultOf(notes) };
 }
 
 async function at(time: number) {
@@ -395,17 +414,13 @@ describe("a published transcript", () => {
 		const { settings } = get(plugin);
 		settings.transcript.path = "Transcripts/{{title}}.md";
 		plugin.set(get(plugin));
-		const notes = new Map<string, TFile>();
+		const notes = new Map<string, { file: TFile; text: string }>();
 		const note = (folder: string, { title }: Episode) =>
 			Object.assign(new TFile(), { path: `${folder}/${title}.md` });
-		Object.assign(services.app, {
-			vault: { getFileByPath: (path: string) => notes.get(path) ?? null },
-		});
-		const openFile = vi.fn((_file: TFile) => {});
-		Object.assign(services.app.workspace, { getLeaf: vi.fn(() => ({ openFile })) });
+		const { openFile } = vaultOf(notes);
 		const played = episodeOf([VTT_LINK]);
 		const saved = note("Transcripts", played);
-		notes.set(saved.path, saved);
+		notes.set(saved.path, { file: saved, text: "" });
 		await openTranscript(played, 0);
 		await transcript();
 		services.online.set(false);
@@ -422,7 +437,7 @@ describe("a published transcript", () => {
 		expect(button("Save as note"), "deleted, and offline").toBeDisabled();
 
 		const moved = note("Elsewhere", played);
-		notes.set(moved.path, moved);
+		notes.set(moved.path, { file: moved, text: "" });
 		settings.transcript.path = "Elsewhere/{{title}}.md";
 		plugin.set(get(plugin));
 		await tick();
@@ -636,5 +651,117 @@ describe("an episode whose feed publishes no transcript", () => {
 
 		await screen.findByText("No transcript in this feed");
 		expect(screen.queryByRole("button", { name: /^Transcribe with/ })).toBeNull();
+	});
+});
+
+describe("a saved transcript note", () => {
+	const line = (seconds: number, speaker: string, text: string) =>
+		`[00:00:${String(seconds).padStart(2, "0")}](obsidian://podnotes?episodeName=E&time=${seconds}.5) **${speaker}:** ${text}`;
+	const NOTE = [
+		"# Episode\n\nPodcast: Field Notes\nDate: 2026-11-30",
+		line(0, "Maya Lind", "Welcome back to Field Notes\\."),
+		line(30, "Ana Ilic", "Where does the palace start\\?"),
+		line(45, "Ana Ilic", "At your own \\#front door."),
+	].join("\n\n");
+	const heading = () =>
+		screen.getByRole("list", { name: "Transcript" }).closest<HTMLElement>(".pn-tx")!;
+
+	test("shows its lines when the feed publishes none, and a tapped line plays from its time", async () => {
+		const played = episodeOf([]);
+		const { openFile, saved } = noteSavedBefore(played, NOTE);
+		await openTranscript(played, 31);
+		await transcript();
+
+		expect(rows()).toEqual([
+			"Maya Lind 0:00 Welcome back to Field Notes.",
+			"Ana Ilic 0:30 Where does the palace start?",
+			"0:45 At your own #front door.",
+		]);
+		expect(currentLine()).toBe("Where does the palace start?");
+		expect(within(heading()).getByText("Saved note")).toBeVisible();
+		expect(within(heading()).queryByText("Feed transcript")).toBeNull();
+		expect(within(heading()).queryByText("Free")).toBeNull();
+
+		await fireEvent.click(lineButton("At your own #front door."));
+		expect(get(services.player.state)).toMatchObject({ currentTime: 45.5, status: "playing" });
+
+		await fireEvent.click(button("Open note"));
+		expect(openFile).toHaveBeenCalledExactlyOnceWith(saved);
+	});
+
+	test("shows an edit to the note, keeping its lines on screen while it reads the note again", async () => {
+		const played = episodeOf([]);
+		const { saved, notes, modify, vault } = noteSavedBefore(played, NOTE);
+		await openTranscript(played, 0);
+		await transcript();
+		const other = Object.assign(new TFile(), { path: "Other.md" });
+
+		modify(other);
+		await tick();
+		expect(vault.cachedRead).toHaveBeenCalledOnce();
+
+		notes.set(saved.path, {
+			file: saved,
+			text: NOTE.replace("Field Notes\\.", "Field Notes, edited."),
+		});
+		modify(saved);
+		await tick();
+		expect(screen.queryByText("Loading transcript")).toBeNull();
+		await vi.waitFor(() =>
+			expect(rows()[0]).toBe("Maya Lind 0:00 Welcome back to Field Notes, edited."),
+		);
+	});
+
+	test("shows a note saved while the panel is open, such as a finished transcription", async () => {
+		const played = episodeOf([]);
+		const { saved, notes } = noteSavedBefore(played, NOTE);
+		notes.clear();
+		await openTranscript(played, 0);
+		await screen.findByText("No transcript in this feed");
+
+		notes.set(saved.path, { file: saved, text: NOTE });
+		services.rowHasNote.set(() => true);
+
+		await transcript();
+		expect(rows()).toHaveLength(3);
+	});
+
+	test("stops listening for edits once the note is gone or the panel closes", async () => {
+		const played = episodeOf([]);
+		const { notes, listeners } = noteSavedBefore(played, NOTE);
+		const { unmount } = await openTranscript(played, 0);
+		await transcript();
+		expect(listeners.size).toBe(1);
+
+		notes.clear();
+		services.rowHasNote.set(() => false);
+		await screen.findByText("No transcript in this feed");
+		expect(listeners.size).toBe(0);
+
+		unmount();
+		expect(listeners.size).toBe(0);
+	});
+
+	test("stands in for a feed transcript that did not load, also offline", async () => {
+		fetchTextMock.mockRejectedValue(new NetworkError("unexpected-status", 500));
+		const played = episodeOf([VTT_LINK]);
+		noteSavedBefore(played, NOTE);
+		await openTranscript(played, 0);
+		services.online.set(false);
+
+		await transcript();
+		expect(rows()).toHaveLength(3);
+		expect(within(heading()).getByText("Saved note")).toBeVisible();
+	});
+
+	test("gives way to the transcript the feed publishes", async () => {
+		const played = episodeOf([VTT_LINK]);
+		const { vault } = noteSavedBefore(played, NOTE);
+		await openTranscript(played, 0);
+		await transcript();
+
+		expect(rows()).toHaveLength(LINES.length);
+		expect(within(heading()).getByText("Feed transcript")).toBeVisible();
+		expect(vault.cachedRead).not.toHaveBeenCalled();
 	});
 });

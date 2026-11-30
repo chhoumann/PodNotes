@@ -149,7 +149,7 @@ function paragraphsOf(source: string): string[] {
 
 const CLOCK = /^(?:(\d+):)?(\d{1,2}):(\d{2})(?:[.,](\d+))?$/;
 
-function parseClock(text: string): number | undefined {
+export function parseClock(text: string): number | undefined {
 	const clock = CLOCK.exec(text.trim());
 	if (!clock) return undefined;
 	const [, hours = "0", minutes, seconds, fraction = "0"] = clock;
