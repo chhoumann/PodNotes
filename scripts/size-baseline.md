@@ -12,7 +12,7 @@ main.js raw: 307131 bytes; budget 330000 bytes; 22869 bytes remaining
 main.js gzip (level 9): 97161 bytes; budget 100000 bytes; 2839 bytes remaining
 ```
 
-The gzip budget is now 110,195 bytes, and the raw budget 336,681. On 2026-10-14 it rose from 100,000 for
+The gzip budget is now 110,509 bytes, and the raw budget 337,476. On 2026-10-14 it rose from 100,000 for
 the full player's Transcript panel, which the owner approved at about 1.9 KB
 and which measured 2,576 bytes. The coordinator set 103,000 to keep the
 panel's Find and Follow chip and to leave room for fixes in flight. The
@@ -145,6 +145,17 @@ bytes, and from 109,091 gzip by 1,104 bytes. With it:
 ```text
 main.js raw: 336681 bytes; budget 336681 bytes; 0 bytes remaining
 main.js gzip (level 9): 110195 bytes; budget 110195 bytes; 0 bytes remaining
+```
+
+On 2026-12-05 both rose for issue #568: configurable transcript paragraph
+length presets (`default`, `short`, `sentences`, `per-segment`) under
+Settings -> Transcripts, persistence validation, and zero-merge cue
+grouping: from 336,681 raw by 795 bytes, and from 110,195 gzip by 314 bytes.
+With it:
+
+```text
+main.js raw: 337476 bytes; budget 337476 bytes; 0 bytes remaining
+main.js gzip (level 9): 110509 bytes; budget 110509 bytes; 0 bytes remaining
 ```
 
 Gzip uses Node's `gzipSync` at level 9, without a filename or timestamp.

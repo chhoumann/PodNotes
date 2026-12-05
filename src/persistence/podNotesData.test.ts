@@ -397,6 +397,7 @@ describe("PodNotes data schema", () => {
 			provider: "elevenlabs",
 			model: "",
 			serverUrl: "",
+			paragraphLength: "default",
 			diarization: { enabled: false, speakerTemplate: "**{{speaker}}:** " },
 		});
 		expect(decoded.settings.feedNote).toEqual({
@@ -625,7 +626,13 @@ describe("PodNotes data schema", () => {
 			elevenLabsSecretId: "",
 			openRouterSecretId: "",
 			openAICompatibleSecretId: "",
-			transcript: { ...rest.transcript, provider: "elevenlabs", model: "", serverUrl: "" },
+			transcript: {
+				...rest.transcript,
+				provider: "elevenlabs",
+				model: "",
+				serverUrl: "",
+				paragraphLength: "default",
+			},
 		});
 	});
 
@@ -661,7 +668,7 @@ describe("PodNotes data schema", () => {
 		const savedAs = (file: typeof released2240) => ({
 			...file,
 			...ADDED,
-			transcript: { ...file.transcript, serverUrl: "" },
+			transcript: { ...file.transcript, serverUrl: "", paragraphLength: "default" },
 		});
 
 		it.each([
@@ -754,7 +761,13 @@ describe("PodNotes data schema", () => {
 				expect(file).toEqual({
 					...data,
 					...ADDED,
-					transcript: { ...data.transcript, provider, model, serverUrl: "" },
+					transcript: {
+						...data.transcript,
+						provider,
+						model,
+						serverUrl: "",
+						paragraphLength: "default",
+					},
 				});
 				expect(JSON.stringify(file.transcript.diarization)).toBe(
 					JSON.stringify(data.transcript.diarization),
@@ -843,9 +856,40 @@ describe("PodNotes data schema", () => {
 			expect(transcript).toMatchObject({
 				provider: "elevenlabs",
 				model: "",
+				paragraphLength: "default",
 				diarization: { enabled: true },
 			});
 			expect(elevenLabsSecretId).toBe("");
+		});
+
+		it("reads transcript paragraphLength, defaults cleanly when omitted, and falls back with a warning on unrecognized values", () => {
+			const omitted = decodePodNotesData(structuredClone(released2240));
+			expect(omitted.settings.transcript.paragraphLength).toBe("default");
+			expect(omitted.warnings).toEqual([]);
+			expect(omitted.changed).toBe(false);
+
+			for (const preset of ["default", "short", "sentences", "per-segment"] as const) {
+				const decoded = decodePodNotesData({
+					...structuredClone(released2240),
+					transcript: { ...released2240.transcript, paragraphLength: preset },
+				});
+				expect(decoded.settings.transcript.paragraphLength).toBe(preset);
+				expect(decoded.warnings).toEqual([]);
+				expect(decoded.changed).toBe(false);
+				expect(encodePodNotesData(decoded.settings).transcript.paragraphLength).toBe(
+					preset,
+				);
+			}
+
+			for (const invalid of ["compact", "", "toString", "__proto__", 12, null]) {
+				const repaired = decodePodNotesData({
+					...structuredClone(released2240),
+					transcript: { ...released2240.transcript, paragraphLength: invalid },
+				});
+				expect(repaired.settings.transcript.paragraphLength).toBe("default");
+				expect(repaired.warnings).toEqual(["transcript.paragraphLength: unknown value"]);
+				expect(repaired.changed).toBe(true);
+			}
 		});
 	});
 

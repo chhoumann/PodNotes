@@ -919,6 +919,7 @@ describe("the transcription provider in a settings file", () => {
 			provider: "deepgram",
 			model: "nova-3",
 			serverUrl: "",
+			paragraphLength: "default",
 			diarization: {
 				enabled: true,
 				provider: "deepgram",
@@ -959,6 +960,32 @@ describe("the transcription provider in a settings file", () => {
 			"whisper-large-v3-turbo",
 			"http://192.168.1.20:8000/v1",
 		]);
+	});
+
+	it("carries paragraphLength on export/import, preserves current choice when omitted, and defaults unknown values", () => {
+		const settings = makeSettings();
+		settings.transcript.paragraphLength = "short";
+		const exported = serializeSettings(settings, {}, "2.26.0", NOW, new Map());
+		expect(exported.settings.transcript?.paragraphLength).toBe("short");
+
+		expect(imported(makeSettings(), JSON.stringify(exported)).transcript.paragraphLength).toBe(
+			"short",
+		);
+
+		const current = makeSettings();
+		current.transcript.paragraphLength = "per-segment";
+		expect(
+			imported(current, JSON.stringify(released2240Export)).transcript.paragraphLength,
+		).toBe("per-segment");
+
+		const invalidFile = JSON.stringify({
+			...exported,
+			settings: {
+				...exported.settings,
+				transcript: { ...exported.settings.transcript, paragraphLength: "unknown-preset" },
+			},
+		});
+		expect(imported(current, invalidFile).transcript.paragraphLength).toBe("default");
 	});
 
 	it("imports a 2.24.0 export that labels speakers with Deepgram as Deepgram, on its recommended model", () => {

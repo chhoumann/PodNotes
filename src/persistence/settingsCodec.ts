@@ -13,6 +13,7 @@ import {
 } from "src/settingsMigrations";
 import { NEXT_TRACK_ACTIONS, PREVIOUS_TRACK_ACTIONS } from "src/types/Headset";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
+import { TRANSCRIPT_PARAGRAPH_LENGTHS } from "src/types/Transcript";
 import {
 	CREDENTIAL_KINDS,
 	CREDENTIALS,
@@ -30,6 +31,7 @@ import {
 } from "./collectionCodecs";
 import {
 	copySafeObject,
+	isOption,
 	optionalRecord,
 	readBoolean,
 	readClampedNumber,
@@ -237,6 +239,12 @@ function decodeTranscript(
 		if (record[key] !== undefined && typeof record[key] !== "string") {
 			warn(warnings, `transcript.${key}`, "expected a string");
 		}
+	}
+	if (
+		record.paragraphLength !== undefined &&
+		!isOption(TRANSCRIPT_PARAGRAPH_LENGTHS, record.paragraphLength)
+	) {
+		warn(warnings, "transcript.paragraphLength", "unknown value");
 	}
 	if (diarization.enabled !== undefined && typeof diarization.enabled !== "boolean") {
 		warn(warnings, "transcript.diarization.enabled", "expected a boolean");

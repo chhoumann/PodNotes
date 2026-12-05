@@ -384,4 +384,79 @@ describe("published transcripts", () => {
 			);
 		},
 	);
+
+	test("applies transcript.paragraphLength when saving published and audio transcripts", async () => {
+		const multiCueVtt = [
+			"WEBVTT",
+			"",
+			"00:00:00.000 --> 00:00:04.000",
+			"<v Maya>First sentence.",
+			"",
+			"00:00:04.000 --> 00:00:08.500",
+			"<v Maya>Second sentence.",
+			"",
+			"00:00:08.500 --> 00:00:13.000",
+			"<v Maya>Third sentence.",
+			"",
+		].join("\n");
+		fetchTextMock.mockResolvedValue(multiCueVtt);
+
+		const defaultPlugin = createMockPlugin({
+			openAIKey: "",
+			transcripts: published,
+			paragraphLength: "default",
+		});
+		const defaultService = new TranscriptionService(defaultPlugin);
+		await defaultService.transcribeCurrentEpisode();
+		await finished(defaultService, "Saved the transcript the feed publishes.");
+		expect(String(vi.mocked(defaultPlugin.app.vault.create).mock.calls[0][1])).toBe(
+			`# Test Episode\n\n[00:00:00](${link("0")}) **Maya:** First sentence. Second sentence. Third sentence.`,
+		);
+
+		setMessage.mockClear();
+		const shortPlugin = createMockPlugin({
+			openAIKey: "",
+			transcripts: published,
+			paragraphLength: "short",
+		});
+		const shortService = new TranscriptionService(shortPlugin);
+		await shortService.transcribeCurrentEpisode();
+		await finished(shortService, "Saved the transcript the feed publishes.");
+		expect(String(vi.mocked(shortPlugin.app.vault.create).mock.calls[0][1])).toBe(
+			`# Test Episode\n\n[00:00:00](${link("0")}) **Maya:** First sentence. Second sentence.\n\n` +
+				`[00:00:08](${link("8.5")}) **Maya:** Third sentence.`,
+		);
+
+		setMessage.mockClear();
+
+		providerMock.mockResolvedValue(
+			Response.json({
+				results: {
+					channels: [
+						{
+							alternatives: [
+								{
+									words: [
+										{ punctuated_word: "Hello.", start: 0, end: 1, speaker: 0 },
+										{ punctuated_word: "World.", start: 1, end: 2, speaker: 0 },
+									],
+								},
+							],
+						},
+					],
+				},
+			}),
+		);
+		const audioPlugin = createMockPlugin({
+			...deepgram,
+			paragraphLength: "per-segment",
+		});
+		const audioService = new TranscriptionService(audioPlugin);
+		await audioService.transcribeCurrentEpisode();
+		await finished(audioService, "Transcription completed and saved.");
+		expect(String(vi.mocked(audioPlugin.app.vault.create).mock.calls[0][1])).toBe(
+			`# Test Episode\n\n[00:00:00](${link("0")}) **1:** Hello.\n\n` +
+				`[00:00:01](${link("1")}) **1:** World.`,
+		);
+	});
 });

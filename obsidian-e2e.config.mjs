@@ -123,6 +123,7 @@ export default {
 			provider: "elevenlabs",
 			model: "",
 			serverUrl: "",
+			paragraphLength: "default",
 			diarization: {
 				enabled: true,
 				speakerTemplate: "**{{speaker}}:** ",

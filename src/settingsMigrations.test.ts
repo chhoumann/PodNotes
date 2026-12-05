@@ -148,17 +148,31 @@ describe("migrateTranscriptSettings", () => {
 		expect(migrateTranscriptSettings(null, false)).toEqual(expected);
 	});
 
-	it("keeps a stored provider, model, server address and speaker settings as they are", () => {
+	it("keeps a stored provider, model, server address, paragraph length and speaker settings as they are", () => {
 		const stored = {
 			path: "t/{{title}}.md",
 			template: "{{transcript}}",
 			provider: "openai-compatible",
 			model: "whisper-large-v3-turbo",
 			serverUrl: "http://localhost:8000/v1",
+			paragraphLength: "short" as const,
 			diarization: { enabled: true, speakerTemplate: "Speaker {{speaker}}: " },
 		};
 
 		expect(migrateTranscriptSettings(stored, true)).toEqual(stored);
+	});
+
+	it("preserves each valid paragraphLength preset and falls back to default for absent or unrecognized values", () => {
+		for (const preset of ["default", "short", "sentences", "per-segment"] as const) {
+			expect(
+				migrateTranscriptSettings({ paragraphLength: preset }, false).paragraphLength,
+			).toBe(preset);
+		}
+		for (const invalid of [undefined, null, "", "compact", "toString", "__proto__", 10]) {
+			expect(
+				migrateTranscriptSettings({ paragraphLength: invalid }, false).paragraphLength,
+			).toBe("default");
+		}
 	});
 
 	it.each([

@@ -16,6 +16,9 @@ import {
 import type { ParsedFeedEpisodes, TranscriptLink } from "src/parser/feedDocumentParser";
 import { FeedRepository } from "src/services/FeedRepository";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
+import { renderTranscriptBody, timestampStyle } from "src/services/publishedTranscript";
+import { DEFAULT_SETTINGS } from "src/constants";
+import { TranscriptTemplateEngine } from "src/TemplateEngine";
 import { plugin } from "src/store";
 import type { Episode } from "src/types/Episode";
 import { NetworkError } from "src/utility/networkRequest";
@@ -796,5 +799,57 @@ describe("a saved transcript note", () => {
 
 		await screen.findByText("No transcript in this feed");
 		expect(button("Open note")).toBeVisible();
+	});
+
+	test("a note saved with Short or Per segment renders finer Follow and click-to-jump rows without duplicate speaker headers", async () => {
+		const played = episodeOf([]);
+		const timeline = [
+			{ start: 0, end: 4, speaker: "Maya Lind", text: "First idea." },
+			{ start: 4, end: 8.5, speaker: "Maya Lind", text: "Second idea." },
+			{ start: 8.5, end: 13, speaker: "Maya Lind", text: "Third idea." },
+			{ start: 13, end: 17, speaker: "Ana Ilic", text: "Fourth idea." },
+		] as const;
+		const noteFor = (paragraphLength: "short" | "per-segment") =>
+			TranscriptTemplateEngine(
+				DEFAULT_SETTINGS.transcript.template,
+				played,
+				renderTranscriptBody(
+					{ kind: "timed", cues: timeline },
+					{
+						episode: played,
+						speakerTemplate: DEFAULT_SETTINGS.transcript.diarization.speakerTemplate,
+						timestamp: timestampStyle(DEFAULT_SETTINGS.timestamp.template),
+						paragraphLength,
+					},
+				),
+			);
+
+		const { saved, notes, modify } = noteSavedBefore(played, noteFor("short"));
+		await openTranscript(played, 9);
+		await transcript();
+
+		expect(rows()).toEqual([
+			"Maya Lind 0:00 First idea. Second idea.",
+			"0:08 Third idea.",
+			"Ana Ilic 0:13 Fourth idea.",
+		]);
+		expect(currentLine()).toBe("Third idea.");
+
+		await fireEvent.click(lineButton("Fourth idea."));
+		expect(doc.media.currentTime).toBe(13);
+
+		notes.set(saved.path, { file: saved, text: noteFor("per-segment") });
+		modify(saved);
+		await vi.waitFor(() => expect(rows()).toHaveLength(4));
+		expect(rows()).toEqual([
+			"Maya Lind 0:00 First idea.",
+			"0:04 Second idea.",
+			"0:08 Third idea.",
+			"Ana Ilic 0:13 Fourth idea.",
+		]);
+		await at(5);
+		expect(currentLine()).toBe("Second idea.");
+		await fireEvent.click(lineButton("Third idea."));
+		expect(doc.media.currentTime).toBe(8.5);
 	});
 });
