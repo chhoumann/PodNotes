@@ -167,6 +167,7 @@ export const DEFAULT_SETTINGS: IPodNotesSettings = {
 		provider: "elevenlabs",
 		model: "",
 		serverUrl: "",
+		paragraphLength: "default",
 		diarization: {
 			enabled: true,
 			speakerTemplate: "**{{speaker}}:** ",

@@ -305,6 +305,7 @@ export class TranscriptionService {
 			episode,
 			speakerTemplate: settings.diarization.speakerTemplate,
 			timestamp: timestampStyle(timestamp.template),
+			paragraphLength: settings.paragraphLength,
 		});
 	}
 

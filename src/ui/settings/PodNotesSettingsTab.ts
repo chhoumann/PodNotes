@@ -40,6 +40,7 @@ import type { Episode } from "src/types/Episode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import { NEXT_TRACK_ACTIONS, PREVIOUS_TRACK_ACTIONS } from "src/types/Headset";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
+import { TRANSCRIPT_PARAGRAPH_LENGTHS } from "src/types/Transcript";
 import { get, type Readable } from "svelte/store";
 import { exportOPML, importOPML } from "src/opml";
 import { isOption } from "src/persistence/codecUtils";
@@ -383,6 +384,15 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 					),
 					visible: () => transcriptionChoice(this.plugin.settings).speakers,
 				},
+				this.dropdownRow(
+					"Transcript paragraph length",
+					TRANSCRIPT_PARAGRAPH_LENGTHS,
+					() => this.plugin.settings.transcript.paragraphLength,
+					(paragraphLength) => {
+						this.plugin.settings.transcript.paragraphLength = paragraphLength;
+					},
+					"How cues are grouped when saving new transcript notes. Shorter paragraphs give finer Follow and click-to-jump in the Transcript panel.",
+				),
 				this.textRow("Transcript path", {
 					...this.text((settings) => settings.transcript, "path"),
 					preview: pathPreview(FilePathTemplateEngine),

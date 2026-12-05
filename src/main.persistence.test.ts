@@ -417,6 +417,7 @@ function savedByThisVersion(released: Record<string, unknown>): Record<string, u
 			provider: "elevenlabs",
 			model: "",
 			serverUrl: "",
+			paragraphLength: "default",
 		},
 	};
 	delete data.feedCache;

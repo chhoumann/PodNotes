@@ -7,11 +7,10 @@ import {
 } from "src/services/publishedTranscript";
 import { parseTranscriptNote } from "src/services/publishedTranscript/note";
 import type { TranscriptCue } from "src/services/publishedTranscript/parse";
-import { type GroupLimits, groupCues } from "src/services/publishedTranscript/render";
+import { groupCues } from "src/services/publishedTranscript/render";
 import type { Episode } from "src/types/Episode";
+import { TRANSCRIPT_PARAGRAPH_LIMITS } from "src/types/Transcript";
 import { getEpisodeKey } from "src/utility/episodeKey";
-
-const SENTENCES: GroupLimits = { soft: 5, hard: 30 };
 
 export type Transcript =
 	| { readonly kind: "timed"; readonly lines: readonly TranscriptCue[] }
@@ -105,7 +104,10 @@ async function loadFeedTranscript(
 	const transcript: Transcript | null = !parsed
 		? null
 		: parsed.kind === "timed"
-			? { kind: "timed", lines: groupCues(parsed.cues, SENTENCES) }
+			? {
+					kind: "timed",
+					lines: groupCues(parsed.cues, TRANSCRIPT_PARAGRAPH_LIMITS.sentences),
+				}
 			: { kind: "untimed", lines: parsed.paragraphs.map((text) => ({ text })) };
 	cached = { key: getEpisodeKey(episode), transcript };
 	return transcript;

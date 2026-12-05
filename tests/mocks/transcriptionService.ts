@@ -6,6 +6,7 @@ import type { TranscriptLink } from "src/parser/feedDocumentParser";
 import type { FeedRepository } from "src/services/FeedRepository";
 import type { CredentialKind } from "src/types/Credentials";
 import type { Episode } from "src/types/Episode";
+import type { TranscriptParagraphLength } from "src/types/Transcript";
 import { corsBlockedFetch, providerMock, providerRequestUrl } from "./providerRequestUrl";
 
 /** What each Notice opened with, oldest first. */
@@ -84,6 +85,8 @@ export function createMockPlugin(
 		model?: string;
 		/** The stored server address. */
 		serverUrl?: string;
+		/** How saved transcript notes group cues into paragraphs. */
+		paragraphLength?: TranscriptParagraphLength;
 		/** The settings ask for speaker labels. */
 		speakers?: boolean;
 		/** In place of a repository with no saved feed. */
@@ -105,6 +108,7 @@ export function createMockPlugin(
 		provider = "openai",
 		model = "",
 		serverUrl = "",
+		paragraphLength = "default",
 		speakers = false,
 		feeds,
 		podcast = mockEpisode,
@@ -145,6 +149,7 @@ export function createMockPlugin(
 				provider,
 				model,
 				serverUrl,
+				paragraphLength,
 				diarization: { enabled: speakers, speakerTemplate: "" },
 			},
 			download: {

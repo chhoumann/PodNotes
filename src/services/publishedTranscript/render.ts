@@ -1,7 +1,15 @@
 import { DEFAULT_SETTINGS } from "src/constants";
+import { isOption } from "src/persistence/codecUtils";
 import type { Episode } from "src/types/Episode";
+import {
+	type GroupLimits,
+	TRANSCRIPT_PARAGRAPH_LIMITS,
+	type TranscriptParagraphLength,
+} from "src/types/Transcript";
 import { formatEpisodeTimestamp } from "src/utility/formatEpisodeTimestamp";
 import { collapseWhitespace, type ParsedTranscript, type TranscriptCue } from "./parse";
+
+export type { GroupLimits };
 
 const SPEAKER_TOKEN = /\{\{\s*speaker\s*\}\}/gi;
 
@@ -33,14 +41,8 @@ export interface TranscriptParagraph {
 	readonly text: string;
 }
 
-/** A group takes no more cues once it spans `hard` seconds, or `soft` seconds and ends a sentence. */
-export interface GroupLimits {
-	readonly soft: number;
-	readonly hard: number;
-}
-
 const PARAGRAPH_GAP_SECONDS = 5;
-const PARAGRAPHS: GroupLimits = { soft: 30, hard: 60 };
+const PARAGRAPHS = TRANSCRIPT_PARAGRAPH_LIMITS.default;
 const ENDS_SENTENCE = /[.!?]["')\]]*$/;
 
 /**
@@ -56,13 +58,13 @@ const MAX_SPEAKER_LENGTH = 100;
 
 export function groupCues(
 	cues: readonly TranscriptCue[],
-	limits = PARAGRAPHS,
+	limits: GroupLimits | null = PARAGRAPHS,
 ): TranscriptParagraph[] {
 	const paragraphs: TranscriptParagraph[] = [];
 	for (const cue of cues) {
 		const end = cue.end ?? cue.start;
 		const last = paragraphs[paragraphs.length - 1];
-		if (last && continues(last, cue, limits)) {
+		if (last && limits !== null && continues(last, cue, limits)) {
 			paragraphs[paragraphs.length - 1] = {
 				...last,
 				end: Math.max(last.end, end),
@@ -119,7 +121,12 @@ function splitText(text: string, max: number): string[] {
 
 export function renderTranscriptBody(
 	transcript: ParsedTranscript,
-	options: { episode: Episode; speakerTemplate: string; timestamp: TimestampStyle },
+	options: {
+		episode: Episode;
+		speakerTemplate: string;
+		timestamp: TimestampStyle;
+		paragraphLength?: TranscriptParagraphLength;
+	},
 ): string {
 	if (transcript.kind === "untimed") {
 		return transcript.paragraphs
@@ -146,7 +153,10 @@ export function renderTranscriptBody(
 			text,
 		})),
 	);
-	return groupCues(cues)
+	const limits = isOption(TRANSCRIPT_PARAGRAPH_LIMITS, options.paragraphLength)
+		? TRANSCRIPT_PARAGRAPH_LIMITS[options.paragraphLength]
+		: PARAGRAPHS;
+	return groupCues(cues, limits)
 		.map(({ start, speaker, text }) => {
 			const time = formatEpisodeTimestamp(
 				episode,

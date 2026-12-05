@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Episode } from "src/types/Episode";
+import { TRANSCRIPT_PARAGRAPH_LIMITS, type TranscriptParagraphLength } from "src/types/Transcript";
 import { transcriptFixture } from "../../../tests/mocks/transcriptFixtures";
 import { type NonEmpty, parseTranscript, type TranscriptCue } from "./parse";
 import {
@@ -421,6 +422,152 @@ describe("groupCues", () => {
 			["A", "One. Two."],
 			["B", "Three. Four."],
 		]);
+	});
+
+	test("short preset breaks at 8 s on sentence punctuation and at 20 s mid-sentence", () => {
+		expect(
+			groupCues(
+				speakerless(
+					[0, 4, "First."],
+					[4, 7.9, "Second."],
+					[7.9, 8, "Third!"],
+					[8, 12, "Fourth"],
+					[12, 16, 'fifth."'],
+					[16, 17, "Sixth."],
+				),
+				TRANSCRIPT_PARAGRAPH_LIMITS.short,
+			).map((paragraph) => paragraph.text),
+		).toEqual(["First. Second. Third!", 'Fourth fifth."', "Sixth."]);
+
+		expect(
+			groupCues(
+				speakerless(
+					[0, 7, "a"],
+					[7, 14, "b"],
+					[14, 19.9, "c"],
+					[19.9, 20, "d"],
+					[20, 22, "e"],
+				),
+				TRANSCRIPT_PARAGRAPH_LIMITS.short,
+			).map((paragraph) => paragraph.text),
+		).toEqual(["a b c d", "e"]);
+	});
+
+	test("sentences preset breaks at 5 s on sentence punctuation and at 30 s mid-sentence", () => {
+		expect(
+			groupCues(
+				speakerless(
+					[0, 2.5, "Alpha."],
+					[2.5, 4.9, "Beta?"],
+					[4.9, 5, "Gamma."],
+					[5, 8, "Delta."],
+				),
+				TRANSCRIPT_PARAGRAPH_LIMITS.sentences,
+			).map((paragraph) => paragraph.text),
+		).toEqual(["Alpha. Beta? Gamma.", "Delta."]);
+
+		expect(
+			groupCues(
+				speakerless(
+					[0, 10, "a"],
+					[10, 20, "b"],
+					[20, 29.9, "c"],
+					[29.9, 30, "d"],
+					[30, 32, "e"],
+				),
+				TRANSCRIPT_PARAGRAPH_LIMITS.sentences,
+			).map((paragraph) => paragraph.text),
+		).toEqual(["a b c d", "e"]);
+	});
+
+	test("per-segment preset preserves every cue with zero merging", () => {
+		const input: NonEmpty<TranscriptCue> = [
+			{ start: 0.4, end: 1.2, speaker: "A", text: "One" },
+			{ start: 1.2, end: 2.0, speaker: "A", text: "two." },
+			{ start: 2.0, text: "Three." },
+			{ start: 2.1, end: 2.5, speaker: "B", text: "Four!" },
+		];
+
+		expect(groupCues(input, TRANSCRIPT_PARAGRAPH_LIMITS["per-segment"])).toEqual([
+			{ start: 0.4, end: 1.2, speaker: "A", text: "One" },
+			{ start: 1.2, end: 2.0, speaker: "A", text: "two." },
+			{ start: 2.0, end: 2.0, speaker: undefined, text: "Three." },
+			{ start: 2.1, end: 2.5, speaker: "B", text: "Four!" },
+		]);
+	});
+});
+
+describe("renderTranscriptBody paragraphLength presets", () => {
+	const timeline: NonEmpty<TranscriptCue> = [
+		{ start: 0, end: 3, speaker: "Maya", text: "First." },
+		{ start: 3, end: 5.5, speaker: "Maya", text: "Second." },
+		{ start: 5.5, end: 8.5, speaker: "Maya", text: "Third." },
+		{ start: 8.5, end: 14, speaker: "Maya", text: "Fourth." },
+		{ start: 14, end: 20, speaker: "Maya", text: "Fifth." },
+	];
+	const renderPreset = (paragraphLength?: TranscriptParagraphLength) =>
+		renderTranscriptBody(
+			{ kind: "timed", cues: timeline },
+			{
+				episode,
+				speakerTemplate: "**{{speaker}}:** ",
+				timestamp: timestampStyle("{{time}}"),
+				paragraphLength,
+			},
+		).split("\n\n");
+
+	test("groups cues according to each of the four presets", () => {
+		expect(renderPreset("default")).toEqual([
+			"00:00:00 **Maya:** First. Second. Third. Fourth. Fifth.",
+		]);
+		expect(renderPreset("short")).toEqual([
+			"00:00:00 **Maya:** First. Second. Third.",
+			"00:00:08 **Maya:** Fourth. Fifth.",
+		]);
+		expect(renderPreset("sentences")).toEqual([
+			"00:00:00 **Maya:** First. Second.",
+			"00:00:05 **Maya:** Third. Fourth.",
+			"00:00:14 **Maya:** Fifth.",
+		]);
+		expect(renderPreset("per-segment")).toEqual([
+			"00:00:00 **Maya:** First.",
+			"00:00:03 **Maya:** Second.",
+			"00:00:05 **Maya:** Third.",
+			"00:00:08 **Maya:** Fourth.",
+			"00:00:14 **Maya:** Fifth.",
+		]);
+	});
+
+	test("omitted and unrecognized paragraphLength values fall back to default", () => {
+		const expected = renderPreset("default");
+		expect(renderPreset(undefined)).toEqual(expected);
+		expect(renderPreset("unknown" as TranscriptParagraphLength)).toEqual(expected);
+		expect(renderPreset("__proto__" as TranscriptParagraphLength)).toEqual(expected);
+	});
+
+	test("per-segment still splits an oversized single cue at MAX_PARAGRAPH_LENGTH", () => {
+		const long = Array.from({ length: 600 }, (_, i) => `word${i}`).join(" ");
+		const paragraphs = renderTranscriptBody(
+			{
+				kind: "timed",
+				cues: [
+					{ start: 1, end: 2, text: long },
+					{ start: 2, end: 3, text: "After." },
+				],
+			},
+			{
+				episode,
+				speakerTemplate: "",
+				timestamp: timestampStyle("{{time}}"),
+				paragraphLength: "per-segment",
+			},
+		).split("\n\n");
+
+		expect(paragraphs.length).toBeGreaterThan(2);
+		expect(paragraphs.at(-1)).toBe("00:00:02 After.");
+		for (const paragraph of paragraphs) {
+			expect(paragraph.length - "00:00:01 ".length).toBeLessThanOrEqual(MAX_PARAGRAPH_LENGTH);
+		}
 	});
 });
 

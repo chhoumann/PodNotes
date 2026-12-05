@@ -1,5 +1,7 @@
 import { DEFAULT_SETTINGS } from "./constants";
+import { isOption } from "./persistence/codecUtils";
 import type { IPodNotesSettings } from "./types/IPodNotesSettings";
+import { TRANSCRIPT_PARAGRAPH_LENGTHS } from "./types/Transcript";
 
 /**
  * Settings migrations that the persistence codec
@@ -104,6 +106,7 @@ type StoredTranscript = {
 	provider?: unknown;
 	model?: unknown;
 	serverUrl?: unknown;
+	paragraphLength?: unknown;
 	diarization?: StoredDiarization | null;
 };
 
@@ -134,6 +137,9 @@ export function migrateTranscriptSettings(
 				: releasedProvider(storedDiarization, holdsOpenAIKey),
 		model: typeof stored.model === "string" ? stored.model : "",
 		serverUrl: typeof stored.serverUrl === "string" ? stored.serverUrl : "",
+		paragraphLength: isOption(TRANSCRIPT_PARAGRAPH_LENGTHS, stored.paragraphLength)
+			? stored.paragraphLength
+			: defaults.paragraphLength,
 		diarization: {
 			// Only a new install starts with speaker labels on. A library that never
 			// stored the choice ran without them.

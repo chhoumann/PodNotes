@@ -202,6 +202,7 @@ describe("sections", () => {
 					"Model",
 					"Speaker labels",
 					"Speaker label format",
+					"Transcript paragraph length",
 					"Transcript path",
 					"Transcript template",
 				],
@@ -248,6 +249,7 @@ describe("sections", () => {
 			"Model",
 			"Speaker labels",
 			"Speaker label format",
+			"Transcript paragraph length",
 			"Transcript path",
 			"Transcript template",
 			"Download path",
@@ -448,6 +450,33 @@ describe("Transcripts", () => {
 		expect(await writes()).toBe(0);
 	});
 
+	test("Transcript paragraph length offers all four presets, defaults to 30-60s, and saves changes", async () => {
+		const { ui, row, disk } = openTranscripts(
+			transcript({ provider: "openai", ...withSpeakerLabels(false) }),
+		);
+		const paragraphLength = ui.getByRole<HTMLSelectElement>("combobox", {
+			name: "Transcript paragraph length",
+		});
+
+		expect(paragraphLength).toBeVisible();
+		expect(options(paragraphLength)).toEqual([
+			["default", "Default (~30-60s)"],
+			["short", "Short (~8-20s)"],
+			["sentences", "Sentences (~5-30s)"],
+			["per-segment", "Per segment"],
+		]);
+		expect(paragraphLength).toHaveDisplayValue("Default (~30-60s)");
+		expect(row("Transcript paragraph length")).toHaveTextContent(
+			"How cues are grouped when saving new transcript notes. Shorter paragraphs give finer Follow and click-to-jump in the Transcript panel.",
+		);
+
+		choose(paragraphLength, "short");
+		expect((await disk()).transcript.paragraphLength).toBe("short");
+
+		choose(paragraphLength, "per-segment");
+		expect((await disk()).transcript.paragraphLength).toBe("per-segment");
+	});
+
 	describe("OpenRouter", () => {
 		const CATALOG = "https://openrouter.ai/api/v1/models?output_modalities=transcription";
 		/** Answers OpenRouter's catalog, listing each model with its end date or null. */
@@ -593,6 +622,7 @@ describe("Transcripts", () => {
 				"Model",
 				"Speaker labels",
 				"Speaker label format",
+				"Transcript paragraph length",
 				"Transcript path",
 				"Transcript template",
 			]);

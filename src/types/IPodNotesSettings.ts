@@ -6,6 +6,7 @@ import type { Episode } from "./Episode";
 import type DownloadedEpisode from "./DownloadedEpisode";
 import type { NextTrackAction, PreviousTrackAction } from "./Headset";
 import type { CredentialReferenceSettings } from "./Credentials";
+import type { TranscriptParagraphLength } from "./Transcript";
 
 export interface IPodNotesSettings extends CredentialReferenceSettings {
 	savedFeeds: { [podcastName: string]: PodcastFeed };
@@ -71,6 +72,8 @@ export interface IPodNotesSettings extends CredentialReferenceSettings {
 		model: string;
 		/** The address the user entered for an OpenAI-compatible server, as typed. */
 		serverUrl: string;
+		/** How cues are grouped into paragraphs when saving a new transcript note. */
+		paragraphLength: TranscriptParagraphLength;
 		/**
 		 * `enabled` asks for speaker labels, which the chosen model may not have.
 		 * `speakerTemplate` shapes each label, where `{{speaker}}` is the speaker's name.
