@@ -1,11 +1,11 @@
+// @vitest-environment jsdom
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { runInNewContext } from "node:vm";
+import { compileFunction } from "node:vm";
 import { build } from "vite";
 import { expect, it, vi } from "vitest";
 
-const root = fileURLToPath(new URL("../..", import.meta.url));
+const root = path.resolve(import.meta.dirname, "../..");
 
 it("preserves getter reads and compact injected CSS through the production build", async () => {
 	const scratch = path.join(root, ".obsidian-e2e-artifacts");
@@ -45,7 +45,9 @@ it("preserves getter reads and compact injected CSS through the production build
 		if (chunk?.type !== "chunk") throw new Error("Expected a JavaScript chunk");
 		expect(chunk.code).toMatch(/\.fixture\.pn-[a-z0-9]+\{--empty: ;width:calc\(100% - 2px\)\}/);
 		const exports: { readGetter?: (object: { current: number }) => void } = {};
-		runInNewContext(chunk.code, { exports, module: { exports } });
+		// A compiled component sets up Svelte's DOM operations as main.js loads, so it is loaded
+		// as Obsidian loads it: as a CommonJS module, where there is a DOM.
+		compileFunction(chunk.code, ["exports", "module"])(exports, { exports });
 		let reads = 0;
 		exports.readGetter?.({
 			get current() {
