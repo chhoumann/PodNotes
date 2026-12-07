@@ -58,7 +58,7 @@
 		"oxfmt": "^0.80.0",
 		"oxlint": "^1.95.0",
 		"postcss": "^8.5.34",
-		"svelte": "^5.59.2",
+		"svelte": "^5.57.3",
 		"svelte-check": "^4.7.8",
 		"svelte-policy": "^0.1.0",
 		"terser": "^5.51.4",
