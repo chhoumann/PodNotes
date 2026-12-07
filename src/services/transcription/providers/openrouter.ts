@@ -10,7 +10,7 @@ const CATALOG_URL = "https://openrouter.ai/api/v1/models?output_modalities=trans
 
 /**
  * OpenRouter takes 25 MB a request and gives the model 60 s to answer. Parts of 24 MB and
- * 1,980 s were answered in 20 to 31 s, so these leave room.
+ * 1,980 s were answered in 15 to 31 s, so these leave room.
  */
 const PART_CAPS = { maxUploadBytes: 18_000_000, maxSeconds: 1800 };
 /** Voxtral and Qwen3 ASR took 33 to 35 s to answer 20 MB, so they get smaller parts. */
@@ -46,8 +46,8 @@ const grok: Body = async ({ model, speakers, audio }) => {
 };
 
 /**
- * Scribe v2, MAI-Transcribe 2 and Qwen3 ASR list words only when asked for word times or
- * speakers. The first two take `diarize` beside the model. Only Scribe v2 fetches an address.
+ * Scribe v2, MAI-Transcribe 2.5 and Qwen3 ASR list words only when asked for word times or
+ * speakers. The first two take `diarize` beside the model. Only Scribe v2 is sent an address.
  */
 const wordTimes: Body = async ({ model, speakers, audio }) => {
 	if ("url" in audio) {
@@ -99,8 +99,8 @@ const MODELS: NonEmpty<ModelProfile & { readonly body: Body }> = [
 		body: wordTimes,
 	},
 	{
-		id: "microsoft/mai-transcribe-2",
-		label: "MAI-Transcribe 2",
+		id: "microsoft/mai-transcribe-2.5",
+		label: "MAI-Transcribe 2.5",
 		speakers: true,
 		url: false,
 		...PART_CAPS,

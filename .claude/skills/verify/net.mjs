@@ -46,7 +46,7 @@ const OPENROUTER_CATALOG = "https://openrouter.ai/api/v1/models?";
 const OPENROUTER_MODELS = [
 	"x-ai/grok-stt-2.0",
 	"elevenlabs/scribe-v2",
-	"microsoft/mai-transcribe-2",
+	"microsoft/mai-transcribe-2.5",
 	"mistralai/voxtral-mini-transcribe-3-0",
 	"qwen/qwen3-asr-1.7b",
 ];
