@@ -770,7 +770,7 @@ export async function installOpenRouterStub(
 			}
 			if (channel === "request-url" && request?.url === ${jsLiteral(OPENROUTER_CATALOG_URL)}) {
 				catalogReads.push(new Headers(request.headers).get("authorization"));
-				queueMicrotask(() => reply(replyChannel, { data: ["x-ai/grok-stt-2.0", "elevenlabs/scribe-v2", "microsoft/mai-transcribe-2", "mistralai/voxtral-mini-transcribe-3-0", "qwen/qwen3-asr-1.7b"].map((id) => ({ id, expiration_date: null })) }));
+				queueMicrotask(() => reply(replyChannel, { data: ["x-ai/grok-stt-2.0", "elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5", "mistralai/voxtral-mini-transcribe-3-0", "qwen/qwen3-asr-1.7b"].map((id) => ({ id, expiration_date: null })) }));
 				return;
 			}
 			return originalSend.call(ipc, channel, replyChannel, request, ...rest);

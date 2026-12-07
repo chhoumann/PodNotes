@@ -1364,7 +1364,7 @@ describe("TranscriptionService", () => {
 			"x-ai/grok-stt-2.0": null,
 			"x-ai/grok-stt-1.0": "2026-11-15",
 			"elevenlabs/scribe-v2": null,
-			"microsoft/mai-transcribe-2": null,
+			"microsoft/mai-transcribe-2.5": null,
 			"mistralai/voxtral-mini-transcribe-3-0": null,
 			"qwen/qwen3-asr-1.7b": null,
 		});
@@ -1421,7 +1421,7 @@ describe("TranscriptionService", () => {
 			expect(savedNote(plugin)).toBe(labeled);
 		});
 
-		test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2"])(
+		test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
 			"%s gets an upload as multipart, asked for speaker labels beside the model",
 			async (model) => {
 				openRouter();
@@ -1445,7 +1445,7 @@ describe("TranscriptionService", () => {
 			},
 		);
 
-		test.each(["x-ai/grok-stt-2.0", "elevenlabs/scribe-v2", "microsoft/mai-transcribe-2"])(
+		test.each(["x-ai/grok-stt-2.0", "elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
 			"with speaker labels off, %s is asked for none, and the note names no speaker",
 			async (model) => {
 				openRouter();
@@ -1461,7 +1461,7 @@ describe("TranscriptionService", () => {
 			},
 		);
 
-		test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2"])(
+		test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
 			"with speaker labels off, %s is still asked for word times, which OpenRouter sends only when asked",
 			async (model) => {
 				openRouter((request) =>
@@ -2204,7 +2204,7 @@ describe("TranscriptionService", () => {
 				expect(spoken(savedNote(plugin))).toEqual(["1 Ann", "2 Bob", "3 Bob", "4 Ann"]);
 			});
 
-			test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2"])(
+			test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
 				"%s sends no reel: labels from two parts never name the same speaker, and the notice says unmatched speakers got new numbers",
 				async (model) => {
 					getEpisodeAudioBufferMock.mockResolvedValue(episode());
@@ -2314,7 +2314,7 @@ describe("TranscriptionService", () => {
 		test("a chosen model the catalog no longer lists runs the recommended one, and the notice says so", async () => {
 			openRouter(
 				undefined,
-				catalog({ "x-ai/grok-stt-2.0": null, "microsoft/mai-transcribe-2": null }),
+				catalog({ "x-ai/grok-stt-2.0": null, "microsoft/mai-transcribe-2.5": null }),
 			);
 			const plugin = useOpenRouter({ model: "elevenlabs/scribe-v2" });
 
@@ -2332,7 +2332,7 @@ describe("TranscriptionService", () => {
 				catalog({
 					"x-ai/grok-stt-2.0": today,
 					"elevenlabs/scribe-v2": null,
-					"microsoft/mai-transcribe-2": null,
+					"microsoft/mai-transcribe-2.5": null,
 				}),
 			);
 			const plugin = useOpenRouter();

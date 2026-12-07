@@ -503,7 +503,7 @@ describe("Transcripts", () => {
 				["", "Recommended (Grok STT 2.0)"],
 				["x-ai/grok-stt-2.0", "Grok STT 2.0"],
 				["elevenlabs/scribe-v2", "ElevenLabs Scribe v2"],
-				["microsoft/mai-transcribe-2", "MAI-Transcribe 2"],
+				["microsoft/mai-transcribe-2.5", "MAI-Transcribe 2.5"],
 				["mistralai/voxtral-mini-transcribe-3-0", "Voxtral Mini Transcribe 3"],
 				["qwen/qwen3-asr-1.7b", "Qwen3 ASR 1.7B"],
 			]);
@@ -536,7 +536,7 @@ describe("Transcripts", () => {
 		);
 
 		test("the catalog read as the row draws leaves out a model it does not list and dates one that ends", async () => {
-			listing({ "x-ai/grok-stt-2.0": "2099-01-31", "microsoft/mai-transcribe-2": null });
+			listing({ "x-ai/grok-stt-2.0": "2099-01-31", "microsoft/mai-transcribe-2.5": null });
 			const { model } = openTranscripts(transcript({ provider: "openrouter" }));
 
 			await settled();
@@ -544,12 +544,12 @@ describe("Transcripts", () => {
 			expect(options(model())).toEqual([
 				["", "Recommended (Grok STT 2.0, ends 2099-01-31)"],
 				["x-ai/grok-stt-2.0", "Grok STT 2.0, ends 2099-01-31"],
-				["microsoft/mai-transcribe-2", "MAI-Transcribe 2"],
+				["microsoft/mai-transcribe-2.5", "MAI-Transcribe 2.5"],
 			]);
 		});
 
 		test("a chosen model the catalog no longer lists stays selected, marked as no longer offered", async () => {
-			listing({ "x-ai/grok-stt-2.0": null, "microsoft/mai-transcribe-2": null });
+			listing({ "x-ai/grok-stt-2.0": null, "microsoft/mai-transcribe-2.5": null });
 			const { model, writes } = openTranscripts(
 				transcript({ provider: "openrouter", model: "elevenlabs/scribe-v2" }),
 			);
