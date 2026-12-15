@@ -15,7 +15,14 @@
 		"activeWindow": "readonly",
 		"activeDocument": "readonly"
 	},
-	"ignorePatterns": ["node_modules", "build", "npm", "main.js", "**/*.svelte"],
+	"ignorePatterns": [
+		".release-toolkit/**",
+		"node_modules",
+		"build",
+		"npm",
+		"main.js",
+		"**/*.svelte"
+	],
 	"rules": {
 		"no-prototype-builtins": "off",
 		"typescript/ban-ts-comment": "off",

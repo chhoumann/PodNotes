@@ -2,7 +2,7 @@
 	"$schema": "./node_modules/oxfmt/configuration_schema.json",
 	"svelte": true,
 	"useTabs": true,
-	"ignorePatterns": ["tests/fixtures/transcripts/**"],
+	"ignorePatterns": [".release-toolkit/**", "tests/fixtures/transcripts/**"],
 	"overrides": [
 		{
 			"files": ["**/*.yaml", "**/*.yml"],
