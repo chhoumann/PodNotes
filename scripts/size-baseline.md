@@ -12,7 +12,7 @@ main.js raw: 307131 bytes; budget 330000 bytes; 22869 bytes remaining
 main.js gzip (level 9): 97161 bytes; budget 100000 bytes; 2839 bytes remaining
 ```
 
-The gzip budget is now 110,519 bytes, and the raw budget 337,501. On 2026-10-14 it rose from 100,000 for
+The gzip budget is now 113,021 bytes, and the raw budget 344,205. On 2026-10-14 it rose from 100,000 for
 the full player's Transcript panel, which the owner approved at about 1.9 KB
 and which measured 2,576 bytes. The coordinator set 103,000 to keep the
 panel's Find and Follow chip and to leave room for fixes in flight. The
@@ -177,6 +177,23 @@ With it:
 ```text
 main.js raw: 337501 bytes; budget 337501 bytes; 0 bytes remaining
 main.js gzip (level 9): 110519 bytes; budget 110519 bytes; 0 bytes remaining
+```
+
+On 2026-12-15 both rose for Svelte 5.60.0, by 6,704 raw and 2,502 gzip
+bytes. The other six updates from #577 together built the same bytes as
+`801b88a`. Svelte's new batch scheduler tracks the versions of derived
+dependencies and which branches are visible in each batch, even in synchronous
+components. Forcing the unused feature flags off produced an identical bundle.
+
+As a diagnostic, building the new runtime with the 5.57.3 compiler added
+6,397 raw and 2,339 gzip bytes. Adding just the new compiler's
+`svelte/internal/init-operations` import to that build accounted for the
+remaining 307 raw and 163 gzip bytes and reproduced the 5.60.0 bundle
+byte for byte. The import initializes DOM traversal when the plugin loads.
+
+```text
+main.js raw: 344205 bytes; budget 344205 bytes; 0 bytes remaining
+main.js gzip (level 9): 113021 bytes; budget 113021 bytes; 0 bytes remaining
 ```
 
 Gzip uses Node's `gzipSync` at level 9, without a filename or timestamp.
