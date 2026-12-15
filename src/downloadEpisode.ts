@@ -82,10 +82,11 @@ function parentFolderPath(filePath: string): string {
 	return filePath.split("/").slice(0, -1).join("/");
 }
 
-// One destination family can have only one live download. The map is acquired
+// One destination family can have only one live download. The lock is acquired
 // before any request or allocation and released only after the underlying work
 // and cleanup settle. Different episodes never share another download's result.
-const downloadsInFlight = new Map<string, true>();
+const downloadsInFlight = new Set<string>();
+const removalsInFlight = new Set<string>();
 
 function normalizedDestinationFamily(downloadPathTemplate: string, episode: Episode): string {
 	return normalizePath(safeDownloadBasename(downloadPathTemplate, episode));
@@ -119,8 +120,10 @@ function resolveDownloadTarget(
 	};
 }
 
-function ownRegistrationAt(episode: Episode, filePath: string): DownloadedEpisode | undefined {
-	const normalizedPath = normalizePath(filePath);
+function ownRegistrationAt(
+	episode: Episode,
+	normalizedPath: string,
+): DownloadedEpisode | undefined {
 	const registered = downloadedEpisodes.getEpisode(episode);
 	if (!registered || normalizePath(registered.filePath) !== normalizedPath) return undefined;
 
@@ -139,8 +142,11 @@ function ownRegistrationAt(episode: Episode, filePath: string): DownloadedEpisod
 }
 
 function reuseOwnRegistration(episode: Episode, filePath: string): "reused" | "free" | "foreign" {
+	// A pending trash can still be indexed, but cannot satisfy a new download.
+	const path = normalizePath(filePath);
+	if (removalsInFlight.has(path)) throw new Error("File is being removed.");
 	if (!get(plugin).app.vault.getFileByPath(filePath)) return "free";
-	const own = ownRegistrationAt(episode, filePath);
+	const own = ownRegistrationAt(episode, path);
 	if (!own) return "foreign";
 	downloadedEpisodes.addEpisode(episode, filePath, own.size, {
 		downloadedByPodNotes: own.downloadedByPodNotes,
@@ -216,7 +222,7 @@ async function downloadEpisodeToDisk(
 ): Promise<string> {
 	const destination = normalizedDestinationFamily(downloadPathTemplate, episode);
 	if (downloadsInFlight.has(destination)) throw downloadAlreadyInProgressError();
-	downloadsInFlight.set(destination, true);
+	downloadsInFlight.add(destination);
 	try {
 		return await startDownloadEpisodeToDisk(episode, downloadPathTemplate, onProgress);
 	} finally {
@@ -336,6 +342,9 @@ export async function removeDownloadedEpisode(episode: Episode): Promise<void> {
 async function removeDownloadFile(filePath: string, owned = false): Promise<boolean> {
 	if (!filePath) return true;
 	const { app } = get(plugin);
+	const path = normalizePath(filePath);
+	if (removalsInFlight.has(path)) return false;
+	removalsInFlight.add(path);
 	try {
 		const file = app.vault.getAbstractFileByPath(filePath);
 		if (file instanceof TFile) {
@@ -351,6 +360,8 @@ async function removeDownloadFile(filePath: string, owned = false): Promise<bool
 	} catch (error) {
 		console.error(`Failed to remove downloaded file "${filePath}":`, error);
 		return false;
+	} finally {
+		removalsInFlight.delete(path);
 	}
 }
 

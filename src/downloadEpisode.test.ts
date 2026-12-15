@@ -767,6 +767,21 @@ describe("removeDownloadedEpisode", () => {
 		return { episode, filePath, trash, removal };
 	}
 
+	it("does not reuse a file pending removal for Download Playing Episode", async () => {
+		const { episode, filePath, trash, removal } = pendingRemoval();
+		const retry = () => downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+		try {
+			await expect(retry()).rejects.toThrow("being removed");
+		} finally {
+			trash.resolve(false);
+			await removal;
+		}
+
+		await retry();
+		expect(requestUrlMock).not.toHaveBeenCalled();
+		expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+	});
+
 	it.each([true, undefined])(
 		"waits for trashFile to resolve %s before unlisting",
 		async (result) => {
