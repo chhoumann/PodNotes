@@ -206,7 +206,7 @@ async function startDownloadEpisodeToDisk(
 		downloadedEpisodes.addEpisode(episode, filePath, total, { downloadedByPodNotes: true });
 		return filePath;
 	} finally {
-		if (!moved) await deleteFileWrittenByPodNotes(tmpPath);
+		if (!moved) await removeDownloadFile(tmpPath, true);
 	}
 }
 
@@ -322,45 +322,36 @@ export function safeDownloadFilePath(
 }
 
 export async function removeDownloadedEpisode(episode: Episode): Promise<void> {
-	const removed = downloadedEpisodes.removeEpisode(episode);
-	if (!removed || isLocalFile(removed)) return;
-	if (removed.downloadedByPodNotes) {
-		await deleteFileWrittenByPodNotes(removed.filePath);
-		return;
+	const registered = downloadedEpisodes.getEpisode(episode);
+	if (!registered) return;
+	if (!isLocalFile(registered)) {
+		const { filePath, downloadedByPodNotes } = registered;
+		if (!(await removeDownloadFile(filePath, downloadedByPodNotes))) return;
 	}
 
-	const { app } = get(plugin);
-	const file = app.vault.getAbstractFileByPath(removed.filePath);
-	if (!(file instanceof TFile) || !(await confirmTrashUnownedFile(app, file.path))) return;
-	try {
-		await app.fileManager.trashFile(file);
-	} catch (error) {
-		console.error(`Failed to trash "${file.path}":`, error);
-	}
+	// Another download may have taken the same podcast and title while trashing.
+	if (downloadedEpisodes.getEpisode(episode) === registered)
+		downloadedEpisodes.removeEpisode(episode);
 }
 
-// Best-effort: a missing/already-removed file is a no-op, and failures are logged
-// rather than thrown so removing a stale entry never breaks the calling UI flow.
-async function deleteFileWrittenByPodNotes(filePath: string): Promise<void> {
-	if (!filePath) return;
-
+async function removeDownloadFile(filePath: string, owned = false): Promise<boolean> {
+	if (!filePath) return true;
 	const { app } = get(plugin);
 	try {
 		const file = app.vault.getAbstractFileByPath(filePath);
 		if (file instanceof TFile) {
-			await app.fileManager.trashFile(file);
-			return;
+			if (!owned && !(await confirmTrashUnownedFile(app, file.path))) return true;
+			// Older Obsidian versions resolve with undefined on success.
+			return (await app.fileManager.trashFile(file)) !== false;
 		}
-		// Streamed downloads are written through the adapter, so the vault index
-		// may not have reconciled the file yet and getAbstractFileByPath can miss a
-		// freshly written partial. Remove it directly through the adapter so a
-		// failed streamed download never leaves bytes behind (#218).
+
+		// Adapter writes can precede indexing. Never unlink a folder or an unconfirmed file.
 		const { adapter } = app.vault;
-		if (await adapter.exists(filePath)) {
-			await adapter.remove(filePath);
-		}
+		if (owned && !file && (await adapter.exists(filePath))) await adapter.remove(filePath);
+		return true;
 	} catch (error) {
-		console.error(`Failed to delete downloaded file "${filePath}":`, error);
+		console.error(`Failed to remove downloaded file "${filePath}":`, error);
+		return false;
 	}
 }
 

@@ -87,9 +87,10 @@ let player: PlayerController;
 let podnotes: PodNotes;
 const playing = () => get(player.state).episode;
 
-function makeApp(workspace: unknown, file: TFile) {
+function makeApp(workspace: unknown, ...files: TFile[]) {
 	const vault = {
-		getAbstractFileByPath: vi.fn((path: string) => (path ? audioFile(path) : file)),
+		getAbstractFileByPath: (path: string) => files.find((file) => file.path === path) ?? null,
+		getFileByPath: (path: string) => files.find((file) => file.path === path) ?? null,
 		getResourcePath: vi.fn((f: TFile) => `app://resource/${f.path}?1`),
 	};
 	// createMediaUrlObjectFromFilePath reads the global `app`.
@@ -220,7 +221,7 @@ describe("getContextMenuHandler — Play with PodNotes", () => {
 		const audio = audioFile("Audio/lecture.mp3");
 		const video = audioFile("Videos/lecture.mp4");
 		const { workspace } = setupWorkspace([{}]);
-		const app = makeApp(workspace, audio);
+		const app = makeApp(workspace, audio, video);
 
 		await playFile(app, workspace, audio);
 		await playFile(app, workspace, video, "Play as video with PodNotes");
@@ -279,6 +280,18 @@ describe("getContextMenuHandler — Play with PodNotes", () => {
 		expect(get(player.state)).toMatchObject({ episode: atItsPath, currentTime: 42 });
 		expect(get(downloadedEpisodes)["local file"]).toMatchObject([atItsPath]);
 		expect(notice).not.toHaveBeenCalled();
+	});
+
+	it.each(["outside.wav", "video.mp4"])("offers no playback for external file %s", (path) => {
+		const { workspace } = setupWorkspace([{}]);
+		// TExternalFile extends TFile. Even a matching vault path belongs to a different file.
+		const external = Object.assign(audioFile(path), { getRealPath: () => "/outside/" + path });
+		const app = makeApp(workspace, audioFile("video.mp4"));
+		getContextMenuHandler(app as never);
+		const menu = fakeMenu();
+		workspace._fileMenuHandler?.(menu, external, "file-explorer-context-menu");
+
+		expect(menu.items).toEqual([]);
 	});
 
 	it("does not offer the item for non-media files", () => {

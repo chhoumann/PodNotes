@@ -52,7 +52,7 @@ function setupVault() {
 		createdFolders.push(path);
 	});
 	const deleteFile = vi.fn(async (_file: unknown) => {});
-	const trashFile = vi.fn(async (file: TFile) => {
+	const trashFile = vi.fn(async (file: TFile): Promise<boolean | void> => {
 		present.delete(file.path);
 		disk.delete(file.path);
 	});
@@ -717,6 +717,74 @@ describe("removeDownloadedEpisode", () => {
 		expect(vault.removeFile).not.toHaveBeenCalled();
 		expect(get(downloadedEpisodes).Pod).toEqual([]);
 	});
+
+	it.each([
+		["returns false", true],
+		["rejects", true],
+		["returns false", false],
+		["rejects", false],
+	] as const)(
+		"keeps the download retryable when trashFile %s (owned %s)",
+		async (failure, owned) => {
+			const vault = setupVault();
+			const episode = makeEpisode();
+			const filePath = "Podcasts/My Title.mp3";
+			putOnDisk(vault, filePath);
+			downloadedEpisodes.addEpisode(episode, filePath, 4, {
+				downloadedByPodNotes: owned || undefined,
+			});
+			if (failure === "rejects") vault.trashFile.mockRejectedValueOnce(new Error("Busy"));
+			else vault.trashFile.mockResolvedValueOnce(false);
+
+			const { asked } = await removeConfirmingAnyPrompt(episode);
+
+			expect(asked).toBe(!owned);
+			expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+			expect(vault.disk.has(filePath)).toBe(true);
+			expect(vault.removeFile).not.toHaveBeenCalled();
+			expect(vault.deleteFile).not.toHaveBeenCalled();
+
+			await removeConfirmingAnyPrompt(episode);
+			expect(vault.trashFile).toHaveBeenCalledTimes(2);
+			expect(vault.disk.has(filePath)).toBe(false);
+			expect(downloadedEpisodes.getEpisode(episode)).toBeUndefined();
+		},
+	);
+
+	function pendingRemoval() {
+		const vault = setupVault();
+		const episode = makeEpisode();
+		const filePath = "Podcasts/My Title.mp3";
+		putOnDisk(vault, filePath);
+		downloadedEpisodes.addEpisode(episode, filePath, 4, { downloadedByPodNotes: true });
+		const trash = deferred<boolean | undefined>();
+		vault.trashFile.mockReturnValueOnce(trash.promise);
+
+		const removal = removeDownloadedEpisode(episode);
+		expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+		return { episode, filePath, trash, removal };
+	}
+
+	it.each([true, undefined])(
+		"waits for trashFile to resolve %s before unlisting",
+		async (result) => {
+			const { episode, trash, removal } = pendingRemoval();
+			trash.resolve(result);
+			await removal;
+			expect(downloadedEpisodes.getEpisode(episode)).toBeUndefined();
+		},
+	);
+
+	it.each([true, false])(
+		"preserves a replacement when pending trash returns %s",
+		async (result) => {
+			const { episode, filePath, trash, removal } = pendingRemoval();
+			downloadedEpisodes.addEpisode(episode, filePath, 8, { downloadedByPodNotes: true });
+			trash.resolve(result);
+			await removal;
+			expect(downloadedEpisodes.getEpisode(episode)?.size).toBe(8);
+		},
+	);
 
 	it.each([
 		["Keep file", keepFile, true],
