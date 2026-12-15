@@ -43,7 +43,7 @@ Obsidian loads it whether or not the view has mounted.
 - `npm ci`: install the locked dependencies for local development.
 - `npm run dev`: watch-mode development build via Vite.
 - `npm run typecheck`: run TypeScript 7's native `tsc --noEmit` for source and test projects.
-- `npm run lint`: run oxlint against TypeScript sources and tooling scripts (includes the obsidianmd guideline rules and the `svelte-policy` internals guard via jsPlugins), then the `svelte-policy` component checker, configured by `svelte-policy.json`.
+- `npm run lint`: run oxlint against TypeScript sources and tooling scripts (includes the `obsidian-policy` review rules and the `svelte-policy` internals guard via jsPlugins), then the `svelte-policy` component checker, configured by `svelte-policy.json`.
 - `npm run format:check`: run the configured oxfmt check (`npm run format` to write).
 - `npm run check:a11y`: run `lint:tsconfig`, then run `svelte-check --tsgo-experimental-api --fail-on-warnings` for source and test projects.
 - `npm run lint:tsconfig`: fail with TS18003 when `tsconfig.json` or `tsconfig.test.json` matches no files, using the native compiler without type checking.
@@ -59,8 +59,7 @@ Obsidian loads it whether or not the view has mounted.
 its compiler by path because npm can link the shared `tsc` command to either
 compiler after an incremental install. svelte-check type-checks through that
 compiler's API (`--tsgo-experimental-api`), but it still loads the `typescript`
-package, as do the TypeScript ESLint packages loaded by oxlint's Obsidian rules.
-Keep `typescript` on version 6.
+package. Keep `typescript` on version 6.
 
 svelte-check's native API path passes when a tsconfig matches no files, which
 `lint:tsconfig` catches. `tests/tooling/svelteCheck.test.ts` runs the real
