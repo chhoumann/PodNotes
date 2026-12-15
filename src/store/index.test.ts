@@ -682,7 +682,7 @@ describe("stores keyed by a podcast, playlist or episode name", () => {
 	test.each(names)("streams an episode of a podcast named %s that has no downloads", (name) => {
 		downloadedEpisodes.set({});
 		const of = { ...episode, podcastName: name };
-		const vault = { getAbstractFileByPath: () => null } as unknown as Vault;
+		const vault = { getFileByPath: () => null } as unknown as Vault;
 
 		expect(downloadedEpisodes.getEpisode(of)).toBeUndefined();
 		expect(selectSource(of, get(downloadedEpisodes), vault).src).toBe(episode.streamUrl);

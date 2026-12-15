@@ -89,11 +89,9 @@ const playing = () => get(player.state).episode;
 
 function makeApp(workspace: unknown, ...files: TFile[]) {
 	const vault = {
-		getAbstractFileByPath: (path: string) => files.find((file) => file.path === path) ?? null,
 		getFileByPath: (path: string) => files.find((file) => file.path === path) ?? null,
 		getResourcePath: vi.fn((f: TFile) => `app://resource/${f.path}?1`),
 	};
-	// createMediaUrlObjectFromFilePath reads the global `app`.
 	(globalThis as { app?: unknown }).app = { vault };
 	const host = {
 		settings: structuredClone(DEFAULT_SETTINGS),

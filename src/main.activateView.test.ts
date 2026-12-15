@@ -298,6 +298,7 @@ describe("PodNotes onload wiring (#55)", () => {
 				},
 				vault: {
 					on: vi.fn(() => ({ e: { offref: () => {} } })),
+					getFileByPath: () => null,
 					getAbstractFileByPath: () => null,
 					adapter: {
 						exists: vi.fn(async () => true),

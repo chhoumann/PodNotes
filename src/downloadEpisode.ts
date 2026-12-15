@@ -139,8 +139,7 @@ function ownRegistrationAt(episode: Episode, filePath: string): DownloadedEpisod
 }
 
 function reuseOwnRegistration(episode: Episode, filePath: string): "reused" | "free" | "foreign" {
-	const existing = get(plugin).app.vault.getAbstractFileByPath(filePath);
-	if (!(existing instanceof TFile)) return "free";
+	if (!get(plugin).app.vault.getFileByPath(filePath)) return "free";
 	const own = ownRegistrationAt(episode, filePath);
 	if (!own) return "foreign";
 	downloadedEpisodes.addEpisode(episode, filePath, own.size, {
@@ -355,54 +354,24 @@ async function removeDownloadFile(filePath: string, owned = false): Promise<bool
 	}
 }
 
-function resolveLocalEpisodeFilePath(episode: LocalEpisode): string | null {
+function resolveLocalEpisodeFile(episode: LocalEpisode): TFile | null {
 	const { app } = get(plugin);
-	const downloadedEpisode = downloadedEpisodes.getEpisode(episode);
-	const candidatePaths = [
-		episode.filePath,
-		downloadedEpisode?.filePath,
-		getLocalFilePathFromLink(episode.url),
-	];
-
-	for (const possiblePath of candidatePaths) {
-		if (!possiblePath) continue;
-
-		const file = app.vault.getAbstractFileByPath(possiblePath);
-		if (file instanceof TFile) {
-			return file.path;
-		}
+	for (const path of [episode.filePath, downloadedEpisodes.getEpisode(episode)?.filePath]) {
+		if (!path) continue;
+		const file = app.vault.getFileByPath(path);
+		if (file) return file;
 	}
 
-	return null;
-}
-
-function getLocalFilePathFromLink(link: string): string | null {
+	const link = episode.url?.trim();
 	if (!link) return null;
+	const innerLink = link.match(/^\[\[(.*)\]\]$/)?.[1] ?? link;
+	const target = innerLink.split("|")[0].trim();
+	if (!target) return null;
 
-	const { app } = get(plugin);
-
-	const trimmedLink = link.trim();
-	if (!trimmedLink) return null;
-
-	const innerLink = trimmedLink.match(/^\[\[(.*)\]\]$/)?.[1] ?? trimmedLink;
-	const [target] = innerLink.split("|");
-	const normalizedTarget = target?.trim();
-
-	if (!normalizedTarget) {
-		return null;
-	}
-
-	const directFile = app.vault.getAbstractFileByPath(normalizedTarget);
-	if (directFile instanceof TFile) {
-		return directFile.path;
-	}
-
-	const linkedFile = app.metadataCache?.getFirstLinkpathDest(normalizedTarget, "");
-	if (linkedFile instanceof TFile) {
-		return linkedFile.path;
-	}
-
-	return null;
+	const direct = app.vault.getFileByPath(target);
+	if (direct) return direct;
+	const linked = app.metadataCache?.getFirstLinkpathDest(target, "");
+	return linked ? app.vault.getFileByPath(linked.path) : null;
 }
 
 function inferFileExtensionFromDownload(
@@ -571,14 +540,14 @@ export async function getEpisodeAudioBuffer(
 	const audioContainerHint = getAudioContainerHint(episode);
 
 	if (isLocalFile(episode)) {
-		const localFilePath = resolveLocalEpisodeFilePath(episode);
-		if (!localFilePath) {
+		const file = resolveLocalEpisodeFile(episode);
+		if (!file) {
 			throw new Error(
 				`Unable to locate the local audio file for "${episode.title}". Try playing the file again.`,
 			);
 		}
 
-		return readVaultAudio(localFilePath);
+		return readVaultAudio(file);
 	}
 
 	// Reuse a previously downloaded file only when the registry entry is the SAME
@@ -598,10 +567,8 @@ export async function getEpisodeAudioBuffer(
 			throw new Error("Transcription supports audio episodes only.");
 		}
 
-		const existingFile = app.vault.getAbstractFileByPath(registered.filePath);
-		if (existingFile instanceof TFile) {
-			return readVaultAudio(registered.filePath);
-		}
+		const file = app.vault.getFileByPath(registered.filePath);
+		if (file) return readVaultAudio(file);
 	}
 
 	try {
@@ -628,21 +595,14 @@ function getAudioContainerHint(episode: Episode): EpisodeMediaType | undefined {
 	return isAudioContainerExtension(getUrlExtension(episode.streamUrl)) ? "audio" : undefined;
 }
 
-async function readVaultAudio(
-	filePath: string,
-): Promise<{ buffer: ArrayBuffer; extension: string }> {
+async function readVaultAudio(file: TFile): Promise<{ buffer: ArrayBuffer; extension: string }> {
 	const { app } = get(plugin);
-	const file = app.vault.getAbstractFileByPath(filePath);
-	if (!(file instanceof TFile)) {
-		throw new Error(`Unable to read the audio file at "${filePath}".`);
-	}
-
-	const fileExtension = file.extension || getUrlExtension(file.path || filePath) || "";
+	const fileExtension = file.extension || getUrlExtension(file.path) || "";
 	const mediaType = isAudioContainerExtension(fileExtension)
 		? "audio"
-		: (getMediaTypeFromExtension(fileExtension) ?? getMediaTypeFromPath(file.path || filePath));
+		: (getMediaTypeFromExtension(fileExtension) ?? getMediaTypeFromPath(file.path));
 	if (mediaType !== "audio") {
-		throw new Error(`Unable to read the non-audio file at "${filePath}".`);
+		throw new Error(`Unable to read the non-audio file at "${file.path}".`);
 	}
 
 	const buffer = await app.vault.readBinary(file);

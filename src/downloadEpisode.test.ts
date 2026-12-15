@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getFileByPath } from "../tests/mocks/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/svelte";
 import { get } from "svelte/store";
@@ -107,6 +108,7 @@ function setupVault() {
 		vault: {
 			getAbstractFileByPath: (path: string) =>
 				present.has(path) ? Object.assign(new TFile(), { path }) : null,
+			getFileByPath,
 			createBinary,
 			createFolder,
 			delete: deleteFile,
@@ -1038,7 +1040,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 		files.clear();
 		const app = {
 			vault: {
-				getAbstractFileByPath: (path: string) => (files.has(path) ? makeTFile(path) : null),
+				getFileByPath: (path: string) => (files.has(path) ? makeTFile(path) : null),
 				readBinary: async (file: TFile) => files.get(file.path),
 			},
 		};
@@ -1603,7 +1605,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 		expect(v.rename).toHaveBeenCalledTimes(1);
 		expect(v.rename).toHaveBeenCalledWith(writePath, "Podcasts/My Title.mp3");
 		expect(v.disk.has(writePath)).toBe(false);
-		// The moved file is index-resolvable, so playback (getAbstractFileByPath)
+		// The moved file is index-resolvable, so playback (getFileByPath)
 		// resolves it rather than silently binding src="".
 		expect(v.present.has("Podcasts/My Title.mp3")).toBe(true);
 	});

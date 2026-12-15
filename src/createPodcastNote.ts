@@ -137,10 +137,8 @@ export function findExactPodcastNote(episode: Episode): TFile | null {
 	if (identified) return identified;
 
 	for (const filePath of getPodcastNotePathCandidates(episode)) {
-		const file = vault.getAbstractFileByPath(filePath);
-		if (file instanceof TFile) {
-			return file;
-		}
+		const file = vault.getFileByPath(filePath);
+		if (file) return file;
 	}
 
 	return null;

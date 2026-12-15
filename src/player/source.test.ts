@@ -17,7 +17,7 @@ const episode: Episode = {
 
 function vaultWith(...paths: string[]): Vault {
 	return {
-		getAbstractFileByPath: (path: string) =>
+		getFileByPath: (path: string) =>
 			paths.includes(path) ? Object.assign(new TFile(), { path }) : null,
 		getResourcePath: (file: TFile) => `app://resource/${file.path}`,
 	} as unknown as Vault;

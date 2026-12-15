@@ -44,6 +44,7 @@ function noteVault(subscribed: boolean, artworkUrl = "") {
 		app: {
 			vault: {
 				getAbstractFileByPath: () => null,
+				getFileByPath: () => null,
 				getMarkdownFiles: () => [],
 				getRoot: () => null,
 				createFolder: async () => {},

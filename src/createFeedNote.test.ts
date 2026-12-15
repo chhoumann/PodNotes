@@ -1,3 +1,4 @@
+import { getFileByPath } from "../tests/mocks/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SecretStorage, TFile } from "obsidian";
 import { plugin } from "./store";
@@ -50,6 +51,7 @@ function setupVault(options: {
 	const app = {
 		vault: {
 			getAbstractFileByPath: (path: string) => (files.has(path) ? makeTFile(path) : null),
+			getFileByPath,
 			create: vi.fn(create),
 			createFolder: vi.fn(async (path: string) => {
 				files.add(path);
@@ -118,6 +120,7 @@ describe("createFeedNote", () => {
 			vault: {
 				getAbstractFileByPath: (path: string) =>
 					racedFiles.has(path) ? makeTFile(path) : null,
+				getFileByPath,
 				create: vi.fn(async (path: string) => {
 					racedFiles.add(path);
 					throw new Error("File already exists.");

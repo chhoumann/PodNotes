@@ -84,7 +84,7 @@ describe("podNotesURIHandler with saved feeds", () => {
 		savedFeeds.set(subscriptions);
 		feeds.setSubscriptions(subscriptions);
 		plugin.set({
-			app: { vault: { getAbstractFileByPath: () => null } },
+			app: { vault: { getFileByPath: () => null } },
 			feeds,
 			feedUrls,
 			player,

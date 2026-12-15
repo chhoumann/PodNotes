@@ -42,7 +42,7 @@ function createVault() {
 		trigger(name: string) {
 			for (const ref of listeners) if (ref.name === name) ref.callback();
 		},
-		getAbstractFileByPath: (path: string) =>
+		getFileByPath: (path: string) =>
 			notes.has(path) ? Object.assign(Object.create(TFile.prototype), { path }) : null,
 		getMarkdownFiles: () => [],
 	};

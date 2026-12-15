@@ -90,7 +90,7 @@ function setup({
 	const doc = new FakeDocument();
 	const host = {
 		settings: structuredClone(DEFAULT_SETTINGS),
-		app: { vault: { getAbstractFileByPath: () => null } as unknown as Vault },
+		app: { vault: { getFileByPath: () => null } as unknown as Vault },
 		checkpoint: (update: () => void) => update(),
 		saveSettings: vi.fn(() => Promise.resolve()),
 	};
