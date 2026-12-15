@@ -54,7 +54,7 @@
 		"eslint-plugin-obsidianmd": "^0.6.0",
 		"jsdom": "^31.0.1",
 		"obsidian": "1.16.0",
-		"obsidian-e2e": "^0.15.0",
+		"obsidian-e2e": "^0.16.0",
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.97.0",
 		"postcss": "^8.5.34",

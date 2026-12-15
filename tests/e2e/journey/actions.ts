@@ -1,4 +1,3 @@
-import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchPodNotesInstance } from "../../../scripts/e2e-instance.mjs";
@@ -6,6 +5,7 @@ import type { ObsidianClient } from "obsidian-e2e";
 import { onTestFinished } from "vitest";
 import {
 	loadRunnerConfig,
+	repairRunnerAppConfig,
 	resolveInstanceOptions,
 	resolveProvisionOptions,
 	waitForInstanceReady,
@@ -412,21 +412,6 @@ async function appProcess(obsidian: ObsidianClient): Promise<AppProcess> {
 	);
 }
 
-// What runner provisioning enforces in app.json before Obsidian starts.
-const RUNNER_APP_CONFIG = { settingsPopoutWindow: false, spellcheck: false, trashOption: "local" };
-
-async function writeRunnerAppConfig(vaultPath: string): Promise<void> {
-	const file = path.join(vaultPath, ".obsidian", "app.json");
-	let config: unknown;
-	try {
-		config = JSON.parse(await fs.readFile(file, "utf8"));
-	} catch {
-		// Missing, empty or cut off: nothing to keep.
-	}
-	const kept = config && typeof config === "object" && !Array.isArray(config) ? config : {};
-	await fs.writeFile(file, `${JSON.stringify({ ...kept, ...RUNNER_APP_CONFIG }, null, "\t")}\n`);
-}
-
 /**
  * Runner provisioning replaces the enabled-plugin list. Relaunch without it so
  * the startup recorder stays first, but enforce its app.json settings again: a
@@ -465,7 +450,7 @@ export async function restartObsidian(
 		failure = { error };
 	}
 	try {
-		await writeRunnerAppConfig(instance.vaultPath);
+		await repairRunnerAppConfig(instance.vaultPath);
 		await launchPodNotesInstance(instance);
 		await waitForInstanceReady(instance);
 		await obsidian.waitFor(
