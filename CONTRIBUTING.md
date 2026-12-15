@@ -38,10 +38,11 @@ npm run typecheck
 npm run build
 npm run size
 npm run test -- --run
+npm run test:tooling
 npm run docs:build
 ```
 
-`npm run format` fixes formatting. `npm run size` checks the bundle size budget. `npm run test` runs the Svelte checks and the unit tests, and `--run` stops it from watching for changes. `npm run docs:build` builds the documentation site and checks its links.
+`npm run format` fixes formatting. `npm run size` checks the bundle size budget. `npm run test` runs the Svelte checks and the unit tests, and `--run` stops it from watching for changes. `npm run test:tooling` tests the build and checker scripts. `npm run docs:build` builds the documentation site and checks its links.
 
 Tests sit next to the code as `*.test.ts`. A test file that needs a DOM starts with `// @vitest-environment jsdom`.
 

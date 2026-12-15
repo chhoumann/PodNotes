@@ -76,6 +76,7 @@ npm run lint
 npm run format:check
 npm run typecheck
 npm run build
+npm run size
 npm run test
 npm run test:tooling
 npm run docs:build
@@ -349,9 +350,9 @@ Three workflows in `.github/workflows/` call reusable workflows in
    author, branch, title, exact version-file diff, merger, squash parent, and
    tree, creates the `release-run/<version>` recovery branch at the release
    commit, and dispatches `release.yml` on it.
-3. `Release` (`release.yml`) validates again, recomputes the version, and runs
-   `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run test`,
-   and `npm run docs:build`. It builds, creates the `<version>` tag, attests
+3. `Release` (`release.yml`) validates again, recomputes the version, builds,
+   and runs `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run size`,
+   `npm run test`, `npm run test:tooling`, and `npm run docs:build`. It creates the `<version>` tag, attests
    `main.js`, `manifest.json`, and `styles.css`, uploads them to a draft GitHub release,
    downloads and re-hashes them, publishes, and then deletes the recovery
    branch. Slack and Discord notifications are optional secrets.
