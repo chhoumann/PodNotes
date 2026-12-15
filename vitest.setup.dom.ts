@@ -1,52 +1,5 @@
 import "@testing-library/jest-dom/vitest";
 
-function createMemoryStorage(): Storage {
-	const items = new Map<string, string>();
-
-	return {
-		get length() {
-			return items.size;
-		},
-		clear: () => {
-			items.clear();
-		},
-		getItem: (key: string) => items.get(key) ?? null,
-		key: (index: number) => Array.from(items.keys())[index] ?? null,
-		removeItem: (key: string) => {
-			items.delete(key);
-		},
-		setItem: (key: string, value: string) => {
-			items.set(key, value);
-		},
-	};
-}
-
-function ensureLocalStorage(): void {
-	let storage: Storage;
-
-	try {
-		storage = window.localStorage;
-	} catch {
-		storage = createMemoryStorage();
-	}
-
-	if (!storage) {
-		storage = createMemoryStorage();
-	}
-
-	Object.defineProperty(globalThis, "localStorage", {
-		configurable: true,
-		value: storage,
-	});
-
-	Object.defineProperty(window, "localStorage", {
-		configurable: true,
-		value: storage,
-	});
-}
-
-ensureLocalStorage();
-
 // Obsidian exposes an `activeDocument` global that resolves to the currently
 // focused (possibly popped-out) document. In jsdom there is a single document,
 // so point it at the test global for code that prefers it over the bare
@@ -235,49 +188,6 @@ if (!(HTMLElement.prototype as unknown as { toggle?: unknown }).toggle) {
 		show: boolean,
 	) {
 		this.style.display = show ? "" : "none";
-	};
-}
-
-// jsdom does not implement the Web Animations API, which Svelte 5 transitions
-// (e.g. transition:fade) rely on. Provide a minimal mock so components that use
-// transitions can be rendered and asserted on in component tests.
-//
-// Known fidelity gaps (acceptable for the current suite, which only renders
-// CSS fade transitions): `onfinish` fires immediately on a microtask rather
-// than after the real duration, `playState` is always "finished", and
-// `finished` is pre-resolved and ignores `cancel()`. If a future test needs to
-// assert mid-transition or outro-timing behaviour, replace this with a fuller
-// fake (e.g. a timer-driven animation) instead of relying on these defaults.
-if (!Element.prototype.animate) {
-	(Element.prototype as unknown as { animate: () => Animation }).animate = function () {
-		let onfinish: (() => void) | null = null;
-		const animation = {
-			cancel() {},
-			finish() {},
-			play() {},
-			pause() {},
-			reverse() {},
-			currentTime: 0,
-			startTime: 0,
-			playbackRate: 1,
-			playState: "finished",
-			finished: Promise.resolve(),
-			effect: null,
-			addEventListener() {},
-			removeEventListener() {},
-			get onfinish() {
-				return onfinish;
-			},
-			set onfinish(fn: (() => void) | null) {
-				onfinish = fn;
-				if (fn) {
-					queueMicrotask(() => fn());
-				}
-			},
-			oncancel: null,
-		};
-
-		return animation as unknown as Animation;
 	};
 }
 

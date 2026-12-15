@@ -67,11 +67,6 @@
 		"vitest": "^5.1.2",
 		"yaml": "^2.9.1"
 	},
-	"overrides": {
-		"eslint-plugin-obsidianmd": {
-			"moment": "2.31.0"
-		}
-	},
 	"engines": {
 		"node": "^22.22.2"
 	}
