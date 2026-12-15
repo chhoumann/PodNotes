@@ -43,7 +43,7 @@
 	let videoFrame: HTMLElement | undefined = $state();
 	let inMainWindow = $state(true);
 	let isFullscreen = $state(false);
-	let chapters: readonly Chapter[] = $state([]);
+	let chapters = $state.raw<readonly Chapter[]>([]);
 	/** The panel the user chose. None shows the artwork at compact widths. */
 	let panel = $state<PanelKind>();
 
