@@ -111,36 +111,33 @@ describe("PodNotesSettingsTab settings import", () => {
 		expect(plugin.saveSettingsStrict).toHaveBeenCalledTimes(2);
 	});
 
-	it("keeps the import and says it saves later when only the final save fails", async () => {
+	it("rolls back a saved import if the player rejects its volume", async () => {
+		const previous = structuredClone(DEFAULT_SETTINGS);
+		let disk = structuredClone(previous);
 		const plugin = {
-			settings: structuredClone(DEFAULT_SETTINGS),
+			settings: previous,
 			credentials: { storeValues: vi.fn(() => ({})) },
 			saveSettings: vi.fn().mockResolvedValue(undefined),
-			saveSettingsStrict: vi
-				.fn()
-				.mockResolvedValueOnce(undefined)
-				.mockRejectedValueOnce(new Error("disk full")),
+			saveSettingsStrict: async () => {
+				disk = structuredClone(plugin.settings);
+			},
 		} as unknown as PodNotes;
 		const tab = new PodNotesSettingsTab({} as App, withPlayer(plugin));
-		vi.spyOn(tab, "update").mockImplementation(() => {});
-		const notice = vi.spyOn(obsidian, "Notice");
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const setVolume = vi.spyOn(plugin.player, "setVolume").mockImplementationOnce(() => {
+			throw new Error("Cannot change volume");
+		});
 
 		await (
 			tab as unknown as {
-				applyImportedSettings: (
-					imported: Partial<typeof DEFAULT_SETTINGS>,
-				) => Promise<void>;
+				applyImportedSettings(imported: Partial<typeof DEFAULT_SETTINGS>): Promise<void>;
 			}
-		).applyImportedSettings({ defaultPlaybackRate: 2.3 });
+		).applyImportedSettings({ defaultVolume: 0.3, hidePlayedEpisodes: true });
 
-		expect(plugin.settings.defaultPlaybackRate).toBe(2.3);
-		expect(notice.mock.calls).toEqual([
-			[
-				"Imported PodNotes settings, but could not save them yet. PodNotes saves them once it can.",
-				10000,
-			],
-		]);
+		expect(setVolume).toHaveBeenCalledWith(0.3);
+		expect(get(hidePlayedEpisodes)).toBe(false);
+		expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
+		expect(disk).toEqual(DEFAULT_SETTINGS);
 	});
 
 	it("puts back a feed named __proto__ when an import that removed it fails", async () => {

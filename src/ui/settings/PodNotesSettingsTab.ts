@@ -43,6 +43,7 @@ import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import { TRANSCRIPT_PARAGRAPH_LENGTHS } from "src/types/Transcript";
 import { get, type Readable } from "svelte/store";
 import { exportOPML, importOPML } from "src/opml";
+import { jsonValuesEqual, threeWayMergeSettings } from "src/persistence/merge";
 import { isOption } from "src/persistence/codecUtils";
 import { decodePodNotesData, PODNOTES_DATA_SCHEMA_VERSION } from "src/persistence/podNotesData";
 import { privateFeedAddresses, protectPrivateFeeds } from "src/services/privateFeeds";
@@ -80,8 +81,6 @@ interface SecretReferenceSaveResult {
 	saved: boolean;
 	isLatest: boolean;
 }
-
-type ImportMutationResult = "failed" | "applied" | "complete";
 
 interface TextField {
 	read(): string;
@@ -131,106 +130,6 @@ const group = (heading: string, items: SettingDefinitionRender[]): SettingDefini
 		},
 	})),
 });
-
-function isPlainRecord(value: unknown): value is Record<string, unknown> {
-	if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-	const prototype = Object.getPrototypeOf(value);
-	return prototype === Object.prototype || prototype === null;
-}
-
-function settingsValuesEqual(left: unknown, right: unknown): boolean {
-	if (Object.is(left, right)) return true;
-	if (left instanceof Date || right instanceof Date) {
-		return left instanceof Date && right instanceof Date && left.getTime() === right.getTime();
-	}
-	if (Array.isArray(left) || Array.isArray(right)) {
-		return (
-			Array.isArray(left) &&
-			Array.isArray(right) &&
-			left.length === right.length &&
-			left.every((value, index) => settingsValuesEqual(value, right[index]))
-		);
-	}
-	if (!isPlainRecord(left) || !isPlainRecord(right)) return false;
-
-	const leftKeys = Object.keys(left);
-	const rightKeys = Object.keys(right);
-	return (
-		leftKeys.length === rightKeys.length &&
-		leftKeys.every(
-			(key) =>
-				Object.prototype.hasOwnProperty.call(right, key) &&
-				settingsValuesEqual(left[key], right[key]),
-		)
-	);
-}
-
-/**
- * Three-way rollback for a failed import. Only values changed by the import and
- * still equal to its failed candidate are restored. Store subscriptions and
- * other runtime writers that changed a value while the write was pending win.
- */
-function restoreFailedImport(
-	previous: IPodNotesSettings,
-	candidate: IPodNotesSettings,
-	current: IPodNotesSettings,
-): IPodNotesSettings {
-	const restored = structuredClone(current);
-	restoreFailedImportChanges(
-		previous as unknown as Record<string, unknown>,
-		candidate as unknown as Record<string, unknown>,
-		current as unknown as Record<string, unknown>,
-		restored as unknown as Record<string, unknown>,
-	);
-	return restored;
-}
-
-function restoreFailedImportChanges(
-	previous: Record<string, unknown>,
-	candidate: Record<string, unknown>,
-	current: Record<string, unknown>,
-	restored: Record<string, unknown>,
-): void {
-	for (const key of new Set([...Object.keys(previous), ...Object.keys(candidate)])) {
-		const previousHasKey = Object.prototype.hasOwnProperty.call(previous, key);
-		const candidateHasKey = Object.prototype.hasOwnProperty.call(candidate, key);
-		const currentHasKey = Object.prototype.hasOwnProperty.call(current, key);
-
-		if (
-			previousHasKey === candidateHasKey &&
-			(!previousHasKey || settingsValuesEqual(previous[key], candidate[key]))
-		) {
-			continue;
-		}
-
-		if (
-			currentHasKey === candidateHasKey &&
-			(!currentHasKey || settingsValuesEqual(current[key], candidate[key]))
-		) {
-			if (previousHasKey) {
-				Object.defineProperty(restored, key, {
-					value: structuredClone(previous[key]),
-					enumerable: true,
-					writable: true,
-					configurable: true,
-				});
-			} else delete restored[key];
-			continue;
-		}
-
-		if (
-			previousHasKey &&
-			candidateHasKey &&
-			currentHasKey &&
-			isPlainRecord(previous[key]) &&
-			isPlainRecord(candidate[key]) &&
-			isPlainRecord(current[key]) &&
-			isPlainRecord(restored[key])
-		) {
-			restoreFailedImportChanges(previous[key], candidate[key], current[key], restored[key]);
-		}
-	}
-}
 
 const CREDENTIAL_KIND_BY_REFERENCE = Object.fromEntries(
 	CREDENTIAL_KINDS.map((kind) => [CREDENTIALS[kind].settingsKey, kind]),
@@ -1044,11 +943,11 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 			const result = await this.enqueueSettingsMutation(() =>
 				this.persistImportedSettings(imported, secrets),
 			);
-			if (result === "failed") return;
+			if (!result) return;
 
 			await this.waitForSettingsMutationLaneToDrain();
 			this.update();
-			if (result === "complete") new Notice("Imported PodNotes settings.");
+			new Notice("Imported PodNotes settings.");
 		} finally {
 			await this.waitForSettingsMutationLaneToDrain();
 			unlockSettingsInteractions();
@@ -1058,7 +957,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 	private async persistImportedSettings(
 		imported: Partial<IPodNotesSettings>,
 		secrets: CredentialValues,
-	): Promise<ImportMutationResult> {
+	): Promise<boolean> {
 		const previousSettings = this.plugin.settings;
 		const previous = structuredClone(previousSettings);
 		let merged: IPodNotesSettings;
@@ -1077,32 +976,37 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				10000,
 			);
 			console.error("PodNotes: failed to import secrets into SecretStorage", error);
-			return "failed";
+			return false;
 		}
 		const progress = merged.playedEpisodes;
-		const failedCandidate = structuredClone(merged);
+		const candidate = structuredClone(merged);
 		const concurrentStoreChanges = observePersistedStoreChanges();
+		let applying = false;
 		this.plugin.settings = merged;
 		try {
-			// Persist before mutating live stores so a disk failure can restore the
-			// previous in-memory settings without leaving the UI half-imported.
+			// Only record concurrent writes until we start emitting the import itself.
+			await this.plugin.saveSettingsStrict();
+			concurrentStoreChanges.dispose();
+			applying = true;
+			// Keep positions the player saved while the first write was pending.
+			this.applyToStores({ ...progress, ...get(playedEpisodes) });
+			// Store setters can canonicalize or deduplicate their slices.
 			await this.plugin.saveSettingsStrict();
 		} catch (error) {
-			let restored: IPodNotesSettings;
-			try {
-				restored = restoreFailedImport(previous, failedCandidate, this.plugin.settings);
+			// Undo the import while keeping edits since the candidate, including sync.
+			const restored = threeWayMergeSettings(candidate, this.plugin.settings, previous);
+			if (!applying) {
 				concurrentStoreChanges.replayInto(restored);
-			} finally {
 				concurrentStoreChanges.dispose();
 			}
 			this.plugin.settings =
-				settingsValuesEqual(restored, previous) &&
-				settingsValuesEqual(previousSettings, previous)
+				jsonValuesEqual(restored, previous) && jsonValuesEqual(previousSettings, previous)
 					? previousSettings
 					: decodePodNotesData({
 							...restored,
 							schemaVersion: PODNOTES_DATA_SCHEMA_VERSION,
 						}).settings;
+			if (applying) this.applyToStores(this.plugin.settings.playedEpisodes);
 			try {
 				// A store event may have queued a newer merged snapshot while the first
 				// write was pending. Queue the rollback after it and wait for durability
@@ -1123,40 +1027,23 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				);
 			}
 			console.error("PodNotes: failed to persist imported settings", error);
-			return "failed";
+			return false;
 		}
-		concurrentStoreChanges.dispose();
-
-		savedFeeds.set(merged.savedFeeds);
-		playlists.set(merged.playlists);
-		favorites.set(merged.favorites);
-		queue.set(merged.queue);
-		// The player may have saved a position since the merge: keep it, add the rest.
-		playedEpisodes.update((live) => ({ ...progress, ...live }));
-		hidePlayedEpisodes.set(merged.hidePlayedEpisodes);
-		episodeListLimit.set(merged.episodeListLimit);
-		this.plugin.player.setVolume(merged.defaultVolume);
-
-		try {
-			// Store setters can canonicalize or deduplicate their slices. Await one
-			// final strict snapshot so the success notice means that live state is
-			// durable too.
-			await this.plugin.saveSettingsStrict();
-		} catch (error) {
-			new Notice(
-				"Imported PodNotes settings, but could not save them yet. PodNotes saves them once it can.",
-				10000,
-			);
-			console.error("PodNotes: failed to persist normalized imported settings", error);
-			return "applied";
-		}
-		// Re-emit the plugin store so an open player/grid recomputes Queue tile/list
-		// visibility (and any other $plugin-derived UI) after an import, mirroring the
-		// autoQueue toggle. Today the queue.set above already triggers that recompute;
-		// this keeps the import path correct independent of that incidental emission
-		// (issue #108).
 		plugin.set(this.plugin);
-		return "complete";
+		return true;
+	}
+
+	private applyToStores(progress: IPodNotesSettings["playedEpisodes"]): void {
+		const { settings, player } = this.plugin;
+		savedFeeds.set(settings.savedFeeds);
+		playlists.set(settings.playlists);
+		favorites.set(settings.favorites);
+		queue.set(settings.queue);
+		playedEpisodes.set(progress);
+		hidePlayedEpisodes.set(settings.hidePlayedEpisodes);
+		episodeListLimit.set(settings.episodeListLimit);
+		if (get(player.state).volume !== settings.defaultVolume)
+			player.setVolume(settings.defaultVolume);
 	}
 
 	private enqueueSettingsMutation<T>(mutation: () => Promise<T>): Promise<T> {

@@ -87,7 +87,9 @@ If `data.json` is in a newer format when PodNotes starts, PodNotes does not star
 
 A failed settings import or API key choice shows its own notice, such as "Could not import PodNotes settings. The failed import was rolled back without overwriting newer changes." The notice says which settings PodNotes kept. Fix the save problem first, then import the file or choose the key again. PodNotes reads `data.json` again before it saves an import or a key choice, so you need no other change.
 
-The notice "Imported PodNotes settings, but could not save them yet. PodNotes saves them once it can." means that the import worked. PodNotes saves it once the save problem is fixed. Keep Obsidian open until then.
+If PodNotes says it could not save the rollback, your recovered settings are active for this session. Keep Obsidian open while you fix the save problem. Check `data.json` before you restart Obsidian.
+
+In PodNotes 2.28.1, the notice "Imported PodNotes settings, but could not save them yet. PodNotes saves them once it can." means that the import worked. Keep Obsidian open until PodNotes can save the import.
 
 If the notice says that the selected API key may no longer be available, PodNotes kept the previous selection. Under **Transcripts**, select another secret, or create one that holds the key. The notice can also mean that Obsidian could not store the selected key.
 

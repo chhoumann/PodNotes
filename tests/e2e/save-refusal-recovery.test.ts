@@ -190,6 +190,67 @@ describe("save refusal recovery", () => {
 		},
 	);
 
+	test("rolls back the import when saving the normalized queue fails", async () => {
+		const { obsidian, plugin, sandbox } = await seed();
+		await openPodNotesSettings(obsidian);
+		onTestFinished(() => closeSettings(obsidian));
+		const path = `${await obsidian.vaultPath()}/${sandbox.path("rollback.json")}`;
+		await writeFile(
+			path,
+			JSON.stringify({
+				skipForwardLength: 37,
+				defaultVolume: 0.3,
+				queue: { name: "Renamed", episodes: [] },
+			}),
+		);
+		await observe(obsidian);
+		await obsidian.dev.evalJson(`(() => {
+			const p = app.plugins.plugins.podnotes;
+			const save = p.saveData;
+			p.saveData = async function(data) {
+				if (data.skipForwardLength === 37 && data.queue.name === "Queue")
+					throw new Error("Simulated normalized queue write failure");
+				return save.call(this, data);
+			};
+			const restore = window.__pers4.restore;
+			window.__pers4.restore = () => { p.saveData = save; restore(); };
+			return true;
+		})()`);
+		await chooseFile(obsidian, ui.settingControl("Import settings", "button"), path);
+		await click(obsidian, {
+			name: "Import confirmation",
+			elements:
+				'[...document.querySelectorAll(".modal button.mod-destructive")].filter(el => el.textContent.trim() === "Import")',
+		});
+		await expect
+			.poll(
+				async () =>
+					(await obsidian.dev.notices()).some((n) =>
+						/import.*PodNotes settings/i.test(n.message),
+					),
+				POLL,
+			)
+			.toBe(true);
+		const { notices } = await sample(obsidian, "import-rollback", await plugin.dataPath());
+		const live = await obsidian.dev.evalJson(`(() => {
+			const p = app.plugins.plugins.podnotes;
+			return [p.settings.skipForwardLength, p.settings.defaultVolume, p.api.volume];
+		})()`);
+		const disk = await plugin.data<PodNotesData>().read();
+		console.info({
+			live,
+			disk: [disk.skipForwardLength, disk.defaultVolume, disk.queue?.name],
+			runtime: await obsidian.dev.evalJson("navigator.userAgent"),
+		});
+		expect(live).toEqual([15, 0.8, 0.8]);
+		expect(notices.join(" ")).toContain("rolled back");
+		expect(disk).toMatchObject({
+			skipForwardLength: 15,
+			defaultVolume: 0.8,
+			queue: { name: "Queue" },
+		});
+	});
+
 	test("#430 imports through the file picker immediately after a read outage clears", async () => {
 		const { obsidian, plugin, sandbox } = await seed();
 		await openPodNotesSettings(obsidian);

@@ -11,6 +11,9 @@ import { toDocument } from "./podNotesData";
  */
 export function jsonValuesEqual(a: unknown, b: unknown): boolean {
 	if (Object.is(a, b)) return true;
+	// Import rollback compares live settings, where episode dates have been revived.
+	if (a instanceof Date || b instanceof Date)
+		return a instanceof Date && b instanceof Date && a.getTime() === b.getTime();
 	if (a === null || b === null) return a === b;
 	if (typeof a !== typeof b) return false;
 
