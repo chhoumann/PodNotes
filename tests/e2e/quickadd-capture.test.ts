@@ -546,8 +546,9 @@ describe("captures with a QuickAdd choice", () => {
 		expect(await eventually(obsidian, exported, LOG_ID), "the exported choice").toBe(LOG_ID);
 
 		await click(obsidian, rowControl("Clear"));
-		expect(await eventually(obsidian, savedChoiceId, undefined), "the cleared choice").toBe(
-			undefined,
+		await getContext().plugin.waitForData<IPodNotesSettings>(
+			(data) => data.timestamp.quickAddChoiceId === undefined,
+			{ message: "the cleared choice" },
 		);
 		await chooseFile(
 			obsidian,

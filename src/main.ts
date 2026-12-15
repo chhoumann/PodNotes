@@ -429,6 +429,10 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		}
 	}
 
+	get publishingSettings(): boolean {
+		return this.writer?.isPublishing ?? false;
+	}
+
 	saveSettings(): Promise<void> {
 		if (this.isReady && !this.closing) this.writer?.request();
 		return Promise.resolve();

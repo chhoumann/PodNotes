@@ -73,8 +73,6 @@
 	const notePath = $derived(note?.path);
 	const choice = $derived(transcriptionChoice($settings));
 	const provider = $derived(choice.server ? "your server" : choice.label);
-	// PodNotes cannot tell whether the user's own server charges.
-	const paid = $derived(!choice.server);
 
 	$effect(() => {
 		void episode;
@@ -248,7 +246,7 @@
 						onclick={() => transcribeFromAudio()}
 					>
 						<span {@attach icon("key")}></span>Transcribe with {provider}
-						{#if paid}<span class="pn-tag">Paid</span>{/if}
+						{#if !choice.server}<span class="pn-tag">Paid</span>{/if}
 					</button>
 				{/if}
 			</div>

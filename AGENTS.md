@@ -326,8 +326,8 @@ when the GitHub release is public, its tag points at the release commit, and
 `main.js`, `manifest.json`, and `styles.css` match their recorded SHA-256 digests.
 
 Three workflows in `.github/workflows/` call reusable workflows in
-`chhoumann/obsidian-plugin-workflows` pinned to v5.0.0
-(`d6b3b8c2cf460059238043b32a08dcaa3be4828f`):
+`chhoumann/obsidian-plugin-workflows` pinned to v5.1.0
+(`c22faa97c2c9b2af659810917960b7ee9adaf41b`):
 
 1. `Prepare release` (`release-prepare.yml`) runs after a green `Test` push run
    on `master`, or by `workflow_dispatch` with an optional `targetSha`. It skips

@@ -101,6 +101,90 @@ function setup(
 }
 
 describe("importing a settings file", () => {
+	const file = {
+		defaultVolume: 0.3,
+		skipForwardLength: 37,
+		queue: { name: "Renamed", episodes: [episode("Show", "Imported")] },
+		playedEpisodes: { "Show::Imported": played("Imported", 12) },
+	};
+	const before = {
+		defaultVolume: 0.8,
+		skipForwardLength: 15,
+		queue: {
+			...DEFAULT_SETTINGS.queue,
+			episodes: [{ ...episode("Show", "Original"), episodeDate: new Date("2026-10-08") }],
+		},
+	};
+
+	it("saves the normalized queue and applies the imported volume to the player", async () => {
+		const { plugin, disk, chooseFile } = setup(before);
+		await chooseFile(file).confirm();
+
+		expect(get(plugin.player.state).volume).toBe(0.3);
+		expect(get(queue).episodes.map((ep) => ep.title)).toEqual(["Imported"]);
+		for (const settings of [plugin.settings, disk()]) {
+			expect(settings).toMatchObject({
+				skipForwardLength: 37,
+				defaultVolume: 0.3,
+				queue: { name: "Queue", episodes: [{ title: "Imported" }] },
+			});
+		}
+	});
+
+	it("restores disk, stores and player when saving the normalized import fails", async () => {
+		const newer = { "Show::Playing": played("Playing", 23) };
+		const { plugin, disk, chooseFile, notice } = setup(before, async (write) => {
+			if (write === 2) playedEpisodes.update((live) => ({ ...live, ...newer }));
+			if (write > 1 && plugin.settings.skipForwardLength === 37)
+				throw new Error("Cannot write normalized queue");
+		});
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		onTestFinished(() => log.mockRestore());
+		chooseFile(file).click();
+		await vi.waitFor(() =>
+			expect(notice).toHaveBeenCalledWith(expect.stringContaining("rolled back"), 10000),
+		);
+
+		expect(get(plugin.player.state).volume).toBe(0.8);
+		expect(get(queue).episodes.map((ep) => ep.title)).toEqual(["Original"]);
+		expect(get(playedEpisodes)).toEqual(newer);
+		for (const settings of [plugin.settings, disk()]) {
+			expect(settings).toMatchObject({
+				defaultVolume: 0.8,
+				skipForwardLength: 15,
+				queue: { name: "Queue", episodes: [{ title: "Original" }] },
+			});
+			expect(settings.playedEpisodes).toEqual(newer);
+		}
+	});
+
+	it("keeps a queue removal during the first save when the final import save fails", async () => {
+		const removed = { ...episode("Show", "Playing"), episodeDate: new Date("2026-10-07") };
+		const original = before.queue.episodes[0];
+		const { plugin, disk, chooseFile, notice, sync } = setup(
+			{ ...before, queue: { ...before.queue, episodes: [removed, original] } },
+			async (write) => {
+				if (write === 1) queue.remove(removed);
+				else if (plugin.settings.skipForwardLength === 37)
+					throw new Error("Cannot write normalized queue");
+			},
+		);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		onTestFinished(() => log.mockRestore());
+		// The writer publishes the merged settings to stores during the first save.
+		sync({ skipBackwardLength: 25 });
+		chooseFile({ ...file, queue: { name: "Renamed", episodes: [original] } }).click();
+		await vi.waitFor(() =>
+			expect(notice).toHaveBeenCalledWith(expect.stringContaining("rolled back"), 10000),
+		);
+		expect(get(queue).episodes.map((ep) => ep.title)).toEqual(["Original"]);
+		for (const settings of [plugin.settings, disk()]) {
+			expect(settings.queue.episodes.map((ep) => ep.title)).toEqual(["Original"]);
+			expect(settings.skipBackwardLength).toBe(25);
+			expect(settings.playedEpisodes).toEqual({});
+		}
+	});
+
 	it("never writes a private feed URL from an imported data.json, even in episode snapshots", async () => {
 		const { disk, chooseFile } = setup();
 		const privateEpisode = episode("Private", "Private Episode", privateUrl);

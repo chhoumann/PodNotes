@@ -44,7 +44,7 @@ PodNotes saves the file in your vault and never overwrites an existing file. If 
 
 The import replaces your preferences, templates, saved podcasts, playlists, queue, and favorites. It adds the file's playback progress for episodes that this vault has not played, and keeps this vault's own progress, downloads, and local files.
 The player's volume changes to the imported volume at once. The imported **Default speed** applies when a different episode loads.
-If PodNotes cannot save the import, a notice says which settings it kept, or that PodNotes saves them once it can. See [Fix save problems](/save-problems/#failed-settings-imports-and-api-key-choices).
+If PodNotes cannot save the import, check the notice to see which settings it kept. See [Fix save problems](/save-problems/#failed-settings-imports-and-api-key-choices).
 
 Private feeds that PodNotes recognizes work on a device that already has their addresses. On another device, set each address with **Set feed address**, or import an OPML file that lists the feeds. After you import a settings file from PodNotes 2.21.1 or earlier, some private podcasts need **Set feed address** on this device too, as [Limits of private feeds](/private-feeds/#limits-of-private-feeds) explains. See [Move private feeds with settings and OPML files](/private-feeds/#move-private-feeds-with-settings-and-opml-files).
 
