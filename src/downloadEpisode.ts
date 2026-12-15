@@ -82,10 +82,11 @@ function parentFolderPath(filePath: string): string {
 	return filePath.split("/").slice(0, -1).join("/");
 }
 
-// One destination family can have only one live download. The map is acquired
+// One destination family can have only one live download. The lock is acquired
 // before any request or allocation and released only after the underlying work
 // and cleanup settle. Different episodes never share another download's result.
-const downloadsInFlight = new Map<string, true>();
+const downloadsInFlight = new Set<string>();
+const removalsInFlight = new Set<string>();
 
 function normalizedDestinationFamily(downloadPathTemplate: string, episode: Episode): string {
 	return normalizePath(safeDownloadBasename(downloadPathTemplate, episode));
@@ -119,8 +120,10 @@ function resolveDownloadTarget(
 	};
 }
 
-function ownRegistrationAt(episode: Episode, filePath: string): DownloadedEpisode | undefined {
-	const normalizedPath = normalizePath(filePath);
+function ownRegistrationAt(
+	episode: Episode,
+	normalizedPath: string,
+): DownloadedEpisode | undefined {
 	const registered = downloadedEpisodes.getEpisode(episode);
 	if (!registered || normalizePath(registered.filePath) !== normalizedPath) return undefined;
 
@@ -139,9 +142,11 @@ function ownRegistrationAt(episode: Episode, filePath: string): DownloadedEpisod
 }
 
 function reuseOwnRegistration(episode: Episode, filePath: string): "reused" | "free" | "foreign" {
-	const existing = get(plugin).app.vault.getAbstractFileByPath(filePath);
-	if (!(existing instanceof TFile)) return "free";
-	const own = ownRegistrationAt(episode, filePath);
+	// A pending trash can still be indexed, but cannot satisfy a new download.
+	const path = normalizePath(filePath);
+	if (removalsInFlight.has(path)) throw new Error("File is being removed.");
+	if (!get(plugin).app.vault.getFileByPath(filePath)) return "free";
+	const own = ownRegistrationAt(episode, path);
 	if (!own) return "foreign";
 	downloadedEpisodes.addEpisode(episode, filePath, own.size, {
 		downloadedByPodNotes: own.downloadedByPodNotes,
@@ -206,7 +211,7 @@ async function startDownloadEpisodeToDisk(
 		downloadedEpisodes.addEpisode(episode, filePath, total, { downloadedByPodNotes: true });
 		return filePath;
 	} finally {
-		if (!moved) await deleteFileWrittenByPodNotes(tmpPath);
+		if (!moved) await removeDownloadFile(tmpPath, true);
 	}
 }
 
@@ -217,7 +222,7 @@ async function downloadEpisodeToDisk(
 ): Promise<string> {
 	const destination = normalizedDestinationFamily(downloadPathTemplate, episode);
 	if (downloadsInFlight.has(destination)) throw downloadAlreadyInProgressError();
-	downloadsInFlight.set(destination, true);
+	downloadsInFlight.add(destination);
 	try {
 		return await startDownloadEpisodeToDisk(episode, downloadPathTemplate, onProgress);
 	} finally {
@@ -322,96 +327,62 @@ export function safeDownloadFilePath(
 }
 
 export async function removeDownloadedEpisode(episode: Episode): Promise<void> {
-	const removed = downloadedEpisodes.removeEpisode(episode);
-	if (!removed || isLocalFile(removed)) return;
-	if (removed.downloadedByPodNotes) {
-		await deleteFileWrittenByPodNotes(removed.filePath);
-		return;
+	const registered = downloadedEpisodes.getEpisode(episode);
+	if (!registered) return;
+	if (!isLocalFile(registered)) {
+		const { filePath, downloadedByPodNotes } = registered;
+		if (!(await removeDownloadFile(filePath, downloadedByPodNotes))) return;
 	}
 
-	const { app } = get(plugin);
-	const file = app.vault.getAbstractFileByPath(removed.filePath);
-	if (!(file instanceof TFile) || !(await confirmTrashUnownedFile(app, file.path))) return;
-	try {
-		await app.fileManager.trashFile(file);
-	} catch (error) {
-		console.error(`Failed to trash "${file.path}":`, error);
-	}
+	// Another download may have taken the same podcast and title while trashing.
+	if (downloadedEpisodes.getEpisode(episode) === registered)
+		downloadedEpisodes.removeEpisode(episode);
 }
 
-// Best-effort: a missing/already-removed file is a no-op, and failures are logged
-// rather than thrown so removing a stale entry never breaks the calling UI flow.
-async function deleteFileWrittenByPodNotes(filePath: string): Promise<void> {
-	if (!filePath) return;
-
+async function removeDownloadFile(filePath: string, owned = false): Promise<boolean> {
+	if (!filePath) return true;
 	const { app } = get(plugin);
+	const path = normalizePath(filePath);
+	if (removalsInFlight.has(path)) return false;
+	removalsInFlight.add(path);
 	try {
 		const file = app.vault.getAbstractFileByPath(filePath);
 		if (file instanceof TFile) {
-			await app.fileManager.trashFile(file);
-			return;
+			if (!owned && !(await confirmTrashUnownedFile(app, file.path))) return true;
+			// Older Obsidian versions resolve with undefined on success.
+			return (await app.fileManager.trashFile(file)) !== false;
 		}
-		// Streamed downloads are written through the adapter, so the vault index
-		// may not have reconciled the file yet and getAbstractFileByPath can miss a
-		// freshly written partial. Remove it directly through the adapter so a
-		// failed streamed download never leaves bytes behind (#218).
+
+		// Adapter writes can precede indexing. Never unlink a folder or an unconfirmed file.
 		const { adapter } = app.vault;
-		if (await adapter.exists(filePath)) {
-			await adapter.remove(filePath);
-		}
+		if (owned && !file && (await adapter.exists(filePath))) await adapter.remove(filePath);
+		return true;
 	} catch (error) {
-		console.error(`Failed to delete downloaded file "${filePath}":`, error);
+		console.error(`Failed to remove downloaded file "${filePath}":`, error);
+		return false;
+	} finally {
+		removalsInFlight.delete(path);
 	}
 }
 
-function resolveLocalEpisodeFilePath(episode: LocalEpisode): string | null {
+function resolveLocalEpisodeFile(episode: LocalEpisode): TFile | null {
 	const { app } = get(plugin);
-	const downloadedEpisode = downloadedEpisodes.getEpisode(episode);
-	const candidatePaths = [
-		episode.filePath,
-		downloadedEpisode?.filePath,
-		getLocalFilePathFromLink(episode.url),
-	];
-
-	for (const possiblePath of candidatePaths) {
-		if (!possiblePath) continue;
-
-		const file = app.vault.getAbstractFileByPath(possiblePath);
-		if (file instanceof TFile) {
-			return file.path;
-		}
+	for (const path of [episode.filePath, downloadedEpisodes.getEpisode(episode)?.filePath]) {
+		if (!path) continue;
+		const file = app.vault.getFileByPath(path);
+		if (file) return file;
 	}
 
-	return null;
-}
-
-function getLocalFilePathFromLink(link: string): string | null {
+	const link = episode.url?.trim();
 	if (!link) return null;
+	const innerLink = link.match(/^\[\[(.*)\]\]$/)?.[1] ?? link;
+	const target = innerLink.split("|")[0].trim();
+	if (!target) return null;
 
-	const { app } = get(plugin);
-
-	const trimmedLink = link.trim();
-	if (!trimmedLink) return null;
-
-	const innerLink = trimmedLink.match(/^\[\[(.*)\]\]$/)?.[1] ?? trimmedLink;
-	const [target] = innerLink.split("|");
-	const normalizedTarget = target?.trim();
-
-	if (!normalizedTarget) {
-		return null;
-	}
-
-	const directFile = app.vault.getAbstractFileByPath(normalizedTarget);
-	if (directFile instanceof TFile) {
-		return directFile.path;
-	}
-
-	const linkedFile = app.metadataCache?.getFirstLinkpathDest(normalizedTarget, "");
-	if (linkedFile instanceof TFile) {
-		return linkedFile.path;
-	}
-
-	return null;
+	const direct = app.vault.getFileByPath(target);
+	if (direct) return direct;
+	const linked = app.metadataCache?.getFirstLinkpathDest(target, "");
+	return linked ? app.vault.getFileByPath(linked.path) : null;
 }
 
 function inferFileExtensionFromDownload(
@@ -580,14 +551,14 @@ export async function getEpisodeAudioBuffer(
 	const audioContainerHint = getAudioContainerHint(episode);
 
 	if (isLocalFile(episode)) {
-		const localFilePath = resolveLocalEpisodeFilePath(episode);
-		if (!localFilePath) {
+		const file = resolveLocalEpisodeFile(episode);
+		if (!file) {
 			throw new Error(
 				`Unable to locate the local audio file for "${episode.title}". Try playing the file again.`,
 			);
 		}
 
-		return readVaultAudio(localFilePath);
+		return readVaultAudio(file);
 	}
 
 	// Reuse a previously downloaded file only when the registry entry is the SAME
@@ -607,10 +578,8 @@ export async function getEpisodeAudioBuffer(
 			throw new Error("Transcription supports audio episodes only.");
 		}
 
-		const existingFile = app.vault.getAbstractFileByPath(registered.filePath);
-		if (existingFile instanceof TFile) {
-			return readVaultAudio(registered.filePath);
-		}
+		const file = app.vault.getFileByPath(registered.filePath);
+		if (file) return readVaultAudio(file);
 	}
 
 	try {
@@ -637,21 +606,14 @@ function getAudioContainerHint(episode: Episode): EpisodeMediaType | undefined {
 	return isAudioContainerExtension(getUrlExtension(episode.streamUrl)) ? "audio" : undefined;
 }
 
-async function readVaultAudio(
-	filePath: string,
-): Promise<{ buffer: ArrayBuffer; extension: string }> {
+async function readVaultAudio(file: TFile): Promise<{ buffer: ArrayBuffer; extension: string }> {
 	const { app } = get(plugin);
-	const file = app.vault.getAbstractFileByPath(filePath);
-	if (!(file instanceof TFile)) {
-		throw new Error(`Unable to read the audio file at "${filePath}".`);
-	}
-
-	const fileExtension = file.extension || getUrlExtension(file.path || filePath) || "";
+	const fileExtension = file.extension || getUrlExtension(file.path) || "";
 	const mediaType = isAudioContainerExtension(fileExtension)
 		? "audio"
-		: (getMediaTypeFromExtension(fileExtension) ?? getMediaTypeFromPath(file.path || filePath));
+		: (getMediaTypeFromExtension(fileExtension) ?? getMediaTypeFromPath(file.path));
 	if (mediaType !== "audio") {
-		throw new Error(`Unable to read the non-audio file at "${filePath}".`);
+		throw new Error(`Unable to read the non-audio file at "${file.path}".`);
 	}
 
 	const buffer = await app.vault.readBinary(file);

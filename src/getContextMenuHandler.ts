@@ -6,7 +6,8 @@ import { getMediaTypeFromPath, isAudioContainerExtension } from "./utility/media
 
 export default function getContextMenuHandler(app: App): EventRef {
 	return app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
-		if (!(file instanceof TFile)) return;
+		// TExternalFile also extends TFile, but only indexed vault files can be replayed by path.
+		if (!(file instanceof TFile) || app.vault.getFileByPath(file.path) !== file) return;
 
 		if (isAudioContainerExtension(file.extension)) {
 			addPlayLocalFileItem(menu, app, file, "audio", "Play as audio with PodNotes");

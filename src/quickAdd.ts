@@ -22,7 +22,7 @@ type QuickAdd = { api: QuickAddApi } | { fix: "Install" | "Enable" | "Update" };
 /** `pickChoice` arrived with everything else PodNotes calls, so it stands in for a version check. */
 export function findQuickAdd(app: App): QuickAdd {
 	const { plugins, manifests } = (app as App2).plugins;
-	const quickAdd = plugins.quickadd as unknown as { api: Partial<QuickAddApi> } | undefined;
+	const quickAdd = plugins.quickadd as { api: Partial<QuickAddApi> } | undefined;
 	const api = quickAdd?.api;
 	if (typeof api?.pickChoice === "function") return { api: api as QuickAddApi };
 	return { fix: quickAdd ? "Update" : manifests.quickadd ? "Enable" : "Install" };

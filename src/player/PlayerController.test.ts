@@ -34,7 +34,7 @@ function setup(settings: Partial<IPodNotesSettings> = {}) {
 	let inCheckpoint = false;
 	const host = {
 		settings: { ...structuredClone(DEFAULT_SETTINGS), ...settings },
-		app: { vault: { getAbstractFileByPath: () => null } as unknown as Vault },
+		app: { vault: { getFileByPath: () => null } as unknown as Vault },
 		checkpoint: vi.fn((update: () => void) => {
 			inCheckpoint = true;
 			try {
@@ -1521,7 +1521,7 @@ describe("relocate", () => {
 	function setupWithFiles() {
 		const context = setup();
 		context.host.app.vault = {
-			getAbstractFileByPath: (path: string) => Object.assign(new TFile(), { path }),
+			getFileByPath: (path: string) => Object.assign(new TFile(), { path }),
 			getResourcePath: (file: TFile) => `app://resource/${file.path}`,
 		} as unknown as Vault;
 		return context;

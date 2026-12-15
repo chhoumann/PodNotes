@@ -1,4 +1,4 @@
-import { Notice, TFile } from "obsidian";
+import { Notice, type TFile } from "obsidian";
 import { FeedFilePathTemplateEngine, FeedNoteTemplateEngine } from "./TemplateEngine";
 import type { PodcastFeed } from "./types/PodcastFeed";
 import { get } from "svelte/store";
@@ -25,8 +25,7 @@ function getFeedNotePath(feed: PodcastFeed): string {
 }
 
 export function getFeedNote(feed: PodcastFeed): TFile | null {
-	const file = get(plugin).app.vault.getAbstractFileByPath(getFeedNotePath(feed));
-	return file instanceof TFile ? file : null;
+	return get(plugin).app.vault.getFileByPath(getFeedNotePath(feed));
 }
 
 export function openFeedNote(feed: PodcastFeed): void {

@@ -166,7 +166,7 @@ describe("the Library's podcast grid", () => {
 
 	test("a right-click on a podcast opens its menu at the pointer", async () => {
 		const { services } = renderLibrary([["Art Show", artShow]]);
-		Object.assign(services.app, { vault: { getAbstractFileByPath: () => null } });
+		Object.assign(services.app, { vault: { getFileByPath: () => null } });
 		const titles = vi.spyOn(obsidian.MenuItem.prototype, "setTitle");
 		const shown = vi.spyOn(obsidian.Menu.prototype, "showAtPosition");
 

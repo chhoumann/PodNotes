@@ -1,3 +1,4 @@
+import { getFileByPath } from "../tests/mocks/vault";
 import * as obsidian from "obsidian";
 import { TFile, TFolder, type ObsidianProtocolData } from "obsidian";
 import { get } from "svelte/store";
@@ -118,6 +119,7 @@ beforeEach(() => {
 		settings: structuredClone(DEFAULT_SETTINGS),
 		app: {
 			vault: {
+				getFileByPath,
 				getAbstractFileByPath: vi.fn((path: string) => {
 					if (vaultFiles.includes(path)) return vaultFile(path);
 					if (vaultFolders.includes(path)) return Object.assign(new TFolder(), { path });

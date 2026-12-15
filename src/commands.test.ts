@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getFileByPath } from "../tests/mocks/vault";
 import * as obsidian from "obsidian";
 import { MarkdownView, TFile, TFolder, type WorkspaceLeaf } from "obsidian";
 import { get } from "svelte/store";
@@ -82,6 +83,7 @@ function fakeVault() {
 		vault: {
 			on: vi.fn(() => ({})),
 			getAbstractFileByPath: (path: string) => notes.get(path)?.file ?? null,
+			getFileByPath,
 			getRoot: () => Object.assign(new TFolder(), { path: "", children: [] }),
 			createFolder: async () => {},
 			create: async (path: string, content: string) => {

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { getFileByPath } from "../tests/mocks/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/svelte";
 import { get } from "svelte/store";
@@ -52,7 +53,7 @@ function setupVault() {
 		createdFolders.push(path);
 	});
 	const deleteFile = vi.fn(async (_file: unknown) => {});
-	const trashFile = vi.fn(async (file: TFile) => {
+	const trashFile = vi.fn(async (file: TFile): Promise<boolean | void> => {
 		present.delete(file.path);
 		disk.delete(file.path);
 	});
@@ -107,6 +108,7 @@ function setupVault() {
 		vault: {
 			getAbstractFileByPath: (path: string) =>
 				present.has(path) ? Object.assign(new TFile(), { path }) : null,
+			getFileByPath,
 			createBinary,
 			createFolder,
 			delete: deleteFile,
@@ -719,6 +721,89 @@ describe("removeDownloadedEpisode", () => {
 	});
 
 	it.each([
+		["returns false", true],
+		["rejects", true],
+		["returns false", false],
+		["rejects", false],
+	] as const)(
+		"keeps the download retryable when trashFile %s (owned %s)",
+		async (failure, owned) => {
+			const vault = setupVault();
+			const episode = makeEpisode();
+			const filePath = "Podcasts/My Title.mp3";
+			putOnDisk(vault, filePath);
+			downloadedEpisodes.addEpisode(episode, filePath, 4, {
+				downloadedByPodNotes: owned || undefined,
+			});
+			if (failure === "rejects") vault.trashFile.mockRejectedValueOnce(new Error("Busy"));
+			else vault.trashFile.mockResolvedValueOnce(false);
+
+			const { asked } = await removeConfirmingAnyPrompt(episode);
+
+			expect(asked).toBe(!owned);
+			expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+			expect(vault.disk.has(filePath)).toBe(true);
+			expect(vault.removeFile).not.toHaveBeenCalled();
+			expect(vault.deleteFile).not.toHaveBeenCalled();
+
+			await removeConfirmingAnyPrompt(episode);
+			expect(vault.trashFile).toHaveBeenCalledTimes(2);
+			expect(vault.disk.has(filePath)).toBe(false);
+			expect(downloadedEpisodes.getEpisode(episode)).toBeUndefined();
+		},
+	);
+
+	function pendingRemoval() {
+		const vault = setupVault();
+		const episode = makeEpisode();
+		const filePath = "Podcasts/My Title.mp3";
+		putOnDisk(vault, filePath);
+		downloadedEpisodes.addEpisode(episode, filePath, 4, { downloadedByPodNotes: true });
+		const trash = deferred<boolean | undefined>();
+		vault.trashFile.mockReturnValueOnce(trash.promise);
+
+		const removal = removeDownloadedEpisode(episode);
+		expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+		return { episode, filePath, trash, removal };
+	}
+
+	it("does not reuse a file pending removal for Download Playing Episode", async () => {
+		const { episode, filePath, trash, removal } = pendingRemoval();
+		const retry = () => downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+		try {
+			await expect(retry()).rejects.toThrow("being removed");
+		} finally {
+			trash.resolve(false);
+			await removal;
+		}
+
+		await retry();
+		expect(requestUrlMock).not.toHaveBeenCalled();
+		expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+	});
+
+	it.each([true, undefined])(
+		"waits for trashFile to resolve %s before unlisting",
+		async (result) => {
+			const { episode, trash, removal } = pendingRemoval();
+			trash.resolve(result);
+			await removal;
+			expect(downloadedEpisodes.getEpisode(episode)).toBeUndefined();
+		},
+	);
+
+	it.each([true, false])(
+		"preserves a replacement when pending trash returns %s",
+		async (result) => {
+			const { episode, filePath, trash, removal } = pendingRemoval();
+			downloadedEpisodes.addEpisode(episode, filePath, 8, { downloadedByPodNotes: true });
+			trash.resolve(result);
+			await removal;
+			expect(downloadedEpisodes.getEpisode(episode)?.size).toBe(8);
+		},
+	);
+
+	it.each([
 		["Keep file", keepFile, true],
 		["Delete file", deleteFile, false],
 		["a dismissal", dismissPrompt, true],
@@ -970,7 +1055,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 		files.clear();
 		const app = {
 			vault: {
-				getAbstractFileByPath: (path: string) => (files.has(path) ? makeTFile(path) : null),
+				getFileByPath: (path: string) => (files.has(path) ? makeTFile(path) : null),
 				readBinary: async (file: TFile) => files.get(file.path),
 			},
 		};
@@ -1535,7 +1620,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 		expect(v.rename).toHaveBeenCalledTimes(1);
 		expect(v.rename).toHaveBeenCalledWith(writePath, "Podcasts/My Title.mp3");
 		expect(v.disk.has(writePath)).toBe(false);
-		// The moved file is index-resolvable, so playback (getAbstractFileByPath)
+		// The moved file is index-resolvable, so playback (getFileByPath)
 		// resolves it rather than silently binding src="".
 		expect(v.present.has("Podcasts/My Title.mp3")).toBe(true);
 	});

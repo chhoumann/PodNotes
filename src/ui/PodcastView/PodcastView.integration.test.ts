@@ -214,6 +214,7 @@ function bootstrapAppMock() {
 	const appMock = {
 		vault: {
 			getAbstractFileByPath: vi.fn(() => null),
+			getFileByPath: vi.fn(() => null),
 			createFolder: vi.fn(async () => {}),
 			create: vi.fn(async (path: string, data: string) => {
 				const file = { path, data };

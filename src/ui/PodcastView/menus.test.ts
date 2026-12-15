@@ -363,7 +363,7 @@ describe("a podcast's menu", () => {
 
 	beforeEach(() => {
 		savedFeeds.set({ Show: feed, Other: { ...feed, title: "Other", url: "https://o.test/" } });
-		Object.assign(services.app, { vault: { getAbstractFileByPath: () => null } });
+		Object.assign(services.app, { vault: { getFileByPath: () => null } });
 		plugin.update((current) => ({ ...current, app: services.app }) as never);
 	});
 
@@ -435,7 +435,7 @@ describe("a podcast's menu, by how its feed loaded", () => {
 			now: Date.now,
 		});
 		({ services, dispose } = createTestServices({ library: pluginLibrary, feeds }));
-		Object.assign(services.app, { vault: { getAbstractFileByPath: () => null } });
+		Object.assign(services.app, { vault: { getFileByPath: () => null } });
 		plugin.update((current) => ({ ...current, app: services.app }) as never);
 		savedFeeds.set({
 			Up: { title: "Up", url: "https://up.test/feed.xml", artworkUrl: "" },

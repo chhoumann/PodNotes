@@ -1,3 +1,4 @@
+import { getFileByPath } from "../tests/mocks/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as obsidian from "obsidian";
 import { TFile, TFolder } from "obsidian";
@@ -35,6 +36,7 @@ function bootstrapAppMock(existingFile?: TFile) {
 	const leaf = { openFile: vi.fn() };
 	const appMock = {
 		vault: {
+			getFileByPath,
 			getAbstractFileByPath: vi.fn((path: string) =>
 				path === existingFile?.path ? existingFile : null,
 			),
@@ -155,6 +157,7 @@ describe("a note another writer creates at the path first", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) =>
 						path === raced?.path ? raced : null,
 					),
@@ -239,6 +242,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) =>
 						path === "podcasts"
 							? folderWith([...files.values()])
@@ -264,6 +268,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) =>
 						path === "podcasts"
 							? folderWith([...files.values()])
@@ -305,6 +310,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) =>
 						path === "podcasts"
 							? folderWith([...files.values()])
@@ -340,6 +346,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) => {
 						if (path === "podcasts") return folderWith([part2Note]);
 						return path === part2Note.path ? part2Note : null;
@@ -385,6 +392,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) => {
 						if (path === "podcasts") return folderWith([androidNote]);
 						return path === androidNote.path ? androidNote : null;
@@ -405,6 +413,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) =>
 						path === "podcasts" ? folderWith([other]) : null,
 					),
@@ -454,6 +463,7 @@ describe("episode notes identified by guid (#349)", () => {
 		plugin.set({
 			app: {
 				vault: {
+					getFileByPath,
 					getAbstractFileByPath: vi.fn((path: string) =>
 						path === "podcasts"
 							? folder

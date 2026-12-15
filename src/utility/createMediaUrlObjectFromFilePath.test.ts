@@ -1,3 +1,4 @@
+import { getFileByPath } from "../../tests/mocks/vault";
 import { describe, expect, it, vi } from "vitest";
 import { TFile, type Vault } from "obsidian";
 import { createMediaUrlObjectFromFilePath } from "./createMediaUrlObjectFromFilePath";
@@ -22,7 +23,7 @@ function setupVault(
 	);
 	const getAbstractFileByPath = vi.fn(opts.resolve ?? ((path: string) => tfile(path)));
 
-	const vault = { getAbstractFileByPath, getResourcePath } as unknown as Vault;
+	const vault = { getAbstractFileByPath, getFileByPath, getResourcePath } as unknown as Vault;
 
 	return { vault, getResourcePath, getAbstractFileByPath };
 }

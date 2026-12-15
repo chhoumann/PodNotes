@@ -87,7 +87,7 @@ async function loadPlugin(data: Record<string, unknown>): Promise<PodNotes> {
 					if (name === "rename") renameListeners.push(listener);
 					return {};
 				}),
-				getAbstractFileByPath: (path: string) =>
+				getFileByPath: (path: string) =>
 					vaultPaths.includes(path) ? vaultFile(path) : null,
 				getResourcePath: (file: TFile) => `app://resource/${file.path}`,
 				adapter: {

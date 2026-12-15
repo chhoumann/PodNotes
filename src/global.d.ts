@@ -1,34 +1,9 @@
 import type { App, EventRef, Vault } from "obsidian";
 
-interface Manifest {
-	author: string;
-	authorUrl: string;
-	description: string;
-	dir: string;
-	id: string;
-	isDesktopOnly: boolean;
-	minAppVersion: string;
-	name: string;
-	version: string;
-}
-
-// Not everything is implemented.
 interface App2 extends App {
-	isMobile?: boolean;
 	plugins: {
-		app: App;
-		enabledPlugins: Set<string>;
-		loadingPluginId: string;
-		manifests: Record<string, Manifest>;
-		plugins: Record<
-			string,
-			{
-				manifest: Manifest;
-				app: App;
-			}
-		>;
-		requestSaveConfig: () => void;
-		updates: Record<string, unknown>;
+		manifests: Record<string, unknown>;
+		plugins: Record<string, unknown>;
 	};
 	setting: {
 		open(): void;

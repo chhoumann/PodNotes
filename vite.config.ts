@@ -106,7 +106,7 @@ export default defineConfig(({ mode }) => {
 			minify: isProd ? "terser" : false,
 			// Reading a Svelte state property subscribes to it, so a read is not pure.
 			terserOptions: { compress: { pure_getters: false, passes: 2 }, mangle: false },
-			rollupOptions: {
+			rolldownOptions: {
 				external,
 				output: {
 					entryFileNames: "main.js",

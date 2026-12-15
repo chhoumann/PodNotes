@@ -1,4 +1,4 @@
-import { TFile, type Vault } from "obsidian";
+import type { Vault } from "obsidian";
 
 /**
  * Resolves a vault file path to a URL the webview's media element can play.
@@ -17,6 +17,6 @@ import { TFile, type Vault } from "obsidian";
  * the prior behavior (binding `src=""` is a benign no-op on the audio element).
  */
 export function createMediaUrlObjectFromFilePath(vault: Vault, filePath: string): string {
-	const file = vault.getAbstractFileByPath(filePath);
-	return file instanceof TFile ? vault.getResourcePath(file) : "";
+	const file = vault.getFileByPath(filePath);
+	return file ? vault.getResourcePath(file) : "";
 }
