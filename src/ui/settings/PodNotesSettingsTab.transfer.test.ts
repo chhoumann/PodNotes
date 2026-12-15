@@ -158,6 +158,33 @@ describe("importing a settings file", () => {
 		}
 	});
 
+	it("keeps a queue removal during the first save when the final import save fails", async () => {
+		const removed = { ...episode("Show", "Playing"), episodeDate: new Date("2026-10-07") };
+		const original = before.queue.episodes[0];
+		const { plugin, disk, chooseFile, notice, sync } = setup(
+			{ ...before, queue: { ...before.queue, episodes: [removed, original] } },
+			async (write) => {
+				if (write === 1) queue.remove(removed);
+				else if (plugin.settings.skipForwardLength === 37)
+					throw new Error("Cannot write normalized queue");
+			},
+		);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		onTestFinished(() => log.mockRestore());
+		// The writer publishes the merged settings to stores during the first save.
+		sync({ skipBackwardLength: 25 });
+		chooseFile({ ...file, queue: { name: "Renamed", episodes: [original] } }).click();
+		await vi.waitFor(() =>
+			expect(notice).toHaveBeenCalledWith(expect.stringContaining("rolled back"), 10000),
+		);
+		expect(get(queue).episodes.map((ep) => ep.title)).toEqual(["Original"]);
+		for (const settings of [plugin.settings, disk()]) {
+			expect(settings.queue.episodes.map((ep) => ep.title)).toEqual(["Original"]);
+			expect(settings.skipBackwardLength).toBe(25);
+			expect(settings.playedEpisodes).toEqual({});
+		}
+	});
+
 	it("never writes a private feed URL from an imported data.json, even in episode snapshots", async () => {
 		const { disk, chooseFile } = setup();
 		const privateEpisode = episode("Private", "Private Episode", privateUrl);

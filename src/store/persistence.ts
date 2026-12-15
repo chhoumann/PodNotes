@@ -96,7 +96,7 @@ const playerSettingsRecorders = new Set<(written: PlayerSettings) => void>();
 
 /**
  * The player writes the episode it selects and its volume into settings itself,
- * not through a store. An import in progress records these writes to replay them.
+ * not through a store. An import in progress also tracks them in its rollback snapshot.
  */
 export function writePlayerSettings(
 	plugin: Pick<IPodNotes, "settings" | "saveSettings">,
@@ -107,54 +107,28 @@ export function writePlayerSettings(
 	void plugin.saveSettings();
 }
 
-export interface PersistedStoreChangeReplay {
-	replayInto: (settings: IPodNotesSettings) => void;
-	dispose: () => void;
-}
-
 /**
- * Record authoritative store emissions and the player's settings writes while
- * an import candidate is being written. Replaying only what changed avoids stale
- * snapshots and solves the ABA case where the new value already equals the import
- * candidate, so the normal persistence binding intentionally performs no settings
- * write.
- *
- * The live playback rate is deliberately absent. It is the current episode's
- * transient speed, while defaultPlaybackRate is a preference changed directly
- * by the settings tab. The tab locks its controls while an import is pending.
+ * Keep the rollback snapshot current until the import starts setting stores.
+ * A user change can match the candidate exactly, such as playing an episode
+ * that the import also removes from the queue. A sync publication, however,
+ * emits the candidate itself along with the external edits handled by the merge.
  */
-export function observePersistedStoreChanges(): PersistedStoreChangeReplay {
-	const latestValues = new Map<PersistenceBinding, unknown>();
+export function trackImportChanges(
+	previous: IPodNotesSettings,
+	isPublishing: () => boolean,
+): Unsubscriber {
 	const unsubscribers = IMPORT_ROLLBACK_BINDINGS.map((binding) => {
-		let receivedInitialValue = false;
+		let initial = true;
 		return binding.subscribe((value) => {
-			if (!receivedInitialValue) {
-				receivedInitialValue = true;
-				return;
-			}
-
-			latestValues.set(binding, structuredClone(value));
+			if (!initial && !isPublishing()) binding.apply(previous, structuredClone(value));
+			initial = false;
 		});
 	});
-	const playerWrites: PlayerSettings = {};
-	const recordPlayerWrite = (written: PlayerSettings) => Object.assign(playerWrites, written);
+	const recordPlayerWrite = (written: PlayerSettings) => Object.assign(previous, written);
 	playerSettingsRecorders.add(recordPlayerWrite);
-	let disposed = false;
-
-	return {
-		replayInto(settings) {
-			for (const [binding, value] of latestValues) {
-				binding.apply(settings, structuredClone(value));
-			}
-			Object.assign(settings, structuredClone(playerWrites));
-		},
-		dispose() {
-			if (disposed) return;
-			disposed = true;
-			for (const unsubscribe of unsubscribers) unsubscribe();
-			playerSettingsRecorders.delete(recordPlayerWrite);
-			latestValues.clear();
-		},
+	return () => {
+		for (const unsubscribe of unsubscribers) unsubscribe();
+		playerSettingsRecorders.delete(recordPlayerWrite);
 	};
 }
 

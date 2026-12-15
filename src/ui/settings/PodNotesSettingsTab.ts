@@ -67,7 +67,7 @@ import {
 	type CredentialSettingsKey,
 	type CredentialValues,
 } from "src/types/Credentials";
-import { observePersistedStoreChanges } from "src/store/persistence";
+import { trackImportChanges } from "src/store/persistence";
 import { PLAYBACK_RATES } from "src/utility/playbackRate";
 
 type SettingsControl =
@@ -980,13 +980,15 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		}
 		const progress = merged.playedEpisodes;
 		const candidate = structuredClone(merged);
-		const concurrentStoreChanges = observePersistedStoreChanges();
+		const stopTracking = trackImportChanges(previous, () => this.plugin.publishingSettings);
 		let applying = false;
 		this.plugin.settings = merged;
 		try {
-			// Only record concurrent writes until we start emitting the import itself.
-			await this.plugin.saveSettingsStrict();
-			concurrentStoreChanges.dispose();
+			try {
+				await this.plugin.saveSettingsStrict();
+			} finally {
+				stopTracking();
+			}
 			applying = true;
 			// Keep positions the player saved while the first write was pending.
 			this.applyToStores({ ...progress, ...get(playedEpisodes) });
@@ -995,10 +997,6 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		} catch (error) {
 			// Undo the import while keeping edits since the candidate, including sync.
 			const restored = threeWayMergeSettings(candidate, this.plugin.settings, previous);
-			if (!applying) {
-				concurrentStoreChanges.replayInto(restored);
-				concurrentStoreChanges.dispose();
-			}
 			this.plugin.settings =
 				jsonValuesEqual(restored, previous) && jsonValuesEqual(previousSettings, previous)
 					? previousSettings

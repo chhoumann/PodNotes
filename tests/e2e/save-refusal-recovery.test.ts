@@ -5,6 +5,8 @@ import type { ObsidianClient } from "obsidian-e2e";
 import { describe, expect, onTestFinished, test } from "vitest";
 import { createPodNotesE2EHarness, type PodNotesData } from "./harness";
 import { closeSettings, openPodNotesSettings } from "./journey/actions";
+import { startFixtureServer } from "./journey/fixtures";
+import { seedLibrary, storedEpisode } from "./journey/library";
 import { chooseFile, click, typeInto } from "./journey/input";
 import { ui } from "./journey/targets";
 import { jsLiteral, RELOAD_OPTIONS, waitForPodNotesReady } from "./runtime";
@@ -191,7 +193,20 @@ describe("save refusal recovery", () => {
 	);
 
 	test("rolls back the import when saving the normalized queue fails", async () => {
-		const { obsidian, plugin, sandbox } = await seed();
+		const context = getContext();
+		const { obsidian, plugin, sandbox } = context;
+		const episodes = ["Playing", "Next"].map((title) => ({ title, seconds: 60 }));
+		const feed = { title: "Recovery", slug: "recovery", artwork: false, episodes };
+		const server = await startFixtureServer([feed]);
+		onTestFinished(() => server.stop());
+		const queue = episodes.map((episode) => storedEpisode(server, feed, episode));
+		await seedLibrary(context, server, { queue });
+		await obsidian.dev.evalJsonAsync(`(async () => {
+			const p = app.plugins.plugins.podnotes;
+			p.api.volume = 0.8;
+			await p.flushSaves();
+			return true;
+		})()`);
 		await openPodNotesSettings(obsidian);
 		onTestFinished(() => closeSettings(obsidian));
 		const path = `${await obsidian.vaultPath()}/${sandbox.path("rollback.json")}`;
@@ -200,7 +215,7 @@ describe("save refusal recovery", () => {
 			JSON.stringify({
 				skipForwardLength: 37,
 				defaultVolume: 0.3,
-				queue: { name: "Renamed", episodes: [] },
+				queue: { name: "Renamed", episodes: [queue[1]] },
 			}),
 		);
 		await observe(obsidian);
@@ -208,6 +223,7 @@ describe("save refusal recovery", () => {
 			const p = app.plugins.plugins.podnotes;
 			const save = p.saveData;
 			p.saveData = async function(data) {
+				if (data.queue.name === "Renamed") p.player.playNext();
 				if (data.skipForwardLength === 37 && data.queue.name === "Queue")
 					throw new Error("Simulated normalized queue write failure");
 				return save.call(this, data);
@@ -240,6 +256,7 @@ describe("save refusal recovery", () => {
 		console.info({
 			live,
 			disk: [disk.skipForwardLength, disk.defaultVolume, disk.queue?.name],
+			queue: disk.queue?.episodes.map((episode) => episode.title),
 			runtime: await obsidian.dev.evalJson("navigator.userAgent"),
 		});
 		expect(live).toEqual([15, 0.8, 0.8]);
@@ -247,7 +264,8 @@ describe("save refusal recovery", () => {
 		expect(disk).toMatchObject({
 			skipForwardLength: 15,
 			defaultVolume: 0.8,
-			queue: { name: "Queue" },
+			currentEpisode: { title: "Playing" },
+			queue: { name: "Queue", episodes: [{ title: "Next" }] },
 		});
 	});
 

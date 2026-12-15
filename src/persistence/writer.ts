@@ -119,6 +119,10 @@ export class DataFileWriter<Doc> {
 		this.refusal = "refusal" in start ? start.refusal : null;
 	}
 
+	get isPublishing(): boolean {
+		return this.publishing;
+	}
+
 	/**
 	 * Save after any save already running; changes made until it starts share it.
 	 * Inside `checkpoint`, or while a read is refused, wait for the checkpoint interval instead.
