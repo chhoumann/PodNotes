@@ -1,7 +1,7 @@
 {
 	"id": "podnotes",
 	"name": "PodNotes",
-	"version": "2.29.0",
+	"version": "2.29.1",
 	"minAppVersion": "1.13.4",
 	"description": "Helps you write notes on podcasts.",
 	"author": "Christian B. B. Houmann",
