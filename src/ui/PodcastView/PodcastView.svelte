@@ -478,7 +478,7 @@
 
 		/* Less motion stops every transition and animation in the view, whatever rule set it. */
 		@media (prefers-reduced-motion: reduce) {
-			* {
+			& * {
 				transition: none !important;
 				animation: none !important;
 			}
@@ -564,7 +564,7 @@
 		}
 
 		/* Obsidian's 0.7 for a disabled button reads as enabled; its disabled icons use 0.4. */
-		button:is(:disabled, [aria-disabled="true"]) {
+		& button:is(:disabled, [aria-disabled="true"]) {
 			opacity: 0.4;
 		}
 
@@ -678,7 +678,7 @@
 			--icon-size: 18px;
 		}
 
-		button:focus-visible {
+		& button:focus-visible {
 			outline: 2px solid var(--interactive-accent);
 			outline-offset: 1px;
 			box-shadow: none;

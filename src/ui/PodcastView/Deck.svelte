@@ -248,7 +248,7 @@
 		}
 
 		@media (hover: hover) {
-			button.pn-np-pod:hover,
+			& button.pn-np-pod:hover,
 			.pn-chapnow:hover {
 				background: var(--background-modifier-hover);
 				color: var(--text-normal);
@@ -408,14 +408,14 @@
 			gap: var(--size-4-2);
 		}
 
-		button.pn-cap {
+		& button.pn-cap {
 			min-width: 0;
 			height: var(--pn-cap-h);
 			font-weight: var(--font-medium);
 			--icon-size: 17px;
 		}
 
-		button.pn-cap.is-done {
+		& button.pn-cap.is-done {
 			background: var(--background-modifier-success);
 		}
 
@@ -443,7 +443,7 @@
 				font-size: 10px;
 			}
 
-			button.pn-cap {
+			& button.pn-cap {
 				--icon-size: 20px;
 			}
 		}

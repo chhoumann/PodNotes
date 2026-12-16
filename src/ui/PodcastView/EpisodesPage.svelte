@@ -139,7 +139,7 @@
 		}
 
 		/* A long title takes two lines and breaks anywhere. */
-		h1 {
+		& h1 {
 			margin: 0;
 			font-size: var(--font-ui-medium);
 			font-weight: var(--font-semibold);
@@ -170,7 +170,7 @@
 				border-radius: 10px;
 			}
 
-			h1 {
+			& h1 {
 				font-size: var(--font-ui-large);
 				line-height: 1.25;
 				letter-spacing: -0.01em;

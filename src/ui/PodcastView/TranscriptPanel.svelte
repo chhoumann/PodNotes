@@ -395,7 +395,7 @@
 			font-weight: var(--font-semibold);
 		}
 
-		p.pn-row {
+		& p.pn-row {
 			display: block;
 			margin: 0;
 		}
@@ -404,7 +404,7 @@
 			box-shadow: inset 0 0 0 1px var(--interactive-accent);
 		}
 
-		mark {
+		& mark {
 			padding: 0 1px;
 			border-radius: 2px;
 			background: var(--highlight-background, var(--text-highlight-bg));

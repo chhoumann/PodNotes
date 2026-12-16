@@ -1,13 +1,15 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { type AST, parse } from "svelte/compiler";
+import postcss, { type Node } from "postcss";
+import { type AST, compile, parse } from "svelte/compiler";
 import { describe, expect, test } from "vitest";
 
 type Sources = Readonly<Record<string, string>>;
 type Selector = AST.CSS.SimpleSelector | AST.CSS.RelativeSelector;
 
-const UI = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../src/ui");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const UI = path.join(ROOT, "src/ui");
 
 function components(): Sources {
 	return Object.fromEntries(
@@ -90,9 +92,65 @@ function doubleTooltips(sources: Sources): string[] {
 	return found;
 }
 
+/**
+ * Nested rules whose selector starts with a type selector or `*` (e.g. `button`, `h1`, `*`).
+ * Chromium 112–119 (including Android WebView 113) predates relaxed CSS Nesting, so those
+ * nested selectors are rejected and can drop the rest of their parent block. Prefix with `& `.
+ */
+function unsafeNestedSelectors(sources: Sources): string[] {
+	const found: string[] = [];
+	const inspect = (file: string, css: string) => {
+		postcss.parse(css).walkRules((rule) => {
+			let nested = false;
+			for (let parent: Node | undefined = rule.parent; parent; parent = parent.parent) {
+				if (parent.type === "rule") {
+					nested = true;
+					break;
+				}
+			}
+			if (!nested) return;
+			for (const selector of rule.selectors) {
+				const trimmed = selector.trim();
+				if (/^(?:[a-zA-Z_-]|\\|\*)/.test(trimmed)) found.push(`${file} ${trimmed}`);
+			}
+		});
+	};
+	for (const [file, source] of Object.entries(sources)) {
+		const css = file.endsWith(".css")
+			? source
+			: (compile(source, { filename: file, css: "external" }).css?.code ?? "");
+		if (css) inspect(file, css);
+	}
+	return found;
+}
+
 describe("component style sheets", () => {
 	test("each of the view's classes is scoped by one component at most", () => {
 		expect(sharedOwners(components())).toEqual({});
+	});
+
+	test("every nested rule starts with a symbol so WebView 113 parses every rule", () => {
+		const sheets = {
+			...components(),
+			"styles.css": readFileSync(path.join(ROOT, "styles.css"), "utf8"),
+		};
+		expect(unsafeNestedSelectors(sheets)).toEqual([]);
+	});
+
+	test("finds a nested type or universal selector, also inside a media query or nested block", () => {
+		expect(
+			unsafeNestedSelectors({
+				"A.svelte": `<div class="pn-a"><button class="pn-x"></button><h1></h1></div><style>.pn-a :global { button.pn-x { color: red; } .is-phone & { h1 { margin: 0; } } @media (hover: hover) { button.pn-x:hover { color: blue; } } @media (prefers-reduced-motion: reduce) { * { transition: none; } } }</style>`,
+				"B.svelte": `<div class="pn-b"><button class="pn-y"></button></div><style>.pn-b :global { & button.pn-y { color: red; } &.is-large { flex: none; } > span { display: flex; } @media (prefers-reduced-motion: reduce) { & * { transition: none; } } }</style>`,
+				"c.css": `.a { span { color: red; } }`,
+			}),
+		).toEqual([
+			"A.svelte button.pn-x",
+			"A.svelte h1",
+			"A.svelte button.pn-x:hover",
+			"A.svelte *",
+			"c.css span",
+		]);
 	});
 
 	test("finds a class two components scope, also inside a media query or :is()", () => {

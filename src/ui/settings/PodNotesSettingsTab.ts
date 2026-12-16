@@ -799,6 +799,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 			name,
 			render: (setting) => {
 				let fileName = defaultName;
+				setting.controlEl.classList.add("pn-export-control");
 				setting
 					.addText((text) =>
 						text

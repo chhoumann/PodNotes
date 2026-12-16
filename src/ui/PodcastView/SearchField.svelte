@@ -90,7 +90,7 @@
 			color: var(--text-muted);
 		}
 
-		button.pn-clear {
+		& button.pn-clear {
 			position: absolute;
 			right: 2px;
 			top: 50%;
@@ -110,7 +110,7 @@
 				--icon-size: 16px;
 			}
 
-			button.pn-clear {
+			& button.pn-clear {
 				right: 0;
 				width: 44px;
 				height: 44px;

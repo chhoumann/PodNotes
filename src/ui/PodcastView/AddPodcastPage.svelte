@@ -146,7 +146,7 @@
 			--icon-stroke: 1.75px;
 		}
 
-		h1 {
+		& h1 {
 			margin: 0 0 var(--size-4-4);
 			font-size: var(--font-ui-large);
 			font-weight: var(--font-semibold);
