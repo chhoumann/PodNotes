@@ -25,12 +25,6 @@ jobs:
             run: npm run test:unit
           - name: Svelte checks and tooling tests
             run: npm run check:a11y && npm run test:tooling
-          - name: Obsidian 1.13.4
-            obsidian: "1.13.4"
-            sha256: ebac249f949b6894819fbb4bc5657ec8892f006cefed955d34a6c1ffe262f16b
-          - name: Obsidian 1.15.1
-            obsidian: "1.15.1"
-            sha256: 09074f0635ecf366307d808d0fec06c01a87a0bcc66da6d34126ceece0eb8519
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,30 +38,34 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: ${{ matrix.name }}
-        if: matrix.run
         run: ${{ matrix.run }}
-      - name: Run desktop integration tests under Xvfb
-        if: matrix.obsidian
-        env:
-          VERSION: ${{ matrix.obsidian }}
-          SHA256: ${{ matrix.sha256 }}
-          PULSE_SERVER: unix:/dev/null
-        run: |
-          archive="$RUNNER_TEMP/obsidian.tar.gz"
-          curl -fsSL "https://github.com/obsidianmd/obsidian-releases/releases/download/v$VERSION/obsidian-$VERSION.tar.gz" -o "$archive"
-          echo "$SHA256  $archive" | sha256sum --check
-          tar -xzf "$archive" -C "$RUNNER_TEMP"
-          export PODNOTES_OBSIDIAN_APP="$RUNNER_TEMP/obsidian-$VERSION/obsidian"
-          npm run test:e2e -- podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
+
+  e2e:
+    uses: chhoumann/obsidian-plugin-workflows/.github/workflows/obsidian-e2e.yml@5e721525775ffc0461c9628e0ad05c50315356af # v5.2.0
+    with:
+      package-manager: npm
+      node-version: "22"
+      obsidian-versions: |
+        [
+          {"version": "1.13.4", "sha256": "ebac249f949b6894819fbb4bc5657ec8892f006cefed955d34a6c1ffe262f16b"},
+          {"version": "1.15.1", "sha256": "09074f0635ecf366307d808d0fec06c01a87a0bcc66da6d34126ceece0eb8519"}
+        ]
+      e2e-command: |
+        export PULSE_SERVER=unix:/dev/null
+        export PODNOTES_OBSIDIAN_APP="$OBSIDIAN_APP"
+        export PODNOTES_OBSIDIAN_BIN="$OBSIDIAN_CLI"
+        npm run test:e2e -- podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
+      artifact-paths: .obsidian-e2e-artifacts/
 
   # A skipped required check counts as passing.
   test:
     name: Test
-    needs: check
+    needs: [check, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:
       - name: Require every check to pass
-        run: test "$RESULT" = success
+        run: test "$CHECK_RESULT" = success && test "$E2E_RESULT" = success
         env:
-          RESULT: ${{ needs.check.result }}
+          CHECK_RESULT: ${{ needs.check.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}

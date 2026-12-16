@@ -54,7 +54,7 @@
 		"jsdom": "^31.0.1",
 		"obsidian": "1.16.0",
 		"obsidian-e2e": "^0.17.0",
-		"obsidian-policy": "^0.1.0",
+		"obsidian-policy": "^0.2.0",
 		"oxfmt": "^0.82.0",
 		"oxlint": "^1.97.0",
 		"postcss": "^8.5.34",

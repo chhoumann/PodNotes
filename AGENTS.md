@@ -325,9 +325,9 @@ Goal: publish each version from a tested, reviewed, and attested commit. Stop
 when the GitHub release is public, its tag points at the release commit, and
 `main.js`, `manifest.json`, and `styles.css` match their recorded SHA-256 digests.
 
-Three workflows in `.github/workflows/` call reusable workflows in
-`chhoumann/obsidian-plugin-workflows` pinned to v5.1.0
-(`c22faa97c2c9b2af659810917960b7ee9adaf41b`):
+Three release workflows in `.github/workflows/` (and the desktop E2E job in
+`test.yml`) call reusable workflows in `chhoumann/obsidian-plugin-workflows`
+pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
 
 1. `Prepare release` (`release-prepare.yml`) runs after a green `Test` push run
    on `master`, or by `workflow_dispatch` with an optional `targetSha`. It skips
