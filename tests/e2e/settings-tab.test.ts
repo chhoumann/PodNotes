@@ -83,15 +83,27 @@ async function focusedField(obsidian: ObsidianClient): Promise<Field | undefined
 	return { row, ...named };
 }
 
+// On 1.13.4 Tab cycles within a row. Escape returns focus to the row,
+// where the arrow keys move between settings and Enter focuses a control.
+async function leaveField(obsidian: ObsidianClient): Promise<void> {
+	if ((await obsidian.app.version()).split(" ")[0] === "1.13.4") {
+		await pressKey(obsidian, "Escape");
+		await pressKey(obsidian, "ArrowDown");
+		await pressKey(obsidian, "Enter");
+	} else {
+		await pressKey(obsidian, "Tab");
+	}
+}
+
 describe("PodNotes settings tab", () => {
-	test("names each field by its row's name where Tab takes focus", async () => {
+	test("names each field by its row's name where the keyboard takes focus", async () => {
 		const { obsidian } = getContext();
 		await openPodNotesSettings(obsidian);
 		onTestFinished(() => closeSettings(obsidian));
 		await click(obsidian, ui.settingControl("Skip back (s)", "input"));
 		const fields: Field[] = [];
 		for (let presses = 0; presses < 60 && fields.at(-1)?.row !== "Export settings"; presses++) {
-			if (presses > 0) await pressKey(obsidian, "Tab");
+			if (presses > 0) await leaveField(obsidian);
 			const field = await focusedField(obsidian);
 			if (field) fields.push(field);
 		}
@@ -214,7 +226,7 @@ describe("PodNotes settings tab", () => {
 		});
 
 		const completing = await recordWrites(obsidian);
-		await pressKey(obsidian, "Tab");
+		await leaveField(obsidian);
 		await obsidian.sleep(1_000);
 		expect(await completing.stop(), "writes for completing a saved edit").toMatchObject({
 			attempted: 0,
@@ -275,7 +287,7 @@ describe("PodNotes settings tab", () => {
 		})`),
 		).toEqual({ memory: remote, field: local, focused: true });
 
-		await pressKey(obsidian, "Tab");
+		await leaveField(obsidian);
 		await obsidian.dev.evalJsonAsync(
 			"app.plugins.plugins.podnotes.flushSaves().then(() => true)",
 		);
@@ -372,7 +384,7 @@ describe("PodNotes settings tab", () => {
 		});
 
 		await typeInto(obsidian, path, initial, { replace: true });
-		await pressKey(obsidian, "Tab");
+		await leaveField(obsidian);
 		await obsidian.sleep(100);
 
 		expect((await plugin.data<PodNotesData>().read()).note?.path).toBe(initial);
@@ -457,7 +469,7 @@ describe("PodNotes settings tab", () => {
 		await typeInto(obsidian, ui.settingControl("Skip back (s)", "input"), "20", {
 			replace: true,
 		});
-		await pressKey(obsidian, "Tab");
+		await leaveField(obsidian);
 		const saved = await plugin.waitForData<PodNotesData & { feedCache?: unknown }>(
 			(data) => data.skipBackwardLength === 20,
 			{ timeoutMs: 5_000, intervalMs: 100 },

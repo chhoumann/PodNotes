@@ -121,7 +121,7 @@ const group = (heading: string, items: SettingDefinitionRender[]): SettingDefini
 			))
 				field.setAttribute("aria-labelledby", nameEl.id);
 			for (const [index, button] of controlEl
-				.querySelectorAll(`.setting-secret-value + button, .${NAMED_BY_ROW}`)
+				.querySelectorAll(`.${NAMED_BY_ROW}`)
 				.entries()) {
 				button.id = `${nameEl.id}-${index}`;
 				button.setAttribute("aria-labelledby", `${button.id} ${nameEl.id}`);
@@ -700,6 +700,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 					const secret = new SecretComponent(this.app, element).setValue(
 						this.plugin.settings[key],
 					);
+					element.querySelector("button")?.classList.add(NAMED_BY_ROW);
 					secret.onChange((value) =>
 						this.handleSecretSelection(key, value, secret, describe),
 					);

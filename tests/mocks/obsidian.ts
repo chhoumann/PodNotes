@@ -590,7 +590,7 @@ export class SecretComponent {
 		container
 			.createDiv({ cls: "clickable-icon mod-warning" })
 			.setAttribute("aria-label", "Secrets are not encrypted");
-		container.createDiv({ cls: "setting-secret-value" });
+		container.createDiv();
 		this.buttonEl = container.createEl("button", { text: "Link..." });
 	}
 
