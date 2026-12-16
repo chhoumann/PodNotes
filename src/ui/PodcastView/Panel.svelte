@@ -100,7 +100,7 @@
 			);
 		}
 
-		ol {
+		& ol {
 			margin: 0;
 			list-style: none;
 		}
@@ -126,7 +126,7 @@
 		}
 
 		@media (hover: hover) {
-			button.pn-row:not(.is-now):hover {
+			& button.pn-row:not(.is-now):hover {
 				background: var(--background-modifier-hover);
 				color: var(--text-normal);
 			}
