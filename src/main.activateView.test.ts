@@ -397,6 +397,27 @@ describe("PodNotes onload wiring (#55)", () => {
 		expect(saveData).not.toHaveBeenCalled();
 	});
 
+	it("finishes a save still reading at quit with the volume from before quit", async () => {
+		const data = { schemaVersion: 2, defaultVolume: 1 };
+		const { plugin } = await loadPlugin(data);
+		const quit = quitHandler(plugin);
+		const tasks: Promise<void>[] = [];
+		await new Promise<void>((resolve) => {
+			vi.mocked(plugin.loadData).mockImplementationOnce(async () => {
+				quit({ addPromise: (task) => tasks.push(task) });
+				plugin.api.volume = 0.9;
+				resolve();
+				return data;
+			});
+			plugin.api.volume = 0.392;
+		});
+		await Promise.all(tasks);
+
+		expect(plugin.saveData).toHaveBeenCalledWith(
+			expect.objectContaining({ defaultVolume: 0.392 }),
+		);
+	});
+
 	it("makes quit wait for the save in flight", async () => {
 		const { plugin } = await loadPlugin({ schemaVersion: 2 });
 		let finishWrite = () => {};

@@ -186,13 +186,25 @@ export class DataFileWriter<Doc> {
 		}, REPORT_SETTLE_MS);
 	}
 
+	/** Finish only work already queued. A rejected quit task would stall Obsidian. */
+	quit(): Promise<void> | undefined {
+		this.stop();
+		this.cancelTimer();
+		return this.chain?.catch(() => undefined);
+	}
+
 	/** The next instance reads the file itself; the flushed save still merges with disk. */
 	unload(): Promise<void> {
+		if (this.unloaded) return Promise.resolve();
+		this.stop();
+		return this.flush();
+	}
+
+	private stop(): void {
 		this.memoryAtUnload = this.file.local();
 		this.unloaded = true;
 		if (this.reportTimer !== null) this.clock.clearTimeout(this.reportTimer);
 		this.reportTimer = null;
-		return this.flush();
 	}
 
 	private saveLogged(checkpoint = false): Promise<void> {
