@@ -106,9 +106,8 @@ export default class PodNotes extends Plugin implements IPodNotes {
 	private isUnloaded = false;
 	private freshInstall = false;
 	private isReady = false;
-	// Set once the window starts unloading or Obsidian quits: a write started then is
-	// cut off after it truncates the file, which leaves data.json empty.
 	private closing: Closing | null = null;
+	private drainingSaves = false;
 	private startupRefusal: Refusal | null = null;
 	// The data.json write in progress, settled either way, or null. Writes never overlap.
 	private writeInFlight: Promise<void> | null = null;
@@ -124,13 +123,24 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		this.registerDomEvent(window, "pagehide", () => {
 			this.closing = "window-unloading";
 		});
-		// Obsidian closes the window once its quit tasks settle, so start no write after
-		// quit and let a write in flight finish first. A reload fires no quit; pagehide
-		// covers it. A rejected quit task would stall the close until Obsidian forces it.
+		// Quit can wait for saves already queued, including their read and merge.
+		// A reload has only pagehide, when starting a write can truncate data.json.
 		this.registerEvent(
 			this.app.workspace.on("quit", (tasks) => {
+				if (this.closing) return;
 				this.closing = "obsidian-closing";
-				if (this.writeInFlight) tasks.addPromise(this.writeInFlight);
+				const saves = this.writer?.quit();
+				if (saves) {
+					this.drainingSaves = true;
+					tasks.addPromise(
+						saves.finally(() => {
+							this.drainingSaves = false;
+						}),
+					);
+				} else if (this.writeInFlight) {
+					// Startup migrations write before the writer exists.
+					tasks.addPromise(this.writeInFlight);
+				}
 			}),
 		);
 		plugin.set(this);
@@ -644,7 +654,8 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		data: unknown,
 		privateFeedAddresses: ReadonlyMap<string, string>,
 	): Promise<WriteOutcome<unknown>> {
-		if (this.closing) throw new WriteRefusedError(CLOSING_REFUSALS[this.closing]);
+		if (this.closing && (this.closing === "window-unloading" || !this.drainingSaves))
+			throw new WriteRefusedError(CLOSING_REFUSALS[this.closing]);
 		if (redactPrivateFeedAddresses(data, privateFeedAddresses) !== data) {
 			throw new Error("PodNotes does not write a private feed URL to data.json.");
 		}
