@@ -2,7 +2,7 @@
 // IDs are read from the provider files, and the models OpenRouter's public catalog lists
 // are compared with them. Exits 1 when a curated OpenRouter model is gone or past its end date.
 //
-//   npm run review:models [-- --catalog <saved catalog.json>]
+//   pnpm run review:models [-- --catalog <saved catalog.json>]
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 

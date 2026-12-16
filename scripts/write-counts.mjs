@@ -76,7 +76,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
 	try {
 		const action = process.argv[2];
 		if (process.argv.length !== 3 || !["start", "report", "stop"].includes(action))
-			throw new Error("Usage: npm run count:writes -- start|report|stop");
+			throw new Error("Usage: pnpm run count:writes start|report|stop");
 		const code = `(() => {
 			const key = "__podnotesWriteRecorder";
 			const plugin = app.plugins.plugins.podnotes;

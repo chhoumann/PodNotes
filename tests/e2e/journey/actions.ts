@@ -159,7 +159,7 @@ export async function assertSettingsOpenInMainWindow(obsidian: ObsidianClient): 
 	);
 	if (popout !== false)
 		throw new Error(
-			`Obsidian's settingsPopoutWindow config is ${JSON.stringify(popout)}, so Settings opens in a popout window the tests cannot see. Restore "settingsPopoutWindow": false in the vault's .obsidian/app.json, or restart the instance: npm run stop:e2e-obsidian && npm run start:e2e-obsidian.`,
+			`Obsidian's settingsPopoutWindow config is ${JSON.stringify(popout)}, so Settings opens in a popout window the tests cannot see. Restore "settingsPopoutWindow": false in the vault's .obsidian/app.json, or restart the instance: pnpm run stop:e2e-obsidian && pnpm run start:e2e-obsidian.`,
 		);
 }
 

@@ -82,12 +82,12 @@ function withWorkspace(files: Files, run: (workspace: string) => void) {
 }
 
 function runCheck(workspace: string, env: NodeJS.ProcessEnv = {}) {
-	const result = spawnSync("npm", ["run", "check:a11y"], {
+	// pnpm 12 is a native executable, so its own path runs without a Windows shim or shell.
+	const result = spawnSync(process.env.npm_execpath ?? "pnpm", ["run", "check:a11y"], {
 		cwd: workspace,
 		encoding: "utf8",
 		// svelte-check prints machine output under Claude Code, and colors under CI.
 		env: { ...process.env, CLAUDECODE: "", NO_COLOR: "1", ...env },
-		shell: process.platform === "win32",
 		timeout: 60_000,
 	});
 	expect(result.error).toBeUndefined();
@@ -127,7 +127,7 @@ function compilerFault(workspace: string, packageJson: string | null): NodeJS.Pr
 	return { NODE_OPTIONS: [process.env.NODE_OPTIONS, preload].filter(Boolean).join(" ") };
 }
 
-describe("npm run check:a11y", () => {
+describe("pnpm run check:a11y", () => {
 	it("passes a clean tree", () => {
 		withWorkspace({}, (workspace) => {
 			const { status, output } = runCheck(workspace);
@@ -147,7 +147,7 @@ describe("npm run check:a11y", () => {
 		90_000,
 	);
 
-	// tsc exits 2 when it reports errors, and npm passes that code through.
+	// tsc exits 2 when it reports errors, and pnpm passes that code through.
 	it.each(Object.entries(emptyProjects))(
 		"fails when the %s matches no files",
 		(_, { files, output }) => {

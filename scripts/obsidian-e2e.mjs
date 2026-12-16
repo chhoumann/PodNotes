@@ -33,7 +33,7 @@ async function cdpEnv(instance) {
 		return { ...process.env, OBSIDIAN_E2E_CDP_PORT: port };
 	} catch {
 		throw new Error(
-			"This worktree's Obsidian instance is not running: npm run start:e2e-obsidian",
+			"This worktree's Obsidian instance is not running: pnpm run start:e2e-obsidian",
 		);
 	}
 }
@@ -90,12 +90,12 @@ async function runTests(args) {
 	}).catch((/** @type {Error} */ error) => {
 		if (!error.message.includes(" is locked by ")) throw error;
 		throw new Error(
-			`Another npm run test:e2e is running in this worktree. Wait for it to finish. (${error.message})`,
+			`Another pnpm run test:e2e is running in this worktree. Wait for it to finish. (${error.message})`,
 		);
 	});
 	for (const signal of FORWARDED_SIGNALS) process.on(signal, onSignal);
 	try {
-		const [built] = await once(spawn("npm", ["run", "build"], { stdio: "inherit" }), "close");
+		const [built] = await once(spawn("pnpm", ["run", "build"], { stdio: "inherit" }), "close");
 		if (interrupted) return 128 + os.constants.signals[interrupted];
 		if (built !== 0) return built ?? 1;
 		// Manual work and interrupted runs leave fixtures, layout and errors in the
@@ -158,7 +158,9 @@ async function runTests(args) {
 /** @param {string} verb */
 function requireLinux(verb) {
 	if (!linux) {
-		throw new Error(`${verb} is Linux-only; on macOS use \`npx obsidian-e2e capture launch\`.`);
+		throw new Error(
+			`${verb} is Linux-only; on macOS use \`pnpm exec obsidian-e2e capture launch\`.`,
+		);
 	}
 }
 

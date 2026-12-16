@@ -2,7 +2,7 @@
 
 Run PodNotes in the real Obsidian Android app, capture the device screen, and
 check persisted state. This recipe uses a phone profile on Linux with KVM, a
-systemd user manager, Node 22, npm, `uv`, `jq`, and `flock`.
+systemd user manager, Node 22, pnpm, `uv`, `jq`, and `flock`.
 
 ## Sub-features
 
@@ -22,9 +22,9 @@ session and poll it until exit; allow the full command timeout. Guest RAM is
 
 ```bash
 fnm use
-npm run mobile:setup
-npm run --silent mobile:verify
-npm run mobile:screenshot -- .obsidian-e2e-artifacts/mobile/player.png
+pnpm run mobile:setup
+pnpm run --silent mobile:verify
+pnpm run mobile:screenshot .obsidian-e2e-artifacts/mobile/player.png
 ```
 
 `verify` also boots a stopped emulator. It seeds the device vault from
@@ -46,9 +46,9 @@ The desktop `ui.mjs` driver does not attach to this Android session. Use
 through the Device panel or serial-specific adb for user paths.
 
 ```bash
-npm run --silent mobile:eval -- '({vault: app.vault.getName(), mobile: app.isMobile, version: app.plugins.plugins.podnotes?.manifest.version})'
-npm run mobile:logs -- --seconds 20
-npm run mobile:screenshot -- .obsidian-e2e-artifacts/mobile/check.png
+pnpm run --silent mobile:eval '({vault: app.vault.getName(), mobile: app.isMobile, version: app.plugins.plugins.podnotes?.manifest.version})'
+pnpm run mobile:logs --seconds 20
+pnpm run mobile:screenshot .obsidian-e2e-artifacts/mobile/check.png
 ```
 
 For the issue checks:
@@ -75,7 +75,7 @@ For the issue checks:
    Podcast and episode **#501 - DHH**, let it play, then run:
 
     ```bash
-    npm run --silent mobile:download
+    pnpm run --silent mobile:download
     ```
 
     The 249,955,445-byte enclosure meets the probe's minimum. Choose another
@@ -119,7 +119,7 @@ or file, input path, result, and relevant runtime errors.
 - Stop even after a failed probe, then confirm no owned qemu/emulator remains:
 
     ```bash
-    npm run mobile:stop
+    pnpm run mobile:stop
     ```
 
     Stop preserves the AVD and device vaults. It prints the service's result.

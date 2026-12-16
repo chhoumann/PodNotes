@@ -1,4 +1,4 @@
-# Caller stub: release (stage 3). Worked example for podnotes (npm, docs build).
+# Caller stub: release (stage 3). Worked example for podnotes (pnpm, docs build).
 # Copy to .github/workflows/release.yml and edit the per-repo values.
 #
 # workflow_dispatch is the only trigger: the reusable validate workflow (stage 2)
@@ -34,7 +34,7 @@ jobs:
     with:
       release-pr: ${{ inputs.releasePr }}
       plugin-name: podnotes
-      package-manager: npm
+      package-manager: pnpm
       # Must match the release-policy pinned in release-prepare.yml.
       release-policy: '[{"scope":"deps","type":"build","release":"patch"}]'
       default-branch: master
@@ -42,13 +42,13 @@ jobs:
       release-bot-app-slug: podnotes-release-bot
       release-assets: '["main.js","manifest.json","styles.css"]'
       verify-commands: |
-        npm run lint
-        npm run format:check
-        npm run typecheck
-        npm run size
-        npm run test
-        npm run test:tooling
-        npm run docs:build
+        pnpm run lint
+        pnpm run format:check
+        pnpm run typecheck
+        pnpm run size
+        pnpm run test
+        pnpm run test:tooling
+        pnpm run docs:build
     secrets:
       # Optional: unset secrets resolve to '' and the notify job skips them.
       slack-webhook: ${{ secrets.SLACK_WEBHOOK }}

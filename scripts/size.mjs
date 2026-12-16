@@ -3,11 +3,11 @@ import { gzipSync } from "node:zlib";
 
 const path = process.argv[2] ?? "main.js";
 try {
-	if (process.argv.length > 3) throw new Error("Usage: npm run size -- [bundle-path]");
+	if (process.argv.length > 3) throw new Error("Usage: pnpm run size [bundle-path]");
 	if (lstatSync(path).isSymbolicLink())
-		throw new Error(`${path} is a development symlink. Run npm run build first.`);
+		throw new Error(`${path} is a development symlink. Run pnpm run build first.`);
 	const bundle = readFileSync(path);
-	if (!bundle.length) throw new Error(`${path} is empty. Run npm run build first.`);
+	if (!bundle.length) throw new Error(`${path} is empty. Run pnpm run build first.`);
 	const measurements = [
 		{ name: "raw", bytes: bundle.length, budget: 344_205 },
 		{ name: "gzip (level 9)", bytes: gzipSync(bundle, { level: 9 }).length, budget: 113_021 },

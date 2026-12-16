@@ -111,7 +111,7 @@ export function assertAdditive(base, candidate, path = "data") {
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
 	try {
-		assert(process.argv.length <= 3, "Usage: npm run size:data -- [additive-candidate.json]");
+		assert(process.argv.length <= 3, "Usage: pnpm run size:data [additive-candidate.json]");
 		const fixture = createLargeV2Fixture();
 		const baseline = measureSnapshot(fixture);
 		const rows = baseline.fields.map(

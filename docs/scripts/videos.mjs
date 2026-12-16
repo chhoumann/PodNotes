@@ -1,7 +1,7 @@
 // Records the docs' guide clips in this worktree's isolated Obsidian, so they can
 // be recorded again after any UI change. Run from the repo root:
 //
-//   npm run build && npm run start:e2e-obsidian
+//   pnpm run build && pnpm run start:e2e-obsidian
 //   node docs/scripts/videos.mjs [clip ...]
 //
 // Each clip drives PodNotes with real mouse or touch input through the instance's

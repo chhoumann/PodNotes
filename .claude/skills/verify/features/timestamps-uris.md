@@ -36,7 +36,7 @@ Preconditions:
 - **Segment.** Run the same palette steps with `Capture Last 10 Seconds`. The line holds a range such as `00:00:05-00:00:15` and its URI has `time` and `endTime`.
 - **Open the link.** Let playback move on, run `CLI command id=markdown:toggle-preview` (Reading view), then `UI click '.markdown-reading-view a' --text '00:00:05'`. `api.podcast.title` is `Fixture Episode 1` and `api.currentTime` restarts from about 5.7 s. On Linux, the instance directory's `obsidian.log` (the parent of the private `HOME`) shows `Received callback URL` and `Processed URI`.
 - **Direct URI path.** Run `UI uri 'obsidian://podnotes?episodeName=Fixture%20Episode%201&url=<encoded feed URL>&time=30'`. `api.currentTime` jumps to about 30 s.
-- **Proof.** Screenshot the note and the player after each step (`npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/timestamps/note.png`), and keep the `read` output that holds the captured line.
+- **Proof.** Screenshot the note and the player after each step (`pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/timestamps/note.png`), and keep the `read` output that holds the captured line.
 
 ## Gotchas
 

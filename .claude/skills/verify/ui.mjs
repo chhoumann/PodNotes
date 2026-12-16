@@ -48,7 +48,7 @@ const KEYS = new Map([
 async function obsidian(args) {
 	if (!(await cliSocketExists(instance))) {
 		throw new Error(
-			"This worktree's Obsidian instance is not running: npm run start:e2e-obsidian",
+			"This worktree's Obsidian instance is not running: pnpm run start:e2e-obsidian",
 		);
 	}
 	const started = Date.now();

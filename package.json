@@ -12,7 +12,7 @@
 	"main": "main.js",
 	"scripts": {
 		"dev": "vite build --watch --mode development --configLoader bundle",
-		"build": "npm run typecheck && vite build --configLoader bundle",
+		"build": "pnpm run typecheck && vite build --configLoader bundle",
 		"size": "node scripts/size.mjs",
 		"size:data": "node scripts/persistence-size.mjs",
 		"count:writes": "node scripts/write-counts.mjs",
@@ -21,9 +21,9 @@
 		"typecheck": "node node_modules/@typescript/native/bin/tsc --project tsconfig.json --noEmit && node node_modules/@typescript/native/bin/tsc --project tsconfig.test.json --noEmit",
 		"lint": "oxlint --deny-warnings src tests/e2e tests/tooling scripts .claude/skills/verify && svelte-policy",
 		"lint:tsconfig": "node node_modules/@typescript/native/bin/tsc --project tsconfig.json --noEmit --noCheck && node node_modules/@typescript/native/bin/tsc --project tsconfig.test.json --noEmit --noCheck",
-		"format:check": "npm run format -- --check",
-		"test": "npm run check:a11y && vitest --configLoader bundle",
-		"test:unit": "npm run typecheck && vitest --configLoader bundle",
+		"format:check": "pnpm run format --check",
+		"test": "pnpm run check:a11y && vitest --configLoader bundle",
+		"test:unit": "pnpm run typecheck && vitest --configLoader bundle",
 		"test:e2e": "node scripts/obsidian-e2e.mjs test",
 		"obsidian:e2e": "node scripts/obsidian-e2e.mjs run",
 		"provision:e2e-vault": "node scripts/obsidian-e2e.mjs provision",
@@ -39,9 +39,9 @@
 		"mobile:logs": "bash scripts/omd.sh logs",
 		"mobile:screenshot": "bash scripts/omd.sh screenshot",
 		"mobile:stop": "bash scripts/omd.sh stop",
-		"check:a11y": "npm run lint:tsconfig && svelte-check --tsconfig ./tsconfig.json --tsgo-experimental-api --fail-on-warnings && svelte-check --tsconfig ./tsconfig.test.json --tsgo-experimental-api --fail-on-warnings",
-		"docs:build": "npm ci --prefix docs && npm run build --prefix docs",
-		"format": "oxfmt src tests scripts .claude/skills/verify .github package.json manifest.json versions.json tsconfig.base.json tsconfig.json tsconfig.test.json .oxlintrc.json .oxfmtrc.json svelte-policy.json vite.config.ts vitest.config.ts vitest.e2e.config.ts vitest.setup.ts vitest.setup.dom.ts obsidian-e2e.config.mjs docs/wrangler.jsonc docs/astro.config.mjs docs/package.json docs/src/content.config.ts docs/src/markdown.ts docs/src/site.mjs docs/src/pages docs/scripts docs/legacy-fragments.json docs/tsconfig.json",
+		"check:a11y": "pnpm run lint:tsconfig && svelte-check --tsconfig ./tsconfig.json --tsgo-experimental-api --fail-on-warnings && svelte-check --tsconfig ./tsconfig.test.json --tsgo-experimental-api --fail-on-warnings",
+		"docs:build": "pnpm --dir docs install --frozen-lockfile && pnpm --dir docs run build",
+		"format": "oxfmt src tests scripts .claude/skills/verify .github package.json manifest.json versions.json tsconfig.base.json tsconfig.json tsconfig.test.json .oxlintrc.json .oxfmtrc.json svelte-policy.json pnpm-workspace.yaml vite.config.ts vitest.config.ts vitest.e2e.config.ts vitest.setup.ts vitest.setup.dom.ts obsidian-e2e.config.mjs docs/wrangler.jsonc docs/astro.config.mjs docs/package.json docs/pnpm-workspace.yaml docs/src/content.config.ts docs/src/markdown.ts docs/src/site.mjs docs/src/pages docs/scripts docs/legacy-fragments.json docs/tsconfig.json",
 		"test:tooling": "vitest run --config tests/tooling/vitest.config.ts"
 	},
 	"devDependencies": {
@@ -69,5 +69,6 @@
 	},
 	"engines": {
 		"node": "^22.22.2"
-	}
+	},
+	"packageManager": "pnpm@12.14.0+sha512.c18ba6d87993d3d164cb5e8948f32b2c06ee854487e06cd8d86781342fb3e5bb4634367034711e86802baa9c37bea906ce1929ad08d70884c97d801df13389a6"
 }

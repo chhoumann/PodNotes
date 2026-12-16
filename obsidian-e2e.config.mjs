@@ -130,7 +130,7 @@ export default {
 			},
 		},
 	},
-	buildCommand: "npm run build",
+	buildCommand: "pnpm run build",
 	// Emit legacy PODNOTES_E2E_* env aliases alongside the canonical OBSIDIAN_E2E_*
 	// names while the harness and AGENTS.md playbooks migrate off them.
 	envPrefix: "PODNOTES",
