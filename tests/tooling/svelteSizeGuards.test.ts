@@ -1,10 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { build } from "vite";
+import { build, normalizePath } from "vite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
+// pnpm links only declared dependencies, so resolve clsx the way Svelte does.
+const svelte = realpathSync(path.join(root, "node_modules/svelte/package.json"));
+const clsx = normalizePath(createRequire(svelte).resolve("clsx"));
 
 describe("Svelte size guards in the production build", { timeout: 20_000 }, () => {
 	let dir: string;
@@ -67,7 +71,7 @@ describe("Svelte size guards in the production build", { timeout: 20_000 }, () =
 
 	it("rejects a direct clsx dependency", async () => {
 		await expect(
-			buildComponent("<p>Plain markup</p>", 'export { clsx } from "clsx";'),
+			buildComponent("<p>Plain markup</p>", `export { clsx } from ${JSON.stringify(clsx)};`),
 		).rejects.toThrow(/main\.js.*includes clsx/);
 	});
 });

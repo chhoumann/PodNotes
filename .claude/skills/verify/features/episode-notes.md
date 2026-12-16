@@ -31,7 +31,7 @@ Preconditions:
 - **Content.** Run `cat '.obsidian-e2e-vaults/podnotes-<worktree>/PodNotes/PodNotes Fixture/Fixture Episode 1.md'`. It has the frontmatter `type: podcastEpisode`, `podcast: "[[PodNotes/Podcasts/PodNotes Fixture|PodNotes Fixture]]"` and `date: 2026-10-09`, the heading `# Fixture Episode 1`, the artwork image, `[Resume in PodNotes](obsidian://podnotes?episodeName=Fixture%20Episode%201&url=...)` with no `time`, the feed URL, and the description.
 - **Run it again.** Repeat the palette steps. The same file opens, and its content and modification time are unchanged.
 - **From the menu.** Run `UI click '.podcast-view [aria-label="More options for Fixture Episode 2"]'`, then `UI click '.menu .menu-item' --text 'Create note'`. `PodNotes/PodNotes Fixture/Fixture Episode 2.md` is created.
-- **Proof.** Screenshot the opened note (`npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/notes/note.png`) and keep the `cat` output.
+- **Proof.** Screenshot the opened note (`pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/notes/note.png`) and keep the `cat` output.
 
 ## Gotchas
 

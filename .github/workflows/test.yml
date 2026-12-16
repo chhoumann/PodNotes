@@ -18,32 +18,34 @@ jobs:
       matrix:
         include:
           - name: Lint and format
-            run: npm run lint && npm run format:check
+            run: pnpm run lint && pnpm run format:check
           - name: Build and sizes
-            run: npm run build && npm run size && npm run size:data
+            run: pnpm run build && pnpm run size && pnpm run size:data
           - name: Unit tests
-            run: npm run test:unit
+            run: pnpm run test:unit
           - name: Svelte checks and tooling tests
-            run: npm run check:a11y && npm run test:tooling
+            run: pnpm run check:a11y && pnpm run test:tooling
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
-          cache: "npm"
+          cache: "pnpm"
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
 
   e2e:
     uses: chhoumann/obsidian-plugin-workflows/.github/workflows/obsidian-e2e.yml@5e721525775ffc0461c9628e0ad05c50315356af # v5.2.0
     with:
-      package-manager: npm
+      package-manager: pnpm
       node-version: "22"
       obsidian-versions: |
         [
@@ -54,7 +56,7 @@ jobs:
         export PULSE_SERVER=unix:/dev/null
         export PODNOTES_OBSIDIAN_APP="$OBSIDIAN_APP"
         export PODNOTES_OBSIDIAN_BIN="$OBSIDIAN_CLI"
-        npm run test:e2e -- podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
+        pnpm run test:e2e podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
       artifact-paths: .obsidian-e2e-artifacts/
 
   # A skipped required check counts as passing.

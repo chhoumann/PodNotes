@@ -97,7 +97,7 @@ export function createPodNotesE2EHarness(testName: string) {
 				);
 				if (resolver !== FIXTURE_RESOLVER_RULES)
 					throw new Error(
-						"The fixture host resolver is missing. Stop this worktree's instance, then run npm run start:e2e-obsidian.",
+						"The fixture host resolver is missing. Stop this worktree's instance, then run pnpm run start:e2e-obsidian.",
 					);
 				wasEnabled = await suiteClient.plugin(PLUGIN_ID).isEnabled();
 				await snapshotJourneyState(suiteClient);

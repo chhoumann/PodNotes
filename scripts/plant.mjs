@@ -2,7 +2,7 @@
 // <search> in <file>. With the edits in place the code must type-check and the
 // command must fail <test name>; with them restored, the command must pass.
 //
-//   npm run plant -- <test name> <file> <search> <replace> [<file> <search> <replace>...] [-- <command...>]
+//   pnpm run plant <test name> <file> <search> <replace> [<file> <search> <replace>...] [-- <command...>]
 //
 // The command defaults to the unit suite filtered to <test name>.
 import { spawn } from "node:child_process";
@@ -12,10 +12,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const USAGE =
-	"Usage: npm run plant -- <test name> <file> <search> <replace> [<file> <search> <replace>...] [-- <command...>]";
+	"Usage: pnpm run plant <test name> <file> <search> <replace> [<file> <search> <replace>...] [-- <command...>]";
 const VITEST = fileURLToPath(new URL("../node_modules/vitest/vitest.mjs", import.meta.url));
-// npm's own entry point, so no shell has to launch npm's Windows shim.
-const NPM = process.env.npm_execpath ? [process.execPath, process.env.npm_execpath] : ["npm"];
+// pnpm 12 is a native executable, so its own path runs without a Windows shim or shell.
+const PNPM = process.env.npm_execpath ?? "pnpm";
 
 /** @type {Map<string, { original: string, planted: string }>} */
 const files = new Map();
@@ -57,7 +57,7 @@ for (const signal of /** @type {NodeJS.Signals[]} */ (["SIGINT", "SIGTERM", "SIG
 		interrupted = true;
 		restore();
 		process.stderr.write(
-			"Interrupted: a build in the run may hold the plant. Run npm run build.\n",
+			"Interrupted: a build in the run may hold the plant. Run pnpm run build.\n",
 		);
 		// The command cleans up after itself, test:e2e its instance and lock, so wait for it.
 		if (child && child.exitCode === null && child.signalCode === null) {
@@ -109,7 +109,7 @@ async function main() {
 					"-t",
 					`${testName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`,
 				]
-			: [...(first === "npm" ? NPM : [first]), ...rest];
+			: [first === "pnpm" ? PNPM : first, ...rest];
 
 	/** @type {Map<string, string>} */
 	const originals = new Map();
@@ -139,7 +139,7 @@ async function main() {
 	const check = [...sources.keys()].some((file) => file.endsWith(".svelte"))
 		? "check:a11y"
 		: "typecheck";
-	if ((await run([...NPM, "run", "--silent", check])).code !== 0) {
+	if ((await run([PNPM, "run", "--silent", check])).code !== 0) {
 		throw new Error("The plant does not type-check, so no test ran. Make it compile.");
 	}
 	const { code, output } = await run(command);

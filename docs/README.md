@@ -2,8 +2,8 @@
 
 The docs site (https://podnotes.obsidian.guide), built with
 [Astro Starlight](https://starlight.astro.build/). This directory is a
-standalone npm package with its own `package-lock.json`, separate from the
-plugin's dependencies.
+standalone pnpm workspace with its own `pnpm-workspace.yaml` and
+`pnpm-lock.yaml`, separate from the plugin's dependencies.
 
 ## Layout
 
@@ -39,7 +39,7 @@ AGENTS.md) with the verify skill's screens tooling and its fixture podcasts.
 From the repo root:
 
 ```sh
-npm run build && npm run start:e2e-obsidian
+pnpm run build && pnpm run start:e2e-obsidian
 node docs/scripts/screenshots.mjs
 node docs/scripts/videos.mjs
 ```
@@ -77,17 +77,17 @@ node docs/scripts/brand.mjs
 ## Commands
 
 ```sh
-npm install
-npm run dev      # local dev server
-npm run build    # production build into dist/
-npm run preview  # serve the production build
+pnpm install
+pnpm run dev      # local dev server
+pnpm run build    # production build into dist/
+pnpm run preview  # serve the production build
 ```
 
-From the repo root, `npm run docs:build` runs `npm ci` and the build.
+From the repo root, `pnpm run docs:build` runs `pnpm install --frozen-lockfile` and the build.
 
 ## Link checking
 
-`starlight-links-validator` runs during `npm run build` and fails the build on
+`starlight-links-validator` runs during `pnpm run build` and fails the build on
 a broken internal link or heading anchor. Link to other pages with
 site-absolute paths such as `/timestamps/#capturing-segments`, not relative
 `.md` paths.
@@ -106,7 +106,7 @@ The build also writes these files:
 
 Cloudflare Pages builds through its GitHub integration with `docs/` as the root
 directory. It installs this package's dependencies, runs the dashboard build
-command (which ends in `npm run docs:build`, an alias of `npm run build` here),
+command (which ends in `pnpm run docs:build`, an alias of `pnpm run build` here),
 and publishes `dist`, set by `pages_build_output_dir` in `wrangler.jsonc`.
 The `Docs` check in the Documentation GitHub workflow builds the docs
 on every pull request and push to master.

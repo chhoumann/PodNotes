@@ -14,7 +14,7 @@ are under `src/utility/`; Svelte UI lives under `src/ui/`; shared types live in
 
 Audio transcription lives in `src/services/transcription/`. A provider is one
 file under `providers/` and one line in `registry.ts`. Code outside the folder
-imports only its `index.ts`, which `npm run lint` enforces.
+imports only its `index.ts`, which `pnpm run lint` enforces.
 
 Tests are colocated with source files as `*.test.ts` where practical. Shared
 test mocks live in `tests/mocks/`. User-facing documentation lives in `docs/`
@@ -30,33 +30,38 @@ for elements built outside the view, such as Settings rows and Notices, because
 Obsidian loads it whether or not the view has mounted.
 
 ## Tooling
-- Use Node 22. The repo has `.nvmrc`, `.npmrc`, and `package.json` engines for
-  this.
-- Use npm for package management and scripts. Do not introduce another package
-  manager unless the migration is intentional and removes the old lockfile.
+- Use Node 22. The repo has `.nvmrc` and `package.json` engines for this, and
+  `engineStrict` in `pnpm-workspace.yaml` makes pnpm refuse another version.
+- Use pnpm 12, pinned by `packageManager` in `package.json` (`corepack enable
+  pnpm` picks it up). Do not introduce another package manager unless the
+  migration is intentional and removes the old lockfile.
+- `pnpm-workspace.yaml` sets `minimumReleaseAge` to 7 days, matching
+  Dependabot's cooldown, so pnpm refuses to resolve a younger version. List
+  only an exact `name@version` in `minimumReleaseAgeExclude`, when it is ours or
+  fixes an advisory that affects us, and remove it once it is 7 days old.
 - Use Conventional Commits (`feat:`, `fix:`, `test:`, `docs:`, `chore:`) so the
   automated release planner can determine versions and generate release notes.
 - If work resolves a GitHub issue, prefer an issue-linked branch workflow before
   implementation.
 
 ## Common Commands
-- `npm ci`: install the locked dependencies for local development.
-- `npm run dev`: watch-mode development build via Vite.
-- `npm run typecheck`: run TypeScript 7's native `tsc --noEmit` for source and test projects.
-- `npm run lint`: run oxlint against TypeScript sources and tooling scripts (includes the `obsidian-policy` review rules and the `svelte-policy` internals guard via jsPlugins), then the `svelte-policy` component checker, configured by `svelte-policy.json`.
-- `npm run format:check`: run the configured oxfmt check (`npm run format` to write).
-- `npm run check:a11y`: run `lint:tsconfig`, then run `svelte-check --tsgo-experimental-api --fail-on-warnings` for source and test projects.
-- `npm run lint:tsconfig`: fail with TS18003 when `tsconfig.json` or `tsconfig.test.json` matches no files, using the native compiler without type checking.
-- `npm run test`: run Svelte checks and the application Vitest suite.
-- `npm run test:unit`: run `typecheck`, then the application Vitest suite, without the Svelte checks. Bare `vitest` does not type-check.
-- `npm run test:tooling`: run the real-process Svelte checker failure tests and the build's syntax floor test, including rejection of tagged templates that disable Obsidian's eval cache. CI runs these separately on every PR.
-- `npm run build`: type-check and produce the production plugin bundle.
-- `npm run plant -- <test name> <file> <search> <replace> [<file> <search> <replace>...] [-- <command...>]`: plant a defect and pass only when the exactly named test fails on it and the command passes again once restored. Each search must match exactly once, and the plant must type-check. The files are restored on exit or interrupt. The command defaults to the unit suite filtered to the test name.
-- `npm run review:models`: compare the curated transcription models in `src/services/transcription/providers/` with OpenRouter's public catalog, report models that are gone, ending, newer in a curated family, or not curated, and exit 1 when a curated OpenRouter model is gone or past its end date. The `Model review` workflow runs it weekly and keeps one `model-review` issue current. It is not a required check.
-- `npm run docs:build`: build the Starlight documentation and check its internal links.
+- `pnpm install --frozen-lockfile`: install the locked dependencies for local development.
+- `pnpm run dev`: watch-mode development build via Vite.
+- `pnpm run typecheck`: run TypeScript 7's native `tsc --noEmit` for source and test projects.
+- `pnpm run lint`: run oxlint against TypeScript sources and tooling scripts (includes the `obsidian-policy` review rules and the `svelte-policy` internals guard via jsPlugins), then the `svelte-policy` component checker, configured by `svelte-policy.json`.
+- `pnpm run format:check`: run the configured oxfmt check (`pnpm run format` to write).
+- `pnpm run check:a11y`: run `lint:tsconfig`, then run `svelte-check --tsgo-experimental-api --fail-on-warnings` for source and test projects.
+- `pnpm run lint:tsconfig`: fail with TS18003 when `tsconfig.json` or `tsconfig.test.json` matches no files, using the native compiler without type checking.
+- `pnpm run test`: run Svelte checks and the application Vitest suite.
+- `pnpm run test:unit`: run `typecheck`, then the application Vitest suite, without the Svelte checks. Bare `vitest` does not type-check.
+- `pnpm run test:tooling`: run the real-process Svelte checker failure tests and the build's syntax floor test, including rejection of tagged templates that disable Obsidian's eval cache. CI runs these separately on every PR.
+- `pnpm run build`: type-check and produce the production plugin bundle.
+- `pnpm run plant <test name> <file> <search> <replace> [<file> <search> <replace>...] [-- <command...>]`: plant a defect and pass only when the exactly named test fails on it and the command passes again once restored. Each search must match exactly once, and the plant must type-check. The files are restored on exit or interrupt. The command defaults to the unit suite filtered to the test name.
+- `pnpm run review:models`: compare the curated transcription models in `src/services/transcription/providers/` with OpenRouter's public catalog, report models that are gone, ending, newer in a curated family, or not curated, and exit 1 when a curated OpenRouter model is gone or past its end date. The `Model review` workflow runs it weekly and keeps one `model-review` issue current. It is not a required check.
+- `pnpm run docs:build`: build the Starlight documentation and check its internal links.
 
 `@typescript/native` aliases TypeScript 7. `typecheck` and `lint:tsconfig` call
-its compiler by path because npm can link the shared `tsc` command to either
+its compiler by path because the package manager can link the shared `tsc` command to either
 compiler after an incremental install. svelte-check type-checks through that
 compiler's API (`--tsgo-experimental-api`), but it still loads the `typescript`
 package. Keep `typescript` on version 6.
@@ -66,22 +71,22 @@ svelte-check's native API path passes when a tsconfig matches no files, which
 `check:a11y` in temporary workspaces and requires it to fail on that case and
 when the native compiler cannot start.
 
-After `npm run build`, `npm run size` enforces 344,205 raw bytes and 113,021 gzip bytes at level 9 for root `main.js` in the Test workflow's Build and sizes worker. `npm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `npm run count:writes -- start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
+After `pnpm run build`, `pnpm run size` enforces 344,205 raw bytes and 113,021 gzip bytes at level 9 for root `main.js` in the Test workflow's Build and sizes worker. `pnpm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `pnpm run count:writes start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
 
 Before opening a PR or cutting a release, run the CI-equivalent checks locally:
 
 ```bash
-npm run lint
-npm run format:check
-npm run typecheck
-npm run build
-npm run size
-npm run test
-npm run test:tooling
-npm run docs:build
+pnpm run lint
+pnpm run format:check
+pnpm run typecheck
+pnpm run build
+pnpm run size
+pnpm run test
+pnpm run test:tooling
+pnpm run docs:build
 ```
 
-The `Platforms` workflow runs `npm run test:unit` and `npm run test:tooling` on
+The `Platforms` workflow runs `pnpm run test:unit` and `pnpm run test:tooling` on
 macOS and Windows for every PR and `master` push. It is not a required check.
 
 ## Testing
@@ -96,7 +101,7 @@ behavior instead of asserting on implementation details.
 A new or strengthened test counts only once it fails on a planted defect: the
 revert of the fix, and each plausible wrong fix (the right check through the
 wrong API, the right handler on the wrong scope). Prove each with
-`npm run plant`, make the plant reproduce the old code exactly, imports and
+`pnpm run plant`, make the plant reproduce the old code exactly, imports and
 timing included, and list the plants and the tests that caught them in the PR
 body.
 
@@ -124,7 +129,7 @@ The canonical `/Users/christian/Developer/PodNotes` checkout uses the shared
 `manifest.json`, and `styles.css`:
 
 ```bash
-npm run dev
+pnpm run dev
 obsidian vault=dev plugin:reload id=podnotes
 obsidian vault=dev eval code='app.plugins.plugins.podnotes?.manifest?.version'
 ```
@@ -145,11 +150,11 @@ private feed at `http://priv3.supercast.com:<port>`, so they need no DNS. The
 same commands work on both platforms:
 
 ```bash
-npm run build                    # the vault links the root main.js
-npm run start:e2e-obsidian       # start, or reuse and reload PodNotes
-npm run obsidian:e2e -- eval code='Boolean(app.plugins.plugins.podnotes)'   # => true
-npm run obsidian:e2e -- dev:errors
-npm run build && npm run obsidian:e2e -- --reload eval code='app.plugins.plugins.podnotes.manifest.version'
+pnpm run build                    # the vault links the root main.js
+pnpm run start:e2e-obsidian       # start, or reuse and reload PodNotes
+pnpm run obsidian:e2e eval code='Boolean(app.plugins.plugins.podnotes)'   # => true
+pnpm run obsidian:e2e dev:errors
+pnpm run build && pnpm run obsidian:e2e --reload eval code='app.plugins.plugins.podnotes.manifest.version'
 ```
 
 | | macOS | Linux (headless) |
@@ -157,18 +162,18 @@ npm run build && npm run obsidian:e2e -- --reload eval code='app.plugins.plugins
 | App | `Obsidian.app` via `open` | `~/.local/share/obsidian-versions/obsidian-1.14.4/obsidian`, under `xvfb-run` when `DISPLAY` is unset |
 | CLI | `obsidian` on `PATH` | `obsidian-cli` next to the app |
 | Profile | `/private/tmp/podnotes-obsidian-e2e/<vault>-<hash>/` | `~/.cache/podnotes-e2e/<vault>-<hash>/` |
-| Evidence | `npx obsidian-e2e capture launch` (a separate instance) | the capture commands below, against this instance |
+| Evidence | `pnpm exec obsidian-e2e capture launch` (a separate instance) | the capture commands below, against this instance |
 
 - `obsidian:e2e` brings the instance up when needed. A warm instance is used as
   is: `run` does not reload the plugin, so pass `--reload` after every rebuild
   or you test the old bundle.
-- `npm run start:e2e-obsidian -- --print-env` prints only `export` lines
+- `pnpm run start:e2e-obsidian --print-env` prints only `export` lines
   (`OBSIDIAN_E2E_VAULT`, `_VAULT_PATH`, `_OBSIDIAN_HOME`, legacy `PODNOTES_E2E_*`
   aliases). On macOS, after
-  `eval "$(npm run --silent start:e2e-obsidian -- --print-env)"` and
+  `eval "$(pnpm run --silent start:e2e-obsidian --print-env)"` and
   `export HOME="$OBSIDIAN_E2E_OBSIDIAN_HOME"`, the raw
   `obsidian vault="$OBSIDIAN_E2E_VAULT" ...` CLI reaches the instance. On Linux
-  it does not, so use `npm run obsidian:e2e -- <command>`.
+  it does not, so use `pnpm run obsidian:e2e <command>`.
 - The CLI socket sits in the profile, and Linux limits its path to 107 bytes.
   `start` fails before it launches anything when the path
   does not fit.
@@ -179,7 +184,7 @@ The isolated instance runs Obsidian 1.14.4 by default. `manifest.json`
 on 1.13.4 and 1.15.1 using the release archives and checksums in
 `.github/workflows/test.yml`. Never run an Obsidian executable yourself,
 not even with `--version`: it opens the host's real profile. Launch it only
-through the npm scripts, with `PODNOTES_OBSIDIAN_APP` below to pick a build.
+through the package scripts, with `PODNOTES_OBSIDIAN_APP` below to pick a build.
 Install 1.14.4 once, without root, from the official release asset, and check
 its SHA-256:
 
@@ -203,7 +208,7 @@ side by side. Two variables select another build:
 To test another installed build, for example the Linux `.deb`, run:
 
 ```bash
-PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian npm run test:e2e
+PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian pnpm run test:e2e
 ```
 
 For other commands, stop this worktree's instance before you switch builds.
@@ -212,8 +217,8 @@ its error calls that a mid-session update. Every command against a 1.13.x
 instance needs the same variable.
 
 ### E2E suite
-`npm run test:e2e` is the one command. Vitest arguments pass through
-(`npm run test:e2e -- -t "timestamp"`), every test is listed, and a filter that
+`pnpm run test:e2e` is the one command. Vitest arguments pass through
+(`pnpm run test:e2e -t "timestamp"`), every test is listed, and a filter that
 matches no test fails the run.
 
 - On both platforms it builds, stops this worktree's isolated instance,
@@ -249,10 +254,10 @@ Screenshots and recordings come from the same instance. Write them under the
 git-ignored `.obsidian-e2e-artifacts/`, not `/tmp`:
 
 ```bash
-npm run screenshot:e2e-obsidian -- .obsidian-e2e-artifacts/player.png         # the PodNotes view
-npm run record:e2e-obsidian -- .obsidian-e2e-artifacts/player.mp4             # 3 s take of the window
-npm run record:e2e-obsidian -- .obsidian-e2e-artifacts/flow.mp4 -- ./drive.sh  # take while a driver runs
-npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/modal.png --modal
+pnpm run screenshot:e2e-obsidian .obsidian-e2e-artifacts/player.png         # the PodNotes view
+pnpm run record:e2e-obsidian .obsidian-e2e-artifacts/player.mp4             # 3 s take of the window
+pnpm run record:e2e-obsidian .obsidian-e2e-artifacts/flow.mp4 -- ./drive.sh  # take while a driver runs
+pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/modal.png --modal
 ```
 
 `screenshot` and `record` reveal the PodNotes view first and fail without
@@ -264,9 +269,9 @@ driver that exits non-zero discards the take.
 Removing a worktree does not stop its instance. Stop it when you are done:
 
 ```bash
-npm run stop:e2e-obsidian                # this worktree's process tree and profile
-npm run stop:e2e-obsidian -- --dry-run   # show what would be stopped
-npm run stop:e2e-obsidian -- --prune     # also reap instances whose worktree is gone
+pnpm run stop:e2e-obsidian                # this worktree's process tree and profile
+pnpm run stop:e2e-obsidian --dry-run      # show what would be stopped
+pnpm run stop:e2e-obsidian --prune        # also reap instances whose worktree is gone
 ```
 
 `stop` matches only this worktree's `--user-data-dir` (it carries a
@@ -282,13 +287,13 @@ explicit `stop --prune` reaps instances whose worktree is gone.
 pinned commit. It is Linux-only (KVM, a systemd user unit) and needs `uv` and `jq`.
 
 ```bash
-npm run mobile:setup                # first run downloads about 8 GB (up to 35 min)
-npm run --silent mobile:verify      # build, deploy, smoke probe; JSON on stdout, exit 0/2/1
-npm run mobile:eval -- 'app.plugins.plugins.podnotes.manifest.version'
-npm run mobile:screenshot -- .obsidian-e2e-artifacts/mobile/player.png
-npm run mobile:logs -- --seconds 20
-npm run --silent mobile:download    # downloads the playing episode, reports native memory
-npm run mobile:stop
+pnpm run mobile:setup                # first run downloads about 8 GB (up to 35 min)
+pnpm run --silent mobile:verify      # build, deploy, smoke probe; JSON on stdout, exit 0/2/1
+pnpm run mobile:eval 'app.plugins.plugins.podnotes.manifest.version'
+pnpm run mobile:screenshot .obsidian-e2e-artifacts/mobile/player.png
+pnpm run mobile:logs --seconds 20
+pnpm run --silent mobile:download    # downloads the playing episode, reports native memory
+pnpm run mobile:stop
 ```
 
 The host runs one emulator. The worktree that boots it owns it until its own
@@ -299,8 +304,8 @@ only on first provision. Run long setup/download commands in an asynchronous
 terminal session and allow their documented timeout.
 
 ## Documentation
-Docs are an Astro Starlight site in `docs/`, a standalone npm package with its
-own `package-lock.json`. Pages live in `docs/src/content/docs/` and the sidebar
+Docs are an Astro Starlight site in `docs/`, a standalone pnpm workspace with its
+own `pnpm-workspace.yaml` and `pnpm-lock.yaml`. Pages live in `docs/src/content/docs/` and the sidebar
 in `docs/src/site.mjs`. Every page sets `slug:` frontmatter to pin its URL, and
 the build fails without it. Update docs with user-facing behavior changes, new
 commands, API changes, template syntax, transcript behavior, local-file
@@ -313,7 +318,7 @@ Screenshots come only from `node docs/scripts/screenshots.mjs`, which captures
 them in light and dark from the seeded vault in `docs/screenshots/`. Rerun it
 after a UI change instead of adding images by hand.
 
-Use `npm run docs:build` to validate docs locally. It installs the docs
+Use `pnpm run docs:build` to validate docs locally. It installs the docs
 dependencies and runs `astro build`, which fails on a broken internal link or
 anchor, a page missing from the sidebar, or a published heading id that no
 longer resolves. Cloudflare Pages builds from `docs/` and publishes `docs/dist`,
@@ -341,8 +346,8 @@ pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
    PR title check rejects it. The `podnotes-release-bot` GitHub App then opens
    or refreshes one draft PR from `release/<version>` titled
    `release(version): Release <version>`, with the generated notes in its body.
-   It changes exactly `package.json`, `package-lock.json`, `manifest.json`, and
-   `versions.json`. Release PRs that a newer plan supersedes are closed.
+   It changes exactly `package.json`, `manifest.json`, and `versions.json`.
+   `pnpm-lock.yaml` records no root version, so it never changes. Release PRs that a newer plan supersedes are closed.
    Dispatch it with `dryRun` set to `true` to plan without opening or
    refreshing the release PR.
 2. `Trigger release` (`release-trigger.yml`) runs on `pull_request_target`
@@ -351,8 +356,8 @@ pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
    tree, creates the `release-run/<version>` recovery branch at the release
    commit, and dispatches `release.yml` on it.
 3. `Release` (`release.yml`) validates again, recomputes the version, builds,
-   and runs `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm run size`,
-   `npm run test`, `npm run test:tooling`, and `npm run docs:build`. It creates the `<version>` tag, attests
+   and runs `pnpm run lint`, `pnpm run format:check`, `pnpm run typecheck`, `pnpm run size`,
+   `pnpm run test`, `pnpm run test:tooling`, and `pnpm run docs:build`. It creates the `<version>` tag, attests
    `main.js`, `manifest.json`, and `styles.css`, uploads them to a draft GitHub release,
    downloads and re-hashes them, publishes, and then deletes the recovery
    branch. Slack and Discord notifications are optional secrets.

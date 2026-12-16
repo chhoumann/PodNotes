@@ -3,7 +3,7 @@
 // dependency, so fetch it to regenerate, from the repository root:
 //   (cd /tmp && npm pack fuse.js@7.5.0 && tar xzf fuse.js-7.5.0.tgz)
 //   node tests/fixtures/fuzzy-search/generate.mjs /tmp/package/dist/fuse.mjs tests/fixtures/fuzzy-search/fuse-7.5.0.json
-//   npx oxfmt tests/fixtures/fuzzy-search
+//   pnpm exec oxfmt tests/fixtures/fuzzy-search
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";

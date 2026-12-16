@@ -20,7 +20,7 @@ Local files, 100 favorites, 20 queued episodes, four playlists of 50 episodes,
 200 distinct episodes and 721 persisted episode copies. NPR supplies the same
 text in description and content. Both fields remain in every copy.
 
-Run `npm run size:data` for the UTF-8 byte breakdown. The fixture round-trips
+Run `pnpm run size:data` for the UTF-8 byte breakdown. The fixture round-trips
 through the production v2 codec without warnings. The byte report measures
 compact JSON and Obsidian's two-space JSON, independently of fixture file
 formatting. It does not include media, localStorage feed caches, or transcripts
@@ -28,7 +28,7 @@ written as separate vault files.
 
 To measure future optional fields, serialize `createLargeV2Fixture()` to a JSON
 file, add the proposed fields to its persisted copies, and run
-`npm run size:data -- path/to/candidate.json`. The comparison rejects changes
+`pnpm run size:data path/to/candidate.json`. The comparison rejects changes
 to existing values, array order, and collection membership. It reports added
 bytes by collection. Repeated snapshot bytes and text bytes overlap and are
 diagnostics, not additive totals or promised savings. Exact-snapshot groups

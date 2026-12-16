@@ -39,7 +39,7 @@ Preconditions:
 - **Skip.** Run `UI click '.podcast-view [aria-label="Forward 15 seconds"]'` or `'.podcast-view [aria-label="Back 15 seconds"]'`. `api.currentTime` moves by 15 s, clamped to the episode. The labels name the configured lengths.
 - **Seek.** Run `UI click '.podcast-view [role="slider"][aria-label="Seek"]'`. It clicks the scrubber's center, so `api.currentTime` lands near 30 s of the 60 s fixture.
 - **Rate.** Run `CLI command id=podnotes:increase-playback-rate`. `api.playbackRate` and the rate pill (`.pn-player button.pn-rate`) both increase. Click the pill and a menu item such as `1.25×` for the menu's speeds.
-- **Proof.** Run `npm run screenshot:e2e-obsidian -- .obsidian-e2e-artifacts/player/playing.png` while it plays, and record a toggle or skip with `npm run record:e2e-obsidian -- .obsidian-e2e-artifacts/player/flow.mp4 -- <driver>`. Read `jq '.playedEpisodes' <data.json>` for the stored position.
+- **Proof.** Run `pnpm run screenshot:e2e-obsidian .obsidian-e2e-artifacts/player/playing.png` while it plays, and record a toggle or skip with `pnpm run record:e2e-obsidian .obsidian-e2e-artifacts/player/flow.mp4 -- <driver>`. Read `jq '.playedEpisodes' <data.json>` for the stored position.
 
 ## Gotchas
 

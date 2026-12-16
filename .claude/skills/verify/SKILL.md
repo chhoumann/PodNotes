@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Drive PodNotes in a real Obsidian (headless on Linux, isolated per worktree) the way a user does, and capture screenshot and video evidence. Use to prove or reproduce PodNotes behavior end to end - the player and playback, timestamps and obsidian://podnotes URIs, feeds added in the view, a new install, local files, episode notes, transcripts. Not for the unit suite (npm run test) or the tests/e2e suite (npm run test:e2e).
+description: Drive PodNotes in a real Obsidian (headless on Linux, isolated per worktree) the way a user does, and capture screenshot and video evidence. Use to prove or reproduce PodNotes behavior end to end - the player and playback, timestamps and obsidian://podnotes URIs, feeds added in the view, a new install, local files, episode notes, transcripts. Not for the unit suite (pnpm run test) or the tests/e2e suite (pnpm run test:e2e).
 ---
 
 # Verify PodNotes in real Obsidian
@@ -13,9 +13,9 @@ machinery. Feature recipes are in [features/README.md](features/README.md).
 ## Launch
 
 ```bash
-fnm use && npm ci                # once per worktree
-npm run build                    # the vault links the root main.js
-npm run start:e2e-obsidian       # start, or reuse and reload PodNotes
+fnm use && pnpm install --frozen-lockfile  # once per worktree
+pnpm run build                             # the vault links the root main.js
+pnpm run start:e2e-obsidian                # start, or reuse and reload PodNotes
 ```
 
 Ready when it prints `Obsidian instance launched for "podnotes-<worktree>"` (or
@@ -23,7 +23,7 @@ Ready when it prints `Obsidian instance launched for "podnotes-<worktree>"` (or
 `obsidian:e2e` attaches to the warm instance without reloading the plugin:
 
 ```bash
-npm run build && npm run obsidian:e2e -- --reload eval code='app.plugins.plugins.podnotes.manifest.version'
+pnpm run build && pnpm run obsidian:e2e --reload eval code='app.plugins.plugins.podnotes.manifest.version'
 ```
 
 On Linux the instance runs Obsidian 1.14.4. To verify on the 1.13.x floor, stop
@@ -31,9 +31,9 @@ the instance first, then prefix every command, `ui.mjs` included, with the
 older build:
 
 ```bash
-npm run stop:e2e-obsidian
-PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian npm run start:e2e-obsidian
-PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian npm run obsidian:e2e -- version
+pnpm run stop:e2e-obsidian
+PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian pnpm run start:e2e-obsidian
+PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian pnpm run obsidian:e2e version
 ```
 
 `start:e2e-obsidian` and `obsidian:e2e` refuse an instance from a different build.
@@ -45,15 +45,15 @@ default settings and every core plugin off. Turn on what the user paths below
 need, once per vault:
 
 ```bash
-npm run obsidian:e2e -- plugin:enable id=command-palette filter=core
-npm run obsidian:e2e -- plugin:enable id=file-explorer filter=core
+pnpm run obsidian:e2e plugin:enable id=command-palette filter=core
+pnpm run obsidian:e2e plugin:enable id=file-explorer filter=core
 ```
 
 Start from a clean vault whenever earlier state could matter (a played or
 finished episode, a saved feed, an interrupted `test:e2e` run):
 
 ```bash
-npm run stop:e2e-obsidian && rm -rf .obsidian-e2e-vaults && npm run start:e2e-obsidian
+pnpm run stop:e2e-obsidian && rm -rf .obsidian-e2e-vaults && pnpm run start:e2e-obsidian
 ```
 
 ### New install
@@ -65,24 +65,24 @@ view on a new install only, and keep it closed on every later start. Turn on
 mobile emulation first to check the mobile start:
 
 ```bash
-npm run obsidian:e2e -- dev:mobile on    # optional; reloads Obsidian
-npm run obsidian:e2e -- eval code='(async () => { const data = app.vault.configDir + "/plugins/podnotes/data.json"; await app.workspace.detachLeavesOfType("podcast_player_view"); await app.workspace.saveLayout(); await app.plugins.disablePlugin("podnotes"); await app.vault.adapter.remove(data); await app.plugins.enablePlugin("podnotes"); return true; })()'
-npm run obsidian:e2e -- eval code='(async () => JSON.stringify({leaves: app.workspace.getLeavesOfType("podcast_player_view").length, firstRun: document.querySelector(".podcast-view .pn-first-run h1")?.textContent, saved: await app.vault.adapter.exists(app.vault.configDir + "/plugins/podnotes/data.json")}))()'
+pnpm run obsidian:e2e dev:mobile on    # optional; reloads Obsidian
+pnpm run obsidian:e2e eval code='(async () => { const data = app.vault.configDir + "/plugins/podnotes/data.json"; await app.workspace.detachLeavesOfType("podcast_player_view"); await app.workspace.saveLayout(); await app.plugins.disablePlugin("podnotes"); await app.vault.adapter.remove(data); await app.plugins.enablePlugin("podnotes"); return true; })()'
+pnpm run obsidian:e2e eval code='(async () => JSON.stringify({leaves: app.workspace.getLeavesOfType("podcast_player_view").length, firstRun: document.querySelector(".podcast-view .pn-first-run h1")?.textContent, saved: await app.vault.adapter.exists(app.vault.configDir + "/plugins/podnotes/data.json")}))()'
 ```
 
 Expect one leaf, `firstRun` `Add your first podcast`, and `saved` true. A
 later start stays closed. Close the view, save the layout as above, and
-`npm run obsidian:e2e -- reload` leaves zero leaves. After mobile emulation,
-run `npm run obsidian:e2e -- dev:mobile off` to return to the desktop.
+`pnpm run obsidian:e2e reload` leaves zero leaves. After mobile emulation,
+run `pnpm run obsidian:e2e dev:mobile off` to return to the desktop.
 
 ## Doctor
 
 Run this first, and again whenever something looks off:
 
 ```bash
-npm run obsidian:e2e -- eval code='JSON.stringify({vault: app.vault.getName(), version: app.plugins.plugins.podnotes?.manifest.version, api: Boolean(app.plugins.plugins.podnotes?.api), uri: Boolean((app.workspace.protocolHandlers ?? app.workspace.protocolHandler?.handlers)?.has("podnotes"))})'
-npm run obsidian:e2e -- dev:errors
-npm run obsidian:e2e -- version
+pnpm run obsidian:e2e eval code='JSON.stringify({vault: app.vault.getName(), version: app.plugins.plugins.podnotes?.manifest.version, api: Boolean(app.plugins.plugins.podnotes?.api), uri: Boolean((app.workspace.protocolHandlers ?? app.workspace.protocolHandler?.handlers)?.has("podnotes"))})'
+pnpm run obsidian:e2e dev:errors
+pnpm run obsidian:e2e version
 ```
 
 Expect `vault` `podnotes-<worktree>`, `api` and `uri` true, no PodNotes
@@ -118,7 +118,7 @@ read state.
     node .claude/skills/verify/ui.mjs click .suggestion-item --text 'Show player'
     ```
 
-    The direct path is `npm run obsidian:e2e -- command id=podnotes:podnotes-show-leaf`.
+    The direct path is `pnpm run obsidian:e2e command id=podnotes:podnotes-show-leaf`.
     Command ids are in `src/commands.ts`. Capture commands such as
     `capture-timestamp` run from anywhere. They write into the last focused
     editor, else the episode note.
@@ -141,7 +141,7 @@ read state.
   `isPlaying`, `currentTime`, `length`, `playbackRate` and `volume`:
 
     ```bash
-    npm run obsidian:e2e -- eval code='JSON.stringify({episode: app.plugins.plugins.podnotes.api.podcast?.title, playing: app.plugins.plugins.podnotes.api.isPlaying, time: app.plugins.plugins.podnotes.api.currentTime})'
+    pnpm run obsidian:e2e eval code='JSON.stringify({episode: app.plugins.plugins.podnotes.api.podcast?.title, playing: app.plugins.plugins.podnotes.api.isPlaying, time: app.plugins.plugins.podnotes.api.currentTime})'
     ```
 
 - **Stored state.** Read `data.json` on disk. `savedFeeds` is keyed by feed
@@ -155,7 +155,7 @@ read state.
 
     ```bash
     jq '{feeds: (.savedFeeds | keys), current: .currentEpisode.title, played: .playedEpisodes}' .obsidian-e2e-vaults/*/.obsidian/plugins/podnotes/data.json
-    npm run obsidian:e2e -- read path='Verify/Timestamps.md'
+    pnpm run obsidian:e2e read path='Verify/Timestamps.md'
     ```
 
 `obsidian eval` exits 0 even when the code throws. Read the output: a value
@@ -167,11 +167,11 @@ Write evidence under `.obsidian-e2e-artifacts/<feature>/`. The folder is
 git-ignored, and neither `stop` nor a vault reset touches it.
 
 ```bash
-npm run screenshot:e2e-obsidian -- .obsidian-e2e-artifacts/player/playing.png       # the PodNotes view
-npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/feeds/settings.png --modal
-npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/notes/window.png  # whole window
-npm run record:e2e-obsidian -- .obsidian-e2e-artifacts/player/flow.mp4 -- .obsidian-e2e-artifacts/player/drive.sh
-npm run capture:e2e-obsidian -- sheet .obsidian-e2e-artifacts/player/flow.mp4 .obsidian-e2e-artifacts/player/flow-sheet.png
+pnpm run screenshot:e2e-obsidian .obsidian-e2e-artifacts/player/playing.png       # the PodNotes view
+pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/feeds/settings.png --modal
+pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/notes/window.png  # whole window
+pnpm run record:e2e-obsidian .obsidian-e2e-artifacts/player/flow.mp4 -- .obsidian-e2e-artifacts/player/drive.sh
+pnpm run capture:e2e-obsidian sheet .obsidian-e2e-artifacts/player/flow.mp4 .obsidian-e2e-artifacts/player/flow-sheet.png
 ```
 
 For a before/after comparison with the v3 design, capture the view at the
@@ -213,8 +213,8 @@ A proof holds when it meets these standards:
 
 ```bash
 node .claude/skills/verify/fixtures.mjs stop
-npm run stop:e2e-obsidian
-npm run stop:e2e-obsidian -- --dry-run      # expect "pids: none"
+pnpm run stop:e2e-obsidian
+pnpm run stop:e2e-obsidian --dry-run      # expect "pids: none"
 ```
 
 `stop` ends only this worktree's process tree (Obsidian and Xvfb) and removes

@@ -6,7 +6,7 @@
 //
 //   node scripts/legacy-fragments.mjs check [dist]
 //     Fails if a page in dist lacks an id listed in legacy-fragments.json.
-//     Runs after every `npm run build`.
+//     Runs after every `pnpm run build`.
 //   node scripts/legacy-fragments.mjs extract <mkdocs-site-dir>
 //     Rewrites legacy-fragments.json from a MkDocs build, dropping the ids
 //     added by hand. The MkDocs ids came from master at f7b9874 (the last

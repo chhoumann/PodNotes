@@ -98,7 +98,7 @@ other than the home page.
 
 ## Before you merge
 
-- [ ] `npm run docs:build` passes. It checks links, legacy fragments, and that
+- [ ] `pnpm run docs:build` passes. It checks links, legacy fragments, and that
       every page is in the sidebar.
 - [ ] You read the page at 390 px and 1440 px wide, in light and dark.
 

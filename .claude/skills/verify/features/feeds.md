@@ -35,7 +35,7 @@ Preconditions:
 - **Browse.** Run `UI click '.podcast-view .pn-head button[aria-label^="Back to"]'` until `h1.pn-head-title` reads `Library`, then `UI click '.podcast-view button.pn-gridcard[aria-label="PodNotes Fixture"]'`.
 - **Feed error.** Run `node .claude/skills/verify/fixtures.mjs stop`, then `UI click '.podcast-view [aria-label="Refresh episodes"]'`. A `Feed didn't load` banner names `podnotes.test:<port>` and offers `Retry`, and both episodes stay listed. The card's label becomes `PodNotes Fixture, feed didn't load`. Run `fixtures.mjs feed` again, then `UI click '.podcast-view .pn-banner button' --text Retry`. The banner goes.
 - **Remove it.** On its page run `UI click '.podcast-view .pn-head button[aria-label="Podcast options"]'`, or on the Library `UI click '.podcast-view button.pn-gridcard[aria-label="PodNotes Fixture"]' --right`. Then run `UI click '.menu .menu-item' --text 'Remove podcast'`. The view shows the Library and `savedFeeds` no longer has it. With nothing else in the library, the view shows `Add your first podcast`.
-- **Proof.** Run `npm run screenshot:e2e-obsidian -- .obsidian-e2e-artifacts/feeds/add-podcast.png` with the result showing, then `npm run screenshot:e2e-obsidian -- .obsidian-e2e-artifacts/feeds/episodes.png` on the podcast's page, and save the `savedFeeds` read.
+- **Proof.** Run `pnpm run screenshot:e2e-obsidian .obsidian-e2e-artifacts/feeds/add-podcast.png` with the result showing, then `pnpm run screenshot:e2e-obsidian .obsidian-e2e-artifacts/feeds/episodes.png` on the podcast's page, and save the `savedFeeds` read.
 
 ## Gotchas
 

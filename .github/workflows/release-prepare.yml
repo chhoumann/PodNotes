@@ -1,4 +1,4 @@
-# Caller stub: release preparation (stage 1). Worked example for podnotes (npm).
+# Caller stub: release preparation (stage 1). Worked example for podnotes (pnpm).
 # Copy to .github/workflows/release-prepare.yml and edit the per-repo values.
 #
 # The workflow_run trigger cannot live in the reusable workflow, so it lives
@@ -49,7 +49,7 @@ jobs:
     uses: chhoumann/obsidian-plugin-workflows/.github/workflows/release-prepare.yml@5e721525775ffc0461c9628e0ad05c50315356af # v5.2.0
     with:
       plugin-name: podnotes
-      package-manager: npm
+      package-manager: pnpm
       # Pin the commit-to-release policy so a toolkit update can never change it.
       release-policy: '[{"scope":"deps","type":"build","release":"patch"}]'
       default-branch: master

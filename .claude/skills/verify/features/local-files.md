@@ -28,7 +28,7 @@ Preconditions:
 - **Open the file menu.** Run `UI click '.nav-file-title[data-path="Fixtures/Local Fixture.wav"]' --right`. A menu with `Play with PodNotes` between `Show in system explorer` and `Rename...` appears.
 - **Play.** Run `UI click '.menu .menu-item' --text 'Play with PodNotes'`. The full player opens, `api.podcast.title` is `Local Fixture`, `api.podcast.podcastName` is `local file`, and `api.currentTime` advances.
 - **Playlist.** Run `UI click '.podcast-view [aria-label="Collapse player"]'`, then `UI click '.podcast-view button.pn-back'` until the head reads `Library`. The `Local files` row shows `1`. Run `UI click '.podcast-view button.pn-navitem' --text 'Local files'`: the page lists `Local Fixture`, and `data.json` `localFiles.episodes[0].filePath` is `Fixtures/Local Fixture.wav`.
-- **Proof.** Run `npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/local-files/menu.png` with the menu open, then `npm run screenshot:e2e-obsidian -- .obsidian-e2e-artifacts/local-files/playing.png`.
+- **Proof.** Run `pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/local-files/menu.png` with the menu open, then `pnpm run screenshot:e2e-obsidian .obsidian-e2e-artifacts/local-files/playing.png`.
 
 ## Gotchas
 

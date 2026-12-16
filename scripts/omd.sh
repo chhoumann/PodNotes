@@ -112,7 +112,7 @@ claim() {
 	for session in "$SESSION" "$SETUP_SESSION"; do
 		[[ -f $session ]] || continue
 		owner=$(jq -er .owner "$session") || die "Unreadable session record $session. Inspect it before removing it."
-		[[ $owner == "$ROOT" ]] || die "The Android session belongs to $owner. Run npm run mobile:stop there." \
+		[[ $owner == "$ROOT" ]] || die "The Android session belongs to $owner. Run pnpm run mobile:stop there." \
 			"If that worktree is gone, confirm no emulator or setup runs and inspect $session."
 	done
 }
@@ -124,7 +124,7 @@ alive() {
 
 need_device() {
 	claim
-	alive || die "This worktree has no running emulator. Run npm run mobile:setup or npm run mobile:verify."
+	alive || die "This worktree has no running emulator. Run pnpm run mobile:setup or pnpm run mobile:verify."
 }
 
 
@@ -140,7 +140,7 @@ omd_setup() {
 		--console-port 5554 --acceleration on)
 	apk=$(printf '%s\n' "$STATE"/downloads/Obsidian-*.apk | sort -V | tail -n 1)
 	[[ ! -f $apk ]] || args+=(--apk "$apk")
-	setup_down || die "Android setup is still running. Run npm run mobile:stop before retrying."
+	setup_down || die "Android setup is still running. Run pnpm run mobile:stop before retrying."
 	note "Running omd android setup (the first run downloads about 8 GB). Log: $OUT/setup.log"
 	cat >"$OUT/setup-adapter.py" <<'PYTHON'
 import os
@@ -264,7 +264,7 @@ booted() {
 
 boot() {
 	local status
-	setup_down || die "Android setup is still running. Run npm run mobile:stop before retrying."
+	setup_down || die "Android setup is still running. Run pnpm run mobile:stop before retrying."
 	recover_launch
 	if ! alive; then
 		if [[ -n $(any_emulator) ]] || ! unit_down; then
@@ -302,7 +302,7 @@ start_app() {
 # Binding the port to Obsidian's own socket first rules that out.
 forward() {
 	local socket listed
-	socket=$(devtools_socket) || die "Obsidian is not running on the device. Run npm run mobile:verify."
+	socket=$(devtools_socket) || die "Obsidian is not running on the device. Run pnpm run mobile:verify."
 	listed=$(timeout -k 5 15 env -u ANDROID_SERIAL "$ADB" forward --list)
 	if [[ $listed == *" tcp:$PORT "* ]]; then
 		[[ $'\n'$listed$'\n' == *$'\n'"$ANDROID_SERIAL tcp:$PORT localabstract:$(field cdpSocket)"$'\n'* ]] || die "Port $PORT is forwarded elsewhere: $listed"
@@ -417,12 +417,12 @@ setup)
 	claim
 	boot
 	start_app
-	note "Obsidian runs on $ANDROID_SERIAL. Next: npm run mobile:verify. Finish with npm run mobile:stop."
+	note "Obsidian runs on $ANDROID_SERIAL. Next: pnpm run mobile:verify. Finish with pnpm run mobile:stop."
 	;;
 verify)
 	(($# == 0)) || usage
 	claim
-	(cd "$ROOT" && npm run build) >&2
+	(cd "$ROOT" && pnpm run build) >&2
 	node "$ROOT/scripts/omd-seed.mjs" "$OUT/data.json"
 	boot
 	enter_vault

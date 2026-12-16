@@ -16,7 +16,7 @@ cleanup.
 ## Driving conventions
 
 - `UI` means `node .claude/skills/verify/ui.mjs`. `CLI` means
-  `npm run obsidian:e2e --`.
+  `pnpm run obsidian:e2e --`.
 - Prefer `aria-label`s, `data-path` and `data-type` attributes, and visible
   text (`--text`) over DOM position.
 - Run a command through the palette (`Ctrl+p`) for the user path and through

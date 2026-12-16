@@ -4,14 +4,15 @@ Thanks for helping. This guide covers how to build PodNotes, run its checks, tes
 
 ## Set up
 
-PodNotes uses npm and the Node version in `.nvmrc` (Node 22). Switch to it first, for example with `nvm install` or `fnm use --install-if-missing`, which also install it if needed. npm refuses to install on a Node version before 22.22.2 or after 22.x. `npm ci` installs the exact versions in `package-lock.json`.
+PodNotes uses pnpm 12 and the Node version in `.nvmrc` (Node 22). Switch to it first, for example with `nvm install` or `fnm use --install-if-missing`, which also install it if needed. `corepack enable pnpm` then gives you the pnpm version that `package.json` pins. pnpm refuses to install on a Node version before 22.22.2 or after 22.x. `pnpm install --frozen-lockfile` installs the exact versions in `pnpm-lock.yaml`.
 
 ```
-npm ci
-npm run build
+corepack enable pnpm
+pnpm install --frozen-lockfile
+pnpm run build
 ```
 
-`npm run build` type-checks PodNotes and writes the production `main.js` to the repository root. While you work, `npm run dev` rebuilds on every change. It keeps running until you stop it with `Ctrl+C`.
+`pnpm run build` type-checks PodNotes and writes the production `main.js` to the repository root. While you work, `pnpm run dev` rebuilds on every change. It keeps running until you stop it with `Ctrl+C`.
 
 ## Try your build
 
@@ -20,10 +21,10 @@ PodNotes tests against the Obsidian desktop app: `Obsidian.app` on macOS, and th
 The test tools drive Obsidian through its command line client, so set that up once. In Obsidian, open **Settings → General** and turn on **Command line interface** under **Advanced**. In the dialog that opens, select **Register**. If the setting is already on, turn it off and on again to open the dialog. On Linux, this puts the client in `~/.local/bin`, which must come before `/usr/bin` on your `PATH`.
 
 ```
-npm run start:e2e-obsidian
+pnpm run start:e2e-obsidian
 ```
 
-This starts an isolated Obsidian with its own vault that loads this checkout's build. After a rebuild, run it again to reload PodNotes. `npm run stop:e2e-obsidian` stops it.
+This starts an isolated Obsidian with its own vault that loads this checkout's build. After a rebuild, run it again to reload PodNotes. `pnpm run stop:e2e-obsidian` stops it.
 
 To use your own test vault instead, link `main.js`, `manifest.json`, and `styles.css` from the repository root into the vault's `.obsidian/plugins/podnotes/` folder. After each rebuild, turn PodNotes off and on in **Settings → Community plugins**. Use a vault you do not mind breaking.
 
@@ -32,17 +33,17 @@ To use your own test vault instead, link `main.js`, `manifest.json`, and `styles
 Pull requests must pass these checks. Run them before you push:
 
 ```
-npm run lint
-npm run format:check
-npm run typecheck
-npm run build
-npm run size
-npm run test -- --run
-npm run test:tooling
-npm run docs:build
+pnpm run lint
+pnpm run format:check
+pnpm run typecheck
+pnpm run build
+pnpm run size
+pnpm run test --run
+pnpm run test:tooling
+pnpm run docs:build
 ```
 
-`npm run format` fixes formatting. `npm run size` checks the bundle size budget. `npm run test` runs the Svelte checks and the unit tests, and `--run` stops it from watching for changes. `npm run test:tooling` tests the build and checker scripts. `npm run docs:build` builds the documentation site and checks its links.
+`pnpm run format` fixes formatting. `pnpm run size` checks the bundle size budget. `pnpm run test` runs the Svelte checks and the unit tests, and `--run` stops it from watching for changes. `pnpm run test:tooling` tests the build and checker scripts. `pnpm run docs:build` builds the documentation site and checks its links.
 
 Tests sit next to the code as `*.test.ts`. A test file that needs a DOM starts with `// @vitest-environment jsdom`.
 
@@ -50,10 +51,10 @@ Tests sit next to the code as `*.test.ts`. A test file that needs a DOM starts w
 
 Behavior such as playback, timestamp links, downloads, local files, and settings migrations depends on Obsidian itself. Check it in a real Obsidian before you open a pull request.
 
-The end-to-end suite in `tests/e2e` runs against the isolated Obsidian on Linux and macOS. `npm run test:e2e` stops it, starts it on a fresh vault, and stops it afterwards:
+The end-to-end suite in `tests/e2e` runs against the isolated Obsidian on Linux and macOS. `pnpm run test:e2e` stops it, starts it on a fresh vault, and stops it afterwards:
 
 ```
-npm run test:e2e
+pnpm run test:e2e
 ```
 
 The runner does not support Windows, so check your change by hand there. [AGENTS.md](AGENTS.md#isolated-worktree-instance-macos-and-linux) shows how to send commands to the isolated Obsidian and how to stop leftover instances.
@@ -62,7 +63,7 @@ The runner does not support Windows, so check your change by hand there. [AGENTS
 
 The documentation site lives in `docs/` and is built with Astro Starlight. [docs/README.md](docs/README.md) explains its layout, and every page follows [docs/STYLE.md](docs/STYLE.md). The site describes the latest release, so put the docs for new behavior in their own pull request. It merges after the release that ships the behavior.
 
-Screenshots come from `node docs/scripts/screenshots.mjs`, which captures them from a seeded vault. Run it after `npm run build`, with network access, whenever the UI changes. Never add images by hand.
+Screenshots come from `node docs/scripts/screenshots.mjs`, which captures them from a seeded vault. Run it after `pnpm run build`, with network access, whenever the UI changes. Never add images by hand.
 
 ## Open a pull request
 

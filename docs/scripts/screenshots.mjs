@@ -1,7 +1,7 @@
 // Captures the docs screenshots in this worktree's isolated Obsidian, so they can
 // be regenerated after any UI change. Run from the repo root:
 //
-//   npm run build && npm run start:e2e-obsidian
+//   pnpm run build && pnpm run start:e2e-obsidian
 //   node docs/scripts/screenshots.mjs [shot ...]
 //
 // It drives the instance with the verify skill's screens tooling

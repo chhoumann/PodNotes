@@ -1,0 +1,12 @@
+# Refuse to resolve a version published less than 7 days ago, so a compromised
+# publish has time to be caught and pulled first. Dependabot's cooldown matches.
+# Exclude only an exact version that is ours or fixes an advisory that affects
+# us, and remove the entry once that version is 7 days old.
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  # Ours, published 2026-12-16 (remove after 2026-12-23 UTC).
+  - obsidian-e2e@0.17.0
+  - obsidian-policy@0.2.0
+  - svelte-policy@0.2.0
+
+engineStrict: true

@@ -62,7 +62,7 @@ function runPlant(workspace: string, args: string[]) {
 
 const sourceOf = (workspace: string) => readFileSync(join(workspace, "src/extension.mjs"), "utf8");
 
-describe("npm run plant", () => {
+describe("pnpm run plant", () => {
 	it(
 		"passes when the named test fails on the plant, and restores the file",
 		withWorkspace((workspace) => {

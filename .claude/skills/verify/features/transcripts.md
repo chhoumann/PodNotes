@@ -65,12 +65,12 @@ Preconditions:
     - json only. With the model `json-only`, `fixtures.mjs transcriptions` shows a `verbose_json` request, then a `json` one with no granularities, and the note holds the text without timestamps. For an MP3 over 24 MB, which goes in two parts, such as `ffmpeg -f lavfi -i sine=frequency=440:duration=1900 -ac 1 -b:a 128k "$VAULT/Fixtures/Big Fixture.mp3"`, the requests read `verbose_json`, `json`, `json`, and the second `json` carries the other part's bytes.
     - Refusals. An empty `Model` gives `Enter a model for your OpenAI-compatible server in the transcript settings.` and an empty or non-http(s) address `Enter the address of your OpenAI-compatible server, starting with http:// or https://, in the transcript settings.`, with no request. A port nothing listens on gives `Transcription failed: PodNotes could not reach the server at podnotes.test:<port>. Check the address in the transcript settings.` after three sends.
 - **A 2.24.0 library.** Write a 2.24.0 `data.json` state into the vault (`transcript.diarization` with `enabled` and `provider`, no `transcript.provider`), run `CLI --reload`, and read `app.plugins.plugins.podnotes.settings.transcript.provider`: `deepgram` for speaker labels with Deepgram, `openai` for speaker labels with OpenAI or a linked OpenAI key, `elevenlabs` otherwise. `data.json` is unchanged until the next save, which adds `transcript.provider`, `transcript.model`, `transcript.serverUrl`, `elevenLabsSecretId`, `openRouterSecretId` and `openAICompatibleSecretId` and leaves `transcript.diarization.provider` as it was.
-- **Proof.** Screenshot the opened note (`npm run capture:e2e-obsidian -- screenshot .obsidian-e2e-artifacts/transcripts/note.png`), keep the note text, `$NET log` and `fixtures.mjs requests` for every run, and read `data.json` to show no new field.
+- **Proof.** Screenshot the opened note (`pnpm run capture:e2e-obsidian screenshot .obsidian-e2e-artifacts/transcripts/note.png`), keep the note text, `$NET log` and `fixtures.mjs requests` for every run, and read `data.json` to show no new field.
 
 ## Gotchas
 
 - Judge what a command fetched from `$NET log`. `fixtures.mjs requests` also shows audio the player streams on its own.
-- To test the feed cache across a restart, reload inside Obsidian (`CLI --reload`, or `app:reload`). `npm run stop:e2e-obsidian` deletes the profile, and the cache with it.
+- To test the feed cache across a restart, reload inside Obsidian (`CLI --reload`, or `app:reload`). `pnpm run stop:e2e-obsidian` deletes the profile, and the cache with it.
 
 - `net.mjs` sees `window.fetch` and `requestUrl`. The player streams audio through the media element, which only `fixtures.mjs requests` shows.
 - A secret id must be `podnotes-<provider>-api-key` or `podnotes-<provider>-api-key-<n>`, where the provider is `elevenlabs`, `deepgram`, `openrouter`, `openai` or `openai-compatible`. Any other id reads as missing on this device.
