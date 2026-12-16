@@ -199,7 +199,7 @@ describe("sections", () => {
 					"OpenRouter API key",
 					"OpenAI-compatible server API key",
 					"Model",
-					"Model",
+					"Server model",
 					"Speaker labels",
 					"Speaker label format",
 					"Transcript paragraph length",
@@ -582,7 +582,7 @@ describe("Transcripts", () => {
 			try {
 				const { ui, provider, keyButtons, disk } = openTranscripts();
 				expect(textbox(ui, "Server address")).toBeNull();
-				expect(textbox(ui, "Model")).toBeNull();
+				expect(textbox(ui, "Server model")).toBeNull();
 
 				choose(provider(), "openai-compatible");
 
@@ -593,7 +593,7 @@ describe("Transcripts", () => {
 				expect(keyButtons()).toEqual(["Link... OpenAI-compatible server API key"]);
 				expect(ui.queryByRole("combobox", { name: "Model" })).toBeNull();
 				type(textbox(ui, "Server address")!, "http://localhost:8000/v1");
-				type(textbox(ui, "Model")!, "whisper-large-v3-turbo");
+				type(textbox(ui, "Server model")!, "whisper-large-v3-turbo");
 				vi.advanceTimersByTime(500);
 
 				expect((await disk()).transcript).toMatchObject({
@@ -605,7 +605,7 @@ describe("Transcripts", () => {
 				choose(provider(), "openai");
 
 				expect(textbox(ui, "Server address")).toBeNull();
-				expect(textbox(ui, "Model")).toBeNull();
+				expect(textbox(ui, "Server model")).toBeNull();
 				expect(ui.getByRole("combobox", { name: "Model" })).toBeVisible();
 			} finally {
 				vi.useRealTimers();
@@ -619,7 +619,7 @@ describe("Transcripts", () => {
 				"Transcription provider",
 				"Server address",
 				"OpenAI-compatible server API key",
-				"Model",
+				"Server model",
 				"Speaker labels",
 				"Speaker label format",
 				"Transcript paragraph length",

@@ -1,3 +1,4 @@
+import { isExternalFile } from "./utility/vaultFile";
 import { TFile, type EventRef, type TAbstractFile } from "obsidian";
 import { get } from "svelte/store";
 import type PodNotes from "./main";
@@ -36,7 +37,7 @@ export default function getVaultRenameHandler(plugin: PodNotes): {
 	};
 	const eventRef = plugin.app.vault.on("rename", (file: TAbstractFile, oldPath: string) => {
 		// Obsidian still calls a listener it collected before an earlier one unloaded PodNotes.
-		if (closed || !(file instanceof TFile)) return;
+		if (closed || !(file instanceof TFile) || isExternalFile(file)) return;
 		if (!renamed) {
 			renamed = new Map();
 			queueMicrotask(drain);

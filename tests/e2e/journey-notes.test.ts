@@ -7,6 +7,7 @@ import {
 	focusNoteWindow,
 	noticesInNoteWindow,
 	openInEditor,
+	clickPodNotesLink,
 	openInReadingView,
 	reloadAfterPopout,
 	runFromPalette,
@@ -338,7 +339,7 @@ describe("episode note and capture journeys", () => {
 			"Steady Episode loaded",
 		);
 		await openInReadingView(obsidian, log);
-		await click(obsidian, ui.readingLink(hms(paused.seconds)));
+		await clickPodNotesLink(obsidian, hms(paused.seconds));
 		const linked = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -351,7 +352,7 @@ describe("episode note and capture journeys", () => {
 
 		await playFromList(show, STEADY.title);
 		await openInReadingView(obsidian, original);
-		await click(obsidian, ui.readingLink("Resume in PodNotes"));
+		await clickPodNotesLink(obsidian, "Resume in PodNotes");
 		const resumed = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -363,7 +364,7 @@ describe("episode note and capture journeys", () => {
 		expect(resumed.media?.src).toBe(server.mediaUrl(show, ORIGINAL));
 
 		await openInReadingView(obsidian, log);
-		await click(obsidian, ui.readingLink("Old Steady link"));
+		await clickPodNotesLink(obsidian, "Old Steady link");
 		const steady = await waitForPlayback(
 			obsidian,
 			(playback) =>

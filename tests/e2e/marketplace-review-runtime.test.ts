@@ -3,6 +3,8 @@ import { describe, expect, test } from "vitest";
 import type { Episode } from "../../src/types/Episode";
 import type { IPodNotesSettings } from "../../src/types/IPodNotesSettings";
 import { createPodNotesE2EHarness, evalJsonAsync, openPodNotesView } from "./harness";
+import { typeInto } from "./journey/input";
+import { ui } from "./journey/targets";
 import { jsLiteral, PLUGIN_ID, RELOAD_OPTIONS, WAIT_OPTS, waitForPodNotesReady } from "./runtime";
 
 type PodNotesData = Partial<IPodNotesSettings>;
@@ -21,13 +23,15 @@ describe("marketplace review runtime paths", () => {
 
 		try {
 			await openSettings(obsidian);
-			await setSettingValue(obsidian, "Default speed", "1.5", "select");
+			await selectSetting(obsidian, "Default speed", "1.5");
 			await plugin.waitForData<PodNotesData>(
 				(data) => data.defaultPlaybackRate === 1.5,
 				WAIT_OPTS,
 			);
 
-			await setSettingValue(obsidian, "Export settings", exportPath, "input");
+			await typeInto(obsidian, ui.settingControl("Export settings", "input"), exportPath, {
+				replace: true,
+			});
 			await clickSettingButton(obsidian, "Export settings", "Export");
 			const exported = await sandbox.waitForContent(
 				exportName,
@@ -45,7 +49,7 @@ describe("marketplace review runtime paths", () => {
 				settings: { defaultPlaybackRate: 1.5 },
 			});
 
-			await setSettingValue(obsidian, "Default speed", "1.25", "select");
+			await selectSetting(obsidian, "Default speed", "1.25");
 			await plugin.waitForData<PodNotesData>(
 				(data) => data.defaultPlaybackRate === 1.25,
 				WAIT_OPTS,
@@ -56,7 +60,7 @@ describe("marketplace review runtime paths", () => {
 			await obsidian.waitFor(
 				async () =>
 					await obsidian.dev.evalJson<boolean>(`
-						Array.from(document.querySelectorAll(".modal h3"))
+						Array.from(document.querySelectorAll(".modal .modal-title"))
 							.some((heading) => heading.textContent?.trim() === "Import PodNotes settings?")
 					`),
 				WAIT_OPTS,
@@ -67,7 +71,7 @@ describe("marketplace review runtime paths", () => {
 			}>(`
 				(() => {
 					const modal = Array.from(document.querySelectorAll(".modal")).find((candidate) =>
-						Array.from(candidate.querySelectorAll("h3")).some(
+						Array.from(candidate.querySelectorAll(".modal-title")).some(
 							(heading) => heading.textContent?.trim() === "Import PodNotes settings?",
 						),
 					);
@@ -86,7 +90,7 @@ describe("marketplace review runtime paths", () => {
 				obsidian,
 				`(() => {
 					const modal = Array.from(document.querySelectorAll(".modal")).find((candidate) =>
-						Array.from(candidate.querySelectorAll("h3")).some(
+						Array.from(candidate.querySelectorAll(".modal-title")).some(
 							(heading) => heading.textContent?.trim() === "Import PodNotes settings?",
 						),
 					);
@@ -481,11 +485,10 @@ async function openSettings(obsidian: Parameters<typeof evalJsonAsync>[0]): Prom
 	);
 }
 
-async function setSettingValue(
+async function selectSetting(
 	obsidian: Parameters<typeof evalJsonAsync>[0],
 	settingName: string,
 	value: string,
-	control: "input" | "select",
 ): Promise<void> {
 	await evalJsonAsync<boolean>(
 		obsidian,
@@ -493,8 +496,8 @@ async function setSettingValue(
 			const setting = Array.from(document.querySelectorAll(".modal.mod-settings .setting-item")).find(
 				(candidate) => candidate.querySelector(".setting-item-name")?.textContent?.trim() === ${jsLiteral(settingName)},
 			);
-			const field = setting?.querySelector(${jsLiteral(control)});
-			if (!field) throw new Error(${jsLiteral(`${control} not found for ${settingName}.`)});
+			const field = setting?.querySelector("select");
+			if (!field) throw new Error(${jsLiteral(`Select not found for ${settingName}.`)});
 			const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), "value")?.set;
 			if (!setter) throw new Error("Native value setter not found.");
 			setter.call(field, ${jsLiteral(value)});

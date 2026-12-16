@@ -292,6 +292,18 @@ describe("getContextMenuHandler — Play with PodNotes", () => {
 		expect(menu.items).toEqual([]);
 	});
 
+	it("excludes external audio even when the vault lookup returns that exact file", () => {
+		const { workspace } = setupWorkspace([{}]);
+		const external = Object.assign(audioFile("file:/outside.wav"), {
+			getRealPath: () => "/outside.wav",
+		});
+		getContextMenuHandler(makeApp(workspace, external) as never);
+		const menu = fakeMenu();
+		workspace._fileMenuHandler?.(menu, external, "file-explorer-context-menu");
+
+		expect(menu.items).toEqual([]);
+	});
+
 	it("does not offer the item for non-media files", () => {
 		const { workspace } = setupWorkspace([{}]);
 		const file = audioFile("Notes/page.md");

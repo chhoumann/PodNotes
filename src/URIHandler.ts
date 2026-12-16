@@ -1,3 +1,4 @@
+import { vaultFile } from "src/utility/vaultFile";
 import { Notice, type ObsidianProtocolData, type TFile } from "obsidian";
 import { get } from "svelte/store";
 import { localFiles, plugin, savedFeeds } from "./store";
@@ -134,7 +135,7 @@ export default async function podNotesURIHandler(
 			?.url ?? linkUrl;
 	const urlCandidates = candidateValues(url);
 	const localFile = urlCandidates
-		.map((path) => app.vault.getFileByPath(path))
+		.map((path) => vaultFile(app.vault, path))
 		.find((file) => file !== null);
 	// A link to the loaded episode names its feed, or its file for a local file, so a
 	// same-titled episode of another show is not taken for it.

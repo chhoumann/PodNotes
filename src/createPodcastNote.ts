@@ -1,3 +1,4 @@
+import { vaultFile } from "src/utility/vaultFile";
 import { Notice, TFile, TFolder } from "obsidian";
 import {
 	FilePathTemplateEngine,
@@ -137,7 +138,7 @@ export function findExactPodcastNote(episode: Episode): TFile | null {
 	if (identified) return identified;
 
 	for (const filePath of getPodcastNotePathCandidates(episode)) {
-		const file = vault.getFileByPath(filePath);
+		const file = vaultFile(vault, filePath);
 		if (file) return file;
 	}
 

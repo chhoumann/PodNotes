@@ -3,6 +3,7 @@ import { createPodNotesE2EHarness } from "./harness";
 import {
 	closePodNotes,
 	dismissNotices,
+	clickPodNotesLink,
 	openInReadingView,
 	revealInFileExplorer,
 	runCommand,
@@ -120,7 +121,7 @@ describe("link and local file journeys", () => {
 		);
 
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("Resume in PodNotes"));
+		await clickPodNotesLink(obsidian, "Resume in PodNotes");
 		const resumed = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -138,7 +139,7 @@ describe("link and local file journeys", () => {
 			`[Resume in PodNotes](obsidian://podnotes?episodeName=Finished+Episode&url=${feedParam})\n`,
 		);
 		await openInReadingView(obsidian, finishedNote);
-		await click(obsidian, ui.readingLink("Resume in PodNotes"));
+		await clickPodNotesLink(obsidian, "Resume in PodNotes");
 		const restarted = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -189,7 +190,7 @@ describe("link and local file journeys", () => {
 		expect(server.requests()).not.toContain("/links/feed.xml");
 
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("00:00:37"));
+		await clickPodNotesLink(obsidian, "00:00:37");
 		const playing = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -362,7 +363,7 @@ describe("link and local file journeys", () => {
 		);
 
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("Unlisted audio"));
+		await clickPodNotesLink(obsidian, "Unlisted audio");
 		const playing = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -394,7 +395,7 @@ describe("link and local file journeys", () => {
 		);
 
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("Moved audio"));
+		await clickPodNotesLink(obsidian, "Moved audio");
 		const playing = await waitForPlayback(
 			obsidian,
 			(playback) => playback.episode?.title === title && (playback.media?.seconds ?? 0) > 0,
@@ -407,7 +408,7 @@ describe("link and local file journeys", () => {
 		await writeVaultFile(obsidian, sandbox.path("Moved/B", fileName), wav(30));
 		await dismissNotices(obsidian);
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("Moved audio"));
+		await clickPodNotesLink(obsidian, "Moved audio");
 		await obsidian.waitFor(
 			async () =>
 				(await notices(obsidian)).includes(

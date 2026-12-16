@@ -175,8 +175,9 @@ npm run build && npm run obsidian:e2e -- --reload eval code='app.plugins.plugins
 
 ### Obsidian versions (Linux)
 The isolated instance runs Obsidian 1.14.4 by default. `manifest.json`
-`minAppVersion` is 1.13.0, so the suite must also pass on 1.13.x, which the
-`.deb` installs at `/opt/Obsidian`. Never run an Obsidian executable yourself,
+`minAppVersion` is 1.13.4. The Test workflow runs the desktop integration tests
+on 1.13.4 and 1.15.1 using the release archives and checksums in
+`.github/workflows/test.yml`. Never run an Obsidian executable yourself,
 not even with `--version`: it opens the host's real profile. Launch it only
 through the npm scripts, with `PODNOTES_OBSIDIAN_APP` below to pick a build.
 Install 1.14.4 once, without root, from the official release asset, and check
@@ -199,7 +200,7 @@ side by side. Two variables select another build:
   next to `PODNOTES_OBSIDIAN_APP`, so set it only when the client lives
   elsewhere.
 
-Run the suite on 1.13.x with:
+To test another installed build, for example the Linux `.deb`, run:
 
 ```bash
 PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian npm run test:e2e

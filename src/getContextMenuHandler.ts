@@ -1,3 +1,4 @@
+import { vaultFile } from "src/utility/vaultFile";
 import type { App, EventRef, Menu, TAbstractFile } from "obsidian";
 import { TFile } from "obsidian";
 import { playLocalFile } from "./playLocalFile";
@@ -7,7 +8,7 @@ import { getMediaTypeFromPath, isAudioContainerExtension } from "./utility/media
 export default function getContextMenuHandler(app: App): EventRef {
 	return app.workspace.on("file-menu", (menu: Menu, file: TAbstractFile) => {
 		// TExternalFile also extends TFile, but only indexed vault files can be replayed by path.
-		if (!(file instanceof TFile) || app.vault.getFileByPath(file.path) !== file) return;
+		if (!(file instanceof TFile) || vaultFile(app.vault, file.path) !== file) return;
 
 		if (isAudioContainerExtension(file.extension)) {
 			addPlayLocalFileItem(menu, app, file, "audio", "Play as audio with PodNotes");

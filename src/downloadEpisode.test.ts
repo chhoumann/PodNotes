@@ -698,6 +698,24 @@ describe("removeDownloadedEpisode", () => {
 		document.body.replaceChildren();
 	});
 
+	it("never trashes an external file even if a download claims ownership", async () => {
+		const vault = setupVault();
+		const episode = makeEpisode();
+		const filePath = "file:/outside.mp3";
+		const file = Object.assign(new TFile(), {
+			path: filePath,
+			getRealPath: () => "/outside.mp3",
+		});
+		vi.spyOn(get(plugin).app.vault, "getAbstractFileByPath").mockReturnValue(file);
+		downloadedEpisodes.addEpisode(episode, filePath, 4, { downloadedByPodNotes: true });
+
+		await removeDownloadedEpisode(episode);
+
+		expect(vault.trashFile).not.toHaveBeenCalled();
+		expect(vault.removeFile).not.toHaveBeenCalled();
+		expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
+	});
+
 	it("trashes a stored entry marked as PodNotes' own without asking", async () => {
 		const vault = setupVault();
 		const episode = makeEpisode();

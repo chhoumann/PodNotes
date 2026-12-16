@@ -286,6 +286,26 @@ export class Modal {
 	onClose(): void {}
 }
 
+export class ConfirmationModal extends Modal {
+	initialFocus?: HTMLButtonElement;
+
+	setTitle(title: string) {
+		this.titleEl.textContent = title;
+		return this;
+	}
+
+	addButton(configure: (button: ConfirmationButton) => void) {
+		const button = new ConfirmationButton(this.modalEl, this);
+		configure(button);
+		button.buttonEl.addEventListener("click", () => this.close());
+		return this;
+	}
+
+	override onOpen() {
+		this.initialFocus?.focus();
+	}
+}
+
 export class SuggestModal<T> extends Modal {
 	declare protected readonly itemType?: T;
 	inputEl = document.createElement("input");
@@ -593,6 +613,33 @@ interface Disableable {
 	setDisabled(disabled: boolean): unknown;
 }
 
+class ConfirmationButton extends ButtonComponent {
+	constructor(
+		container: HTMLElement,
+		private modal: ConfirmationModal,
+	) {
+		super(container);
+	}
+
+	setInitialFocus() {
+		this.modal.initialFocus = this.buttonEl;
+		return this;
+	}
+
+	setCancel() {
+		return this;
+	}
+}
+
+export class SettingGroup {
+	constructor(private container: HTMLElement) {}
+
+	addSetting(configure: (setting: Setting) => void) {
+		configure(new Setting(this.container));
+		return this;
+	}
+}
+
 export class Setting {
 	settingEl: HTMLElement;
 	infoEl: HTMLElement;
@@ -658,6 +705,14 @@ export class Setting {
 
 	addToggle(callback: (component: ToggleComponent) => unknown) {
 		return this.add(new ToggleComponent(this.controlEl), callback);
+	}
+
+	addDisplayValue(configure: (value: { setStatus(status: string | null): void }) => void) {
+		const display = this.controlEl.createDiv();
+		configure({
+			setStatus: (status) => display.classList.toggle("mod-warning", status === "warning"),
+		});
+		return this;
 	}
 
 	addDropdown(callback: (component: DropdownComponent) => unknown) {

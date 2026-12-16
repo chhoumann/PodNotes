@@ -4,11 +4,10 @@ import {
 	Component,
 	type ExtraButtonComponent,
 	MarkdownRenderer,
-	Modal,
 	Notice,
 	PluginSettingTab,
 	SecretComponent,
-	Setting,
+	type Setting,
 	type SettingDefinitionGroup,
 	type SettingDefinitionRender,
 	type TextAreaComponent,
@@ -17,6 +16,7 @@ import {
 import type App2 from "src/global";
 import type PodNotes from "../../main";
 import { CAPTURE_CHOICE_ID, CAPTURE_PACKAGE, findQuickAdd } from "src/quickAdd";
+import { confirmDestructive } from "../confirmDestructive";
 import { pickFile } from "../pickFile";
 import {
 	DownloadPathTemplateEngine,
@@ -269,7 +269,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				this.modelRow(),
 				{
 					...this.textRow(
-						"Model",
+						"Server model",
 						this.text((settings) => settings.transcript, "model"),
 					),
 					visible: () => this.onServer(),
@@ -348,10 +348,13 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 					desc: "Adds this device's API keys to the file as plain text. The file is in your vault, so it may sync to other devices and other plugins can read it.",
 					render: (setting) => {
 						this.includeApiKeys = false;
-						setting.addToggle((toggle) =>
-							toggle.setValue(false).onChange((on) => {
-								this.includeApiKeys = on;
-							}),
+						setting.addDisplayValue((status) =>
+							setting.addToggle((toggle) =>
+								toggle.setValue(false).onChange((on) => {
+									this.includeApiKeys = on;
+									status.setStatus(on ? "warning" : null);
+								}),
+							),
 						);
 					},
 				},
@@ -922,15 +925,14 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				? " Existing Obsidian secrets are never overwritten; conflicts are saved under a new PodNotes name."
 				: "";
 
-		new ConfirmModal(
+		void confirmDestructive(
 			this.app,
 			"Import PodNotes settings?",
 			`This overwrites your current PodNotes preferences and templates with the imported values.${detail}${secretDetail} Your playback progress, downloads, and local files are kept.`,
 			"Import",
-			() => {
-				void this.applyImportedSettings(result.settings, result.secrets);
-			},
-		).open();
+		).then((confirmed) => {
+			if (confirmed) void this.applyImportedSettings(result.settings, result.secrets);
+		});
 	}
 
 	private async applyImportedSettings(
@@ -1167,42 +1169,5 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		// copied into provider-scoped PodNotes IDs before they reach data.json.
 		secret.setValue(result.persistedId);
 		onLatestSettled();
-	}
-}
-
-class ConfirmModal extends Modal {
-	private title: string;
-	private body: string;
-	private confirmText: string;
-	private onConfirm: () => void;
-
-	constructor(app: App, title: string, body: string, confirmText: string, onConfirm: () => void) {
-		super(app);
-		this.title = title;
-		this.body = body;
-		this.confirmText = confirmText;
-		this.onConfirm = onConfirm;
-	}
-
-	override onOpen(): void {
-		const { contentEl } = this;
-		contentEl.createEl("h3", { text: this.title });
-		contentEl.createEl("p", { text: this.body });
-
-		new Setting(contentEl)
-			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton((button) =>
-				button
-					.setButtonText(this.confirmText)
-					.setDestructive()
-					.onClick(() => {
-						this.close();
-						this.onConfirm();
-					}),
-			);
-	}
-
-	override onClose(): void {
-		this.contentEl.empty();
 	}
 }

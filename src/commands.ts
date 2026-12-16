@@ -18,6 +18,24 @@ import type PodNotes from "src/main";
  * live state off the passed plugin (api/settings/app) at invocation time.
  */
 export function registerCommands(plugin: PodNotes): void {
+	plugin.registerCliHandler?.(
+		"podnotes:status",
+		"Show playback and library counts as JSON",
+		null,
+		() => {
+			const { podcast, isPlaying, currentTime, length, playbackRate } = plugin.api;
+			return JSON.stringify({
+				loaded: !!podcast,
+				isPlaying,
+				currentTime,
+				duration: length,
+				playbackRate,
+				queueLength: plugin.settings.queue.episodes.length,
+				feedCount: Object.keys(plugin.settings.savedFeeds).length,
+			});
+		},
+	);
+
 	plugin.addCommand({
 		id: "podnotes-show-leaf",
 		name: "Show player",

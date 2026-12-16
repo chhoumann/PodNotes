@@ -317,11 +317,12 @@ describe("feed journeys", () => {
 		restore();
 		before = fetched();
 		await click(obsidian, ui.feedErrorAction("Retry"));
-		await obsidian.waitFor(async () => !(await isShown(obsidian, ui.feedError)), {
-			timeoutMs: 15_000,
-			message: "the banner gone once the feed answers",
+		await obsidian.waitFor(() => fetched() > before, {
+			timeoutMs: 10_000,
+			message: "Retry's request to reach the restored feed",
 		});
-		expect(fetched()).toBeGreaterThan(before);
+		await settled("the successful Retry to settle");
+		expect(await isShown(obsidian, ui.feedError)).toBe(false);
 		expect(await listedEpisodes(obsidian)).toEqual(["Flaky Two", "Flaky One"]);
 		expect(await feedCachedAt(obsidian, server.feedUrl(show))).toBeGreaterThan(cachedAt);
 		await showLibrary(obsidian);

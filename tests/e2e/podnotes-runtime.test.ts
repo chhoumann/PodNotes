@@ -81,6 +81,52 @@ describe("PodNotes runtime", () => {
 		expect(await obsidian.dev.runtimeErrors()).toEqual([]);
 	});
 
+	test("podnotes:status reports live playback after reload without returning the local file", async () => {
+		const { obsidian, plugin, sandbox } = getContext();
+		const episode = createLocalEpisode("Status", await seedAudio(obsidian, sandbox));
+		await seedRuntimeData(plugin, sandbox, episode, { currentEpisode: episode });
+		await waitForPodNotesReady(obsidian);
+		const status = async () => JSON.parse((await obsidian.exec("podnotes:status")).stdout);
+
+		expect(await status()).toMatchObject({ loaded: true, isPlaying: false });
+		await invokePodNotesUri(obsidian, episode, 42);
+		await waitForPlaybackState(
+			obsidian,
+			(state) => state.isPlaying && (state.currentTime ?? 0) > 42,
+		);
+		const playing = await status();
+		expect(playing).toEqual({
+			loaded: true,
+			isPlaying: true,
+			currentTime: expect.any(Number),
+			duration: 600,
+			playbackRate: 1,
+			queueLength: 0,
+			feedCount: 0,
+		});
+		expect(playing.currentTime).toBeGreaterThan(42);
+	});
+
+	test("a file URI outside the vault cannot supply an episode transcript", async () => {
+		const { obsidian } = getContext();
+		// 1.15.1 returns a real TExternalFile for this URI. The floor returns null.
+		const outside = new URL("../../manifest.json", import.meta.url).href;
+		const transcript = await evalJsonAsync<string | null>(
+			obsidian,
+			`(async () => {
+			const { api, settings } = app.plugins.plugins.podnotes;
+			const original = settings.transcript.path;
+			try {
+				settings.transcript.path = ${jsLiteral(outside)};
+				return await api.getTranscript({ title: "Test", podcastName: "Test" });
+			} finally {
+				settings.transcript.path = original;
+			}
+		})()`,
+		);
+		expect(transcript).toBeNull();
+	});
+
 	test("opens timestamp URI links at requested progress even after an episode is played", async () => {
 		const { obsidian, plugin, sandbox } = getContext();
 		const audioPath = await seedAudio(obsidian, sandbox);
