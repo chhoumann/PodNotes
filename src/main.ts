@@ -123,6 +123,13 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		this.registerDomEvent(window, "pagehide", () => {
 			this.closing = "window-unloading";
 		});
+		// Obsidian removes its own beforeunload handler when it fires quit. Without
+		// a listener still registered, Electron can unload before the quit tasks
+		// finish. Obsidian closes the window again once they settle.
+		this.registerDomEvent(window, "beforeunload", (event) => {
+			if (this.closing === "obsidian-closing" && (this.drainingSaves || this.writeInFlight))
+				event.preventDefault();
+		});
 		// Quit can wait for saves already queued, including their read and merge.
 		// A reload has only pagehide, when starting a write can truncate data.json.
 		this.registerEvent(

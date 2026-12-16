@@ -24,9 +24,8 @@ test.runIf(isolatedInstance).each(["normally", "with a pending read"])(
 			const read = pod.loadData.bind(pod);
 			const quitting = new Promise(resolve => app.workspace.on("quit", resolve));
 			pod.loadData = async () => {
-				const data = await read();
 				await quitting;
-				return data;
+				return read();
 			};
 		`
 				: "";
