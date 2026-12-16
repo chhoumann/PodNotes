@@ -490,7 +490,8 @@ describe("playback journeys", () => {
 			(playback) =>
 				playback.episode?.podcast === OTHER_SHOW.title &&
 				playback.playing &&
-				playback.seconds >= 10,
+				playback.seconds >= 10 &&
+				(playback.media?.seconds ?? 0) >= 10,
 			"the other show's episode playing",
 		);
 		expect(other.episode).toEqual(episodeRef(OTHER_SHOW, OTHER_SHOW.episodes[0]));

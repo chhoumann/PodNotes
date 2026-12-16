@@ -877,8 +877,8 @@ describe("transcript journeys", () => {
 			notes: [{ path: transcript, where: "the view's tabs", shown: true }],
 		});
 
-		await obsidian.dev.evalJson(
-			`app.workspace.setActiveLeaf(app.workspace.getLeavesOfType(${jsLiteral(VIEW_TYPE)})[0], { focus: true }), true`,
+		await obsidian.dev.evalJsonAsync(
+			`app.workspace.revealLeaf(app.workspace.getLeavesOfType(${jsLiteral(VIEW_TYPE)})[0]).then(() => true)`,
 		);
 		await dismissNotices(obsidian);
 		await click(obsidian, panelButton("Open note"));

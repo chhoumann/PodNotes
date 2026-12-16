@@ -22,6 +22,7 @@ import {
 	type FixtureFeed,
 	type FixtureServer,
 	pubDate,
+	SAMPLE_RATE,
 	startFixtureServer,
 } from "./journey/fixtures";
 import {
@@ -347,7 +348,8 @@ describe("episode note and capture journeys", () => {
 			"the GUID link playing the retitled episode",
 		);
 		expect(linked.media?.src).toBe(server.mediaUrl(show, ORIGINAL));
-		expect(linked.seconds).toBeGreaterThanOrEqual(paused.seconds);
+		// The decoder can seek to the start of the sample containing the timestamp.
+		expect(linked.seconds).toBeGreaterThanOrEqual(paused.seconds - 1 / SAMPLE_RATE);
 		expect(linked.seconds).toBeLessThan(paused.seconds + 3);
 
 		await playFromList(show, STEADY.title);

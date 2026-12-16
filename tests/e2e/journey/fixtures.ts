@@ -72,7 +72,7 @@ const TRANSCRIPTIONS_PATH = "/v1/audio/transcriptions";
 /** What the transcription server hears in any audio: one sentence at 0 s and one 12 s in. */
 export const SERVER_SPEECH = ["Journey transcript opens here.", "A second speaker answers."];
 
-const SAMPLE_RATE = 8000;
+export const SAMPLE_RATE = 8000;
 
 export function pubDate(daysBefore: number): string {
 	return new Date(Date.UTC(2026, 9, 10, 9) - daysBefore * 86_400_000).toUTCString();

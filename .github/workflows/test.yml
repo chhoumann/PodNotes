@@ -58,7 +58,7 @@ jobs:
           echo "$SHA256  $archive" | sha256sum --check
           tar -xzf "$archive" -C "$RUNNER_TEMP"
           export PODNOTES_OBSIDIAN_APP="$RUNNER_TEMP/obsidian-$VERSION/obsidian"
-          npm run test:e2e -- podnotes-runtime marketplace-review-runtime local-files-runtime
+          npm run test:e2e -- podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
 
   # A skipped required check counts as passing.
   test:
