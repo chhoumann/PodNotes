@@ -193,12 +193,12 @@
 			overflow: hidden;
 		}
 
-		button.pn-iconbtn {
+		& button.pn-iconbtn {
 			opacity: 1;
 			color: var(--text-normal);
 		}
 
-		button.pn-mini-capture {
+		& button.pn-mini-capture {
 			color: var(--text-accent);
 		}
 
@@ -221,7 +221,7 @@
 				width: 44px;
 			}
 
-			button.pn-btn {
+			& button.pn-btn {
 				height: 30px;
 			}
 		}

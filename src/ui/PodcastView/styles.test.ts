@@ -276,4 +276,16 @@ describe("the search field", () => {
 			parseFloat(right) + parseFloat(width),
 		);
 	});
+
+	test("keeps the first-run large search container fixed in height instead of flexing to fill the page", () => {
+		const css = componentCss(["PodcastView", "SearchField"]);
+		const container = styled(
+			css,
+			`<div class="is-phone"><div class="podcast-view pn-PodcastView"><div class="pn-search pn-SearchField is-large"><span class="pn-search-icon"></span><input class="pn-input"></div></div></div>`,
+			".pn-search.is-large",
+		);
+		const { flexGrow, flexShrink, flexBasis } = getComputedStyle(container);
+
+		expect([flexGrow, flexShrink, flexBasis]).toEqual(["0", "0", "auto"]);
+	});
 });

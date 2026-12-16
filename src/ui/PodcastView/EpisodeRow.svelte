@@ -239,12 +239,12 @@
 			background: var(--interactive-accent);
 		}
 
-		button.pn-ep-more {
+		& button.pn-ep-more {
 			margin: var(--size-4-2) var(--size-2-2) 0 0;
 			opacity: 0.55;
 		}
 
-		button.pn-ep-more:focus-visible {
+		& button.pn-ep-more:focus-visible {
 			opacity: 1;
 		}
 
@@ -337,7 +337,7 @@
 				width: 48px;
 			}
 
-			button.pn-ep-more {
+			& button.pn-ep-more {
 				margin-top: var(--size-4-1);
 			}
 		}

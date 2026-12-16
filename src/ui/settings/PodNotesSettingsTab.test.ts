@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { within } from "@testing-library/svelte";
 import { derived, get, readable } from "svelte/store";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import * as obsidian from "obsidian";
 
 import { DEFAULT_SETTINGS } from "src/constants";
@@ -1261,5 +1263,51 @@ describe("Import and export", () => {
 		const [fileName, contents] = vi.mocked(plugin.app.vault.create).mock.calls[0];
 		expect(fileName).toBe("Backup.json");
 		expect(JSON.parse(contents as string)).not.toHaveProperty("secrets");
+	});
+
+	test("stacks export filename fields above Export on phones, and keeps them side by side on desktop", () => {
+		const { row } = open();
+		const style = document.createElement("style");
+		const obsidianMobile =
+			".setting-item-control { display: flex; flex-direction: row; align-items: center; } .is-phone .setting-item-control > * { flex: 1; }";
+		const pluginStyles = readFileSync(
+			path.resolve(import.meta.dirname, "../../../styles.css"),
+			"utf8",
+		);
+		style.textContent = `${obsidianMobile}\n${pluginStyles}`;
+		document.head.append(style);
+		onTestFinished(() => {
+			style.remove();
+			document.body.classList.remove("is-phone");
+		});
+
+		const layout = (name: string) => {
+			const controlEl = row(name).querySelector<HTMLElement>(".setting-item-control")!;
+			const input = controlEl.querySelector<HTMLInputElement>("input")!;
+			const button = controlEl.querySelector<HTMLButtonElement>("button")!;
+			const controlStyle = getComputedStyle(controlEl);
+			const inputStyle = getComputedStyle(input);
+			const buttonStyle = getComputedStyle(button);
+			return {
+				direction: controlStyle.flexDirection,
+				align: controlStyle.alignItems,
+				input: { flex: inputStyle.flex, width: inputStyle.width },
+				button: { flex: buttonStyle.flex, width: buttonStyle.width },
+			};
+		};
+
+		for (const name of ["Export OPML", "Export settings"]) {
+			expect(layout(name).direction).toBe("row");
+		}
+
+		document.body.classList.add("is-phone");
+		for (const name of ["Export OPML", "Export settings"]) {
+			expect(layout(name)).toEqual({
+				direction: "column",
+				align: "stretch",
+				input: { flex: "0 0 auto", width: "100%" },
+				button: { flex: "0 0 auto", width: "100%" },
+			});
+		}
 	});
 });
