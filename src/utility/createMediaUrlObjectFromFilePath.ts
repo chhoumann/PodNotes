@@ -1,3 +1,4 @@
+import { vaultFile } from "src/utility/vaultFile";
 import type { Vault } from "obsidian";
 
 /**
@@ -17,6 +18,6 @@ import type { Vault } from "obsidian";
  * the prior behavior (binding `src=""` is a benign no-op on the audio element).
  */
 export function createMediaUrlObjectFromFilePath(vault: Vault, filePath: string): string {
-	const file = vault.getFileByPath(filePath);
+	const file = vaultFile(vault, filePath);
 	return file ? vault.getResourcePath(file) : "";
 }

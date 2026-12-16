@@ -1,3 +1,4 @@
+import { isExternalFile } from "src/utility/vaultFile";
 import {
 	MarkdownView,
 	Notice,
@@ -154,6 +155,10 @@ export class CaptureService {
 		const target = this.editorTarget();
 		if (target?.editor) {
 			const { editor, file } = target;
+			if (isExternalFile(file)) {
+				new Notice("Open a vault note to capture a timestamp");
+				return null;
+			}
 			const inserted = prepareTimestampForInsertion(text, {
 				getLine: (line) => editor.getLine(line),
 				lineCount: editor.lineCount(),

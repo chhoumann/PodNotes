@@ -1,3 +1,4 @@
+import { isExternalFile, vaultFile } from "src/utility/vaultFile";
 import { Notice, TFile, type Vault } from "obsidian";
 import type PodNotes from "../main";
 import { FilePathTemplateEngine, TranscriptTemplateEngine } from "../TemplateEngine";
@@ -43,7 +44,7 @@ export function transcriptNote(
 	settings: TranscriptSettings,
 	episode: Episode,
 ): TFile | null {
-	return vault.getFileByPath(transcriptPath(settings, episode));
+	return vaultFile(vault, transcriptPath(settings, episode));
 }
 
 const MAX_CONCURRENT_TRANSCRIPTIONS = 2;
@@ -360,12 +361,12 @@ export class TranscriptionService {
 			const newFile = await vault.create(path, transcriptContent);
 			this.assertActive();
 			await openNote(this.plugin.app, newFile);
-		} else if (file instanceof TFile) {
+		} else if (file instanceof TFile && !isExternalFile(file)) {
 			// File already exists - open it without overwriting
 			this.assertActive();
 			await openNote(this.plugin.app, file);
 		} else {
-			throw new Error("Expected a file but found a folder at transcript path.");
+			throw new Error("Expected a vault file at the transcript path.");
 		}
 	}
 

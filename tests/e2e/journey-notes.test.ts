@@ -7,6 +7,7 @@ import {
 	focusNoteWindow,
 	noticesInNoteWindow,
 	openInEditor,
+	clickPodNotesLink,
 	openInReadingView,
 	reloadAfterPopout,
 	runFromPalette,
@@ -21,6 +22,7 @@ import {
 	type FixtureFeed,
 	type FixtureServer,
 	pubDate,
+	SAMPLE_RATE,
 	startFixtureServer,
 } from "./journey/fixtures";
 import {
@@ -338,7 +340,7 @@ describe("episode note and capture journeys", () => {
 			"Steady Episode loaded",
 		);
 		await openInReadingView(obsidian, log);
-		await click(obsidian, ui.readingLink(hms(paused.seconds)));
+		await clickPodNotesLink(obsidian, hms(paused.seconds));
 		const linked = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -346,12 +348,13 @@ describe("episode note and capture journeys", () => {
 			"the GUID link playing the retitled episode",
 		);
 		expect(linked.media?.src).toBe(server.mediaUrl(show, ORIGINAL));
-		expect(linked.seconds).toBeGreaterThanOrEqual(paused.seconds);
+		// The decoder can seek to the start of the sample containing the timestamp.
+		expect(linked.seconds).toBeGreaterThanOrEqual(paused.seconds - 1 / SAMPLE_RATE);
 		expect(linked.seconds).toBeLessThan(paused.seconds + 3);
 
 		await playFromList(show, STEADY.title);
 		await openInReadingView(obsidian, original);
-		await click(obsidian, ui.readingLink("Resume in PodNotes"));
+		await clickPodNotesLink(obsidian, "Resume in PodNotes");
 		const resumed = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -363,7 +366,7 @@ describe("episode note and capture journeys", () => {
 		expect(resumed.media?.src).toBe(server.mediaUrl(show, ORIGINAL));
 
 		await openInReadingView(obsidian, log);
-		await click(obsidian, ui.readingLink("Old Steady link"));
+		await clickPodNotesLink(obsidian, "Old Steady link");
 		const steady = await waitForPlayback(
 			obsidian,
 			(playback) =>

@@ -155,6 +155,12 @@ export const ui = {
 	leftDrawerToggle: byCss("left sidebar toggle", ".sidebar-toggle-button.mod-left"),
 	ribbonAction: (label: string) =>
 		byAttribute(`ribbon action ${label}`, ".side-dock-ribbon-action", "aria-label", label),
+	continuePodNotesLink: {
+		name: "Continue the PodNotes action",
+		elements: `[...document.querySelectorAll(".modal button")].filter(button =>
+			button.textContent.trim() === "Continue" &&
+			button.closest(".modal").textContent.includes("“podnotes” action"))`,
+	},
 	readingLink: (text: string) =>
 		byCss(
 			`Reading view link ${text}`,

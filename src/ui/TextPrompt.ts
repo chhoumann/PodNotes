@@ -1,4 +1,4 @@
-import { type App, Modal, Setting } from "obsidian";
+import { type App, Modal, SettingGroup } from "obsidian";
 
 export interface TextPrompt {
 	readonly title: string;
@@ -40,20 +40,27 @@ class TextPromptModal extends Modal {
 			this.answer = text;
 			this.close();
 		};
-		const field = new Setting(this.contentEl).setName(label);
-		field.nameEl.id = `podnotes-prompt-${crypto.randomUUID()}`;
-		field.addText((text) => {
-			input = text.setPlaceholder(placeholder).setValue(value).inputEl;
-			input.setAttribute("aria-labelledby", field.nameEl.id);
-			input.addEventListener("keydown", (event) => {
-				if (event.key !== "Enter" || event.isComposing) return;
-				event.preventDefault();
-				accept();
-			});
-		});
-		new Setting(this.contentEl)
-			.addButton((button) => button.setButtonText("Cancel").onClick(() => this.close()))
-			.addButton((button) => button.setButtonText(cta).setCta().onClick(accept));
+		new SettingGroup(this.contentEl)
+			.addSetting((field) => {
+				field.setName(label);
+				field.nameEl.id = `podnotes-prompt-${crypto.randomUUID()}`;
+				field.addText((text) => {
+					input = text.setPlaceholder(placeholder).setValue(value).inputEl;
+					input.setAttribute("aria-labelledby", field.nameEl.id);
+					input.addEventListener("keydown", (event) => {
+						if (event.key !== "Enter" || event.isComposing) return;
+						event.preventDefault();
+						accept();
+					});
+				});
+			})
+			.addSetting((setting) =>
+				setting
+					.addButton((button) =>
+						button.setButtonText("Cancel").onClick(() => this.close()),
+					)
+					.addButton((button) => button.setButtonText(cta).setCta().onClick(accept)),
+			);
 		input?.focus();
 	}
 

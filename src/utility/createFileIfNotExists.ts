@@ -1,3 +1,4 @@
+import { vaultFile } from "src/utility/vaultFile";
 import type { TFile } from "obsidian";
 import { get } from "svelte/store";
 import { plugin } from "src/store";
@@ -16,7 +17,7 @@ export async function createFileIfNotExists(
 	} catch (error) {
 		// A racing create may have won between the check and here; treat an
 		// already-existing file as success rather than surfacing an error.
-		const raced = app.vault.getFileByPath(path);
+		const raced = vaultFile(app.vault, path);
 		if (raced) {
 			return { file: raced, created: false };
 		}

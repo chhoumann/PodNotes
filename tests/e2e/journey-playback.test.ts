@@ -3,6 +3,7 @@ import { createPodNotesE2EHarness } from "./harness";
 import {
 	closePodNotes,
 	closeSettings,
+	clickPodNotesLink,
 	openInReadingView,
 	openPodNotesSettings,
 	reloadObsidian,
@@ -456,7 +457,7 @@ describe("playback journeys", () => {
 			`[00:00:20](obsidian://podnotes?episodeName=${encodeURIComponent(LONG.title)}&url=${encodeURIComponent(server.feedUrl(FEED))}&time=20)\n`,
 		);
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("00:00:20"));
+		await clickPodNotesLink(obsidian, "00:00:20");
 		const linked = await waitForPlayback(
 			obsidian,
 			(playback) =>
@@ -483,13 +484,14 @@ describe("playback journeys", () => {
 			`[00:00:10](obsidian://podnotes?episodeName=${encodeURIComponent(LONG.title)}&url=${encodeURIComponent(server.feedUrl(OTHER_SHOW))}&time=10)\n`,
 		);
 		await openInReadingView(obsidian, notePath);
-		await click(obsidian, ui.readingLink("00:00:10"));
+		await clickPodNotesLink(obsidian, "00:00:10");
 		const other = await waitForPlayback(
 			obsidian,
 			(playback) =>
 				playback.episode?.podcast === OTHER_SHOW.title &&
 				playback.playing &&
-				playback.seconds >= 10,
+				playback.seconds >= 10 &&
+				(playback.media?.seconds ?? 0) >= 10,
 			"the other show's episode playing",
 		);
 		expect(other.episode).toEqual(episodeRef(OTHER_SHOW, OTHER_SHOW.episodes[0]));
@@ -521,7 +523,7 @@ describe("playback journeys", () => {
 		);
 		await openInReadingView(obsidian, notePath);
 		const requestsBefore = server.requests().filter((path) => path === otherFeedPath).length;
-		await click(obsidian, ui.readingLink("00:00:10"));
+		await clickPodNotesLink(obsidian, "00:00:10");
 		await obsidian.waitFor(
 			() =>
 				server.requests().filter((path) => path === otherFeedPath).length > requestsBefore,

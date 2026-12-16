@@ -182,12 +182,19 @@ const loaded: PodNotes[] = [];
 
 async function loadPlugin(data: Record<string, unknown>) {
 	const commands: obsidian.Command[] = [];
+	const cli = new Map<string, obsidian.CliHandler>();
 	const { vault, read, notes } = fakeVault();
 	const workspace = fakeWorkspace(notes);
 	const plugin = Object.create(PodNotes.prototype) as PodNotes;
 	Object.assign(plugin, {
 		loadData: vi.fn().mockResolvedValue(data),
 		saveData: vi.fn().mockResolvedValue(undefined),
+		registerCliHandler: (
+			id: string,
+			_description: string,
+			_flags: unknown,
+			handler: obsidian.CliHandler,
+		) => cli.set(id, handler),
 		addCommand: vi.fn((command: obsidian.Command) => commands.push(command)),
 		addRibbonIcon: vi.fn(() => document.createElement("div")),
 		addSettingTab: vi.fn(),
@@ -223,7 +230,7 @@ async function loadPlugin(data: Record<string, unknown>) {
 	loaded.push(plugin);
 
 	const run = (id: string) => commands.find((command) => command.id === id)!.callback!();
-	return { plugin, commands, run, read, notes, ...workspace };
+	return { plugin, cli, commands, run, read, notes, ...workspace };
 }
 
 let notice: MockInstance<typeof obsidian.Notice>;
@@ -271,7 +278,41 @@ interface Tab {
 	close(): void;
 }
 
+describe("podnotes:status", () => {
+	it("reports live playback and queue counts without exposing episode metadata", async () => {
+		const { plugin, cli } = await loadPlugin({
+			...linkedPlaying,
+			savedFeeds: {
+				Pod: { title: "Pod", url: "https://example.com/feed.xml", artworkUrl: "" },
+			},
+		});
+		const status = cli.get("podnotes:status");
+		expect(status).toBeDefined();
+		plugin.api.currentTime = 42;
+		expect(JSON.parse(await status!({}))).toEqual({
+			loaded: true,
+			isPlaying: false,
+			currentTime: 42,
+			duration: 3600,
+			playbackRate: 1,
+			queueLength: 1,
+			feedCount: 1,
+		});
+	});
+});
+
 describe("capture", () => {
+	it("leaves an external editor and the episode note untouched", async () => {
+		const { plugin, openNote, workspace, notes } = await loadPlugin(playing);
+		const { editor } = openNote("file:/outside.md", "Outside");
+		Object.assign(workspace.activeEditor!.file!, { getRealPath: () => "/outside.md" });
+
+		expect(await plugin.capture.timestamp()).toBeNull();
+		expect(editor.getValue()).toBe("Outside");
+		expect(notes.size).toBe(0);
+		expect(said()).toEqual(["Open a vault note to capture a timestamp"]);
+	});
+
 	it("lands at the caret of the editor focused before the PodNotes view", async () => {
 		const { run, openNote, focusPodNotes, notes } = await loadPlugin(playing);
 		const { editor } = openNote("Journal.md", "Listening notes\n\nLater", 16);

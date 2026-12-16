@@ -38,9 +38,23 @@ export async function runCommand(obsidian: ObsidianClient, id: string): Promise<
 	if (/^Error/m.test(stdout)) throw new Error(`command ${id}: ${stdout.trim()}`);
 }
 
+/** Obsidian 1.13.4 asks before running a plugin action from a link. */
+export async function clickPodNotesLink(obsidian: ObsidianClient, text: string): Promise<void> {
+	await click(obsidian, ui.readingLink(text));
+	if ((await obsidian.app.version()).split(" ")[0] === "1.13.4")
+		await click(obsidian, ui.continuePodNotesLink);
+}
+
 export async function showPodNotes(obsidian: ObsidianClient): Promise<void> {
 	await runCommand(obsidian, `${PLUGIN_ID}:podnotes-show-leaf`);
 	await waitUntilShown(obsidian, ui.podcastViewport);
+	// Obsidian 1.15 finishes expanding the sidebar by restoring its starting width,
+	// overwriting a resize made while the view is already visible.
+	await obsidian.dev.evalJsonAsync(`(async () => {
+		const sidebar = document.querySelector(${jsLiteral(PLAYER_VIEW)}).closest(".mod-right-split");
+		if (sidebar) await Promise.all(sidebar.getAnimations().map(animation => animation.finished));
+		return true;
+	})()`);
 }
 
 /**

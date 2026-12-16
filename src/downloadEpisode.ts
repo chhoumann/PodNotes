@@ -1,3 +1,4 @@
+import { isExternalFile, vaultFile } from "src/utility/vaultFile";
 import { normalizePath, Notice, TFile } from "obsidian";
 import { get } from "svelte/store";
 import { downloadedEpisodes, plugin } from "./store";
@@ -32,7 +33,7 @@ import {
 	MAX_DOWNLOAD_SIZE,
 } from "./download/streaming";
 import { detectAudioFileExtension } from "./download/mediaSignatures";
-import { confirmTrashUnownedFile } from "./ui/ConfirmTrashUnownedFileModal";
+import { confirmDestructive } from "./ui/confirmDestructive";
 import { NetworkError, requestWithTimeout } from "./utility/networkRequest";
 
 const WHOLE_FILE_DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
@@ -145,7 +146,7 @@ function reuseOwnRegistration(episode: Episode, filePath: string): "reused" | "f
 	// A pending trash can still be indexed, but cannot satisfy a new download.
 	const path = normalizePath(filePath);
 	if (removalsInFlight.has(path)) throw new Error("File is being removed.");
-	if (!get(plugin).app.vault.getFileByPath(filePath)) return "free";
+	if (!vaultFile(get(plugin).app.vault, filePath)) return "free";
 	const own = ownRegistrationAt(episode, path);
 	if (!own) return "foreign";
 	downloadedEpisodes.addEpisode(episode, filePath, own.size, {
@@ -347,8 +348,19 @@ async function removeDownloadFile(filePath: string, owned = false): Promise<bool
 	removalsInFlight.add(path);
 	try {
 		const file = app.vault.getAbstractFileByPath(filePath);
+		if (isExternalFile(file)) return false;
 		if (file instanceof TFile) {
-			if (!owned && !(await confirmTrashUnownedFile(app, file.path))) return true;
+			if (
+				!owned &&
+				!(await confirmDestructive(
+					app,
+					"Delete file?",
+					`PodNotes cannot confirm that it downloaded "${file.path}".`,
+					"Delete file",
+					"Keep file",
+				))
+			)
+				return true;
 			// Older Obsidian versions resolve with undefined on success.
 			return (await app.fileManager.trashFile(file)) !== false;
 		}
@@ -369,7 +381,7 @@ function resolveLocalEpisodeFile(episode: LocalEpisode): TFile | null {
 	const { app } = get(plugin);
 	for (const path of [episode.filePath, downloadedEpisodes.getEpisode(episode)?.filePath]) {
 		if (!path) continue;
-		const file = app.vault.getFileByPath(path);
+		const file = vaultFile(app.vault, path);
 		if (file) return file;
 	}
 
@@ -379,10 +391,10 @@ function resolveLocalEpisodeFile(episode: LocalEpisode): TFile | null {
 	const target = innerLink.split("|")[0].trim();
 	if (!target) return null;
 
-	const direct = app.vault.getFileByPath(target);
+	const direct = vaultFile(app.vault, target);
 	if (direct) return direct;
 	const linked = app.metadataCache?.getFirstLinkpathDest(target, "");
-	return linked ? app.vault.getFileByPath(linked.path) : null;
+	return linked ? vaultFile(app.vault, linked.path) : null;
 }
 
 function inferFileExtensionFromDownload(
@@ -578,7 +590,7 @@ export async function getEpisodeAudioBuffer(
 			throw new Error("Transcription supports audio episodes only.");
 		}
 
-		const file = app.vault.getFileByPath(registered.filePath);
+		const file = vaultFile(app.vault, registered.filePath);
 		if (file) return readVaultAudio(file);
 	}
 

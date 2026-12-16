@@ -1,3 +1,4 @@
+import { vaultFile } from "src/utility/vaultFile";
 import { Notice, type TFile } from "obsidian";
 import { FeedFilePathTemplateEngine, FeedNoteTemplateEngine } from "./TemplateEngine";
 import type { PodcastFeed } from "./types/PodcastFeed";
@@ -25,7 +26,7 @@ function getFeedNotePath(feed: PodcastFeed): string {
 }
 
 export function getFeedNote(feed: PodcastFeed): TFile | null {
-	return get(plugin).app.vault.getFileByPath(getFeedNotePath(feed));
+	return vaultFile(get(plugin).app.vault, getFeedNotePath(feed));
 }
 
 export function openFeedNote(feed: PodcastFeed): void {

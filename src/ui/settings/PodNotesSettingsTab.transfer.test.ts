@@ -85,7 +85,7 @@ function setup(
 		const dialog = within(document.body.lastElementChild as HTMLElement);
 		const click = () => dialog.getByRole("button", { name: "Import" }).click();
 		return {
-			message: dialog.getByRole("heading").nextElementSibling?.textContent ?? "",
+			message: dialog.getByText(/^This overwrites/).textContent ?? "",
 			click,
 			async confirm() {
 				click();

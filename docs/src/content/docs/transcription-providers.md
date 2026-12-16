@@ -48,7 +48,7 @@ The first three models add speaker labels and timestamps, while **Voxtral Mini T
 4. In **Server address**, enter the server's `http://` or `https://` URL, for example `http://localhost:8000/v1`.
 5. If the server requires an API key, next to **OpenAI-compatible server API key**, select **Link...**, or **Change** when a key is already set. Leave it unlinked if your server needs no key.
 6. When the secret picker opens, create a secret that holds your key, or select one you saved before.
-7. In **Model**, enter the model ID your server expects, for example `Systran/faster-whisper-large-v3` on an example `speaches` server or `whisper-large-v3-turbo` on an example Groq server.
+7. In **Server model**, enter the model ID your server expects, for example `Systran/faster-whisper-large-v3` on an example `speaches` server or `whisper-large-v3-turbo` on an example Groq server.
 
 ![The Transcripts group in PodNotes settings with OpenAI-compatible server selected](/screenshots/openai-compatible-settings.webp)
 
@@ -89,6 +89,6 @@ PodNotes reads OpenRouter's public transcription catalog when you open settings 
 PodNotes stores your **ElevenLabs**, **Deepgram**, **OpenRouter**, **OpenAI**, and optional **OpenAI-compatible server** API keys in Obsidian's secret storage on each device:
 
 - Only the selected provider's key row appears under **Transcripts**, and keys you saved for other providers stay stored so you can switch **Transcription provider** without entering them again.
-- **Server address** and **Model** sync in `data.json`, while vault sync copies only a secret reference (such as `podnotes-elevenlabs-api-key` or `podnotes-openai-compatible-api-key`), never the key itself. On another device where a selected secret has not been added yet, the key row reads "The selected secret is not available on this device. Select an existing secret or create one." Add or select the key on each device where you transcribe audio. See [API keys and private feeds on each device](/sync/#api-keys-and-private-feeds-on-each-device).
+- **Server address** and **Server model** sync in `data.json`, while vault sync copies only a secret reference (such as `podnotes-elevenlabs-api-key` or `podnotes-openai-compatible-api-key`), never the key itself. On another device where a selected secret has not been added yet, the key row reads "The selected secret is not available on this device. Select an existing secret or create one." Add or select the key on each device where you transcribe audio. See [API keys and private feeds on each device](/sync/#api-keys-and-private-feeds-on-each-device).
 - **Export settings** leaves API keys out unless you turn on **Include API keys** first. An export that includes API keys writes them in plain text, so treat the file like a password. See [API keys in a settings file](/import_export/#api-keys-in-a-settings-file).
 - When you update from a version before 2.19.0 that stored plain-text keys in `data.json`, PodNotes moves them into secret storage on first start before finishing load. Old backups or exports keep any plain-text keys they held, so replace a key on the provider's site if it may have leaked.

@@ -467,6 +467,16 @@ describe("API transcript access", () => {
 		expect(read).not.toHaveBeenCalled();
 	});
 
+	test("never reads an external file returned for the transcript path", async () => {
+		const { api, getFileByPath, read } = setTranscriptVault({});
+		getFileByPath.mockReturnValue(
+			Object.assign(new TFile(), { getRealPath: () => "/outside.md" }),
+		);
+
+		await expect(api.getTranscript(feedEpisode)).resolves.toBeNull();
+		expect(read).not.toHaveBeenCalled();
+	});
+
 	test("reads the generated transcript note for the current episode", async () => {
 		const transcript = "# Feed Episode\n\nTranscript body for AI macros.";
 		const { api, player, read } = setTranscriptVault({

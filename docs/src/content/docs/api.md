@@ -42,6 +42,22 @@ export interface IAPI {
 }
 ```
 
+## Read playback status from the command line
+
+With the [Obsidian CLI](https://help.obsidian.md/cli) enabled on desktop, run the following command while PodNotes is enabled in your vault.
+
+```sh
+obsidian podnotes:status
+```
+
+The command returns one JSON object. It leaves playback and your library unchanged and omits titles, file paths and URLs.
+
+```json
+{"loaded":true,"isPlaying":false,"currentTime":42,"duration":600,"playbackRate":1,"queueLength":2,"feedCount":5}
+```
+
+`loaded` tells you whether an episode is selected. `currentTime` and `duration` are in seconds. The duration is zero until PodNotes knows it. `queueLength` counts queued episodes and `feedCount` counts subscriptions.
+
 ## `podcast`
 
 The loaded episode, also while it is paused. After Obsidian starts, it is the episode that PodNotes restored, before you play it.

@@ -6,6 +6,7 @@ import { SUPERCAST_FIXTURE_HOST } from "../../scripts/e2e-instance.mjs";
 import { createPodNotesE2EHarness } from "./harness";
 import {
 	closeSettings,
+	clickPodNotesLink,
 	openInReadingView,
 	openPodNotesSettings,
 	runCommand,
@@ -228,7 +229,7 @@ test("an unsubscribed private link plays, creates a secret-free note and capture
 	const legacyPath = sandbox.path("legacy-link.md");
 	await writeVaultFile(obsidian, legacyPath, `[Play private episode](${uri})\n`);
 	await openInReadingView(obsidian, legacyPath);
-	await click(obsidian, ui.readingLink("Play private episode"));
+	await clickPodNotesLink(obsidian, "Play private episode");
 	await waitForPlayback(obsidian, (state) => state.playing && state.seconds >= 12, "URI playing");
 	await runCommand(obsidian, "podnotes:create-podcast-note");
 	const notePath = `PodNotes/${show.title}/${episode.title}.md`;
