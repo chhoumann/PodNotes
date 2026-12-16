@@ -1,7 +1,7 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
 	"plugins": ["typescript", "unicorn", "oxc", "import"],
-	"jsPlugins": ["eslint-plugin-obsidianmd", "svelte-policy/oxlint"],
+	"jsPlugins": ["obsidian-policy/oxlint", "svelte-policy/oxlint"],
 	"categories": {
 		"correctness": "error"
 	},

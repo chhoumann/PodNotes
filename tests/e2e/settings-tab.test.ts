@@ -114,6 +114,7 @@ describe("PodNotes settings tab", () => {
 			"Model",
 			"Speaker labels",
 			"Speaker label format",
+			"Transcript paragraph length",
 			"Transcript path",
 			"Transcript template",
 			"Download path",
