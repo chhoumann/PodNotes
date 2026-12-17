@@ -111,7 +111,7 @@ function bitap(
 			? textLen
 			: Math.min(expectedLocation + binMid, textLen) + patternLen;
 		// oxlint-disable-next-line unicorn/no-new-array -- A sparse array, as in Fuse: holes read as 0 in the bitwise operations, and it allocates faster than an Int32Array or Array.from.
-		const bitArr: number[] = new Array(finish + 2);
+		const bitArr = new Array<number>(finish + 2);
 		bitArr[finish + 1] = (1 << errors) - 1;
 		for (let j = finish; j >= start; j -= 1) {
 			const currentLocation = j - 1;

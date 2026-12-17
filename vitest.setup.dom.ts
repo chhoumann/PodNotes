@@ -172,6 +172,19 @@ function installCreateEl(proto: object): void {
 installCreateEl(HTMLElement.prototype);
 installCreateEl(DocumentFragment.prototype);
 
+if (!(globalThis as unknown as { createEl?: unknown }).createEl) {
+	(
+		globalThis as unknown as {
+			createEl: (tag: keyof HTMLElementTagNameMap, options?: CreateElOptions) => HTMLElement;
+		}
+	).createEl = (tag: keyof HTMLElementTagNameMap, options: CreateElOptions = {}) => {
+		const el = document.createElement(tag);
+		if (options.text !== undefined) el.textContent = options.text;
+		if (options.cls) el.className = options.cls;
+		return el;
+	};
+}
+
 if (!(HTMLElement.prototype as unknown as { empty?: () => void }).empty) {
 	(HTMLElement.prototype as unknown as { empty: () => void }).empty = function (
 		this: HTMLElement,

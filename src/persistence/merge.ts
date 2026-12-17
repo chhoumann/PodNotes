@@ -274,17 +274,19 @@ export function restoreDropped<T>(base: T, disk: T, raw: unknown, path: readonly
 		base.every(isEpisodeEntry) &&
 		disk.every(isEpisodeEntry)
 	) {
-		const kept = new Set(disk.map(episodeEntryKey));
+		const baseEntries: EpisodeEntry[] = base;
+		const diskEntries: EpisodeEntry[] = disk;
+		const kept = new Set(diskEntries.map(episodeEntryKey));
 		const rawList: unknown[] = Array.isArray(raw) ? raw : [];
 		const rawKeys = new Set(rawList.filter(isEpisodeEntry).map(episodeEntryKey));
 		// An entry the codec dropped or repaired for its title or podcast name has no
 		// key: any missing one may be it.
 		const droppedUnkeyed = !Array.isArray(raw) || rawList.some((item) => !isEpisodeEntry(item));
-		const dropped = base.filter((entry) => {
+		const dropped = baseEntries.filter((entry) => {
 			const key = episodeEntryKey(entry);
 			return !kept.has(key) && (rawKeys.has(key) || droppedUnkeyed);
 		});
-		return [...disk, ...structuredClone(dropped)] as T;
+		return [...diskEntries, ...structuredClone(dropped)] as T;
 	}
 
 	return disk;

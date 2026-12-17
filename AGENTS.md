@@ -30,8 +30,10 @@ for elements built outside the view, such as Settings rows and Notices, because
 Obsidian loads it whether or not the view has mounted.
 
 ## Tooling
-- Use Node 22. The repo has `.nvmrc` and `package.json` engines for this, and
-  `engineStrict` in `pnpm-workspace.yaml` makes pnpm refuse another version.
+- Use Node 22 for local development (`.nvmrc` pins it). `package.json` `engines`
+  accepts Node 22 LTS, Node 24 LTS, and newer releases without `engineStrict` so
+  external runners such as the Obsidian community directory scanner can install
+  cleanly on their own Node runtime.
 - Use pnpm 12, pinned by `packageManager` in `package.json` (`corepack enable
   pnpm` picks it up). Do not introduce another package manager unless the
   migration is intentional and removes the old lockfile.
@@ -71,7 +73,7 @@ svelte-check's native API path passes when a tsconfig matches no files, which
 `check:a11y` in temporary workspaces and requires it to fail on that case and
 when the native compiler cannot start.
 
-After `pnpm run build`, `pnpm run size` enforces 346,986 raw bytes and 113,815 gzip bytes at level 9 for root `main.js` in the Test workflow's Build and sizes worker. `pnpm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `pnpm run count:writes start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
+After `pnpm run build`, `pnpm run size` enforces 347,492 raw bytes and 113,967 gzip bytes at level 9 for root `main.js` in the Test workflow's Build and sizes worker. `pnpm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `pnpm run count:writes start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
 
 Before opening a PR or cutting a release, run the CI-equivalent checks locally:
 

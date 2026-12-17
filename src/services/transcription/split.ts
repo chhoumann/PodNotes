@@ -295,9 +295,9 @@ async function mediaSeconds(
 	type: string,
 	signal: AbortSignal | undefined,
 ): Promise<number> {
-	if (typeof activeDocument === "undefined") return NaN;
+	if (typeof createEl !== "function") return NaN;
 	const url = URL.createObjectURL(new Blob([buffer], { type }));
-	const audio = activeDocument.createElement("audio");
+	const audio = createEl("audio");
 	let timer = 0;
 	try {
 		return await new Promise<number>((resolve) => {

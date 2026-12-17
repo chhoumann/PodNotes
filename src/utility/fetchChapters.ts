@@ -37,13 +37,17 @@ async function fetchJsonChapters(chaptersUrl: string): Promise<Chapter[] | undef
 			return [];
 		}
 
-		const data: ChaptersData = JSON.parse(responseText);
+		const data: unknown = JSON.parse(responseText);
+		const chapters =
+			typeof data === "object" && data !== null && "chapters" in data
+				? (data as ChaptersData).chapters
+				: undefined;
 
-		if (!Array.isArray(data.chapters)) {
+		if (!Array.isArray(chapters)) {
 			return [];
 		}
 
-		return normalizeChapters(data.chapters);
+		return normalizeChapters(chapters);
 	} catch {
 		console.warn("Failed to fetch chapters.");
 		return undefined;

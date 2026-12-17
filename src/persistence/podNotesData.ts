@@ -173,7 +173,7 @@ export function toDocument(
 ): PersistedPodNotesDataV2 {
 	return JSON.parse(
 		JSON.stringify(encodePodNotesData(settings, unknownFields, privateFeedAddresses)),
-	);
+	) as PersistedPodNotesDataV2;
 }
 
 function readSchemaVersion(root: UnknownRecord): PodNotesDataSchemaVersion {

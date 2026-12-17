@@ -56,15 +56,30 @@ export function anchorOf(event: MouseEvent): MenuAnchor {
  */
 export function showMenu(entries: readonly MenuEntry[], at: MenuAnchor): void {
 	let picked = false;
+	let closing = false;
+	let cleanupTimer = 0;
+	const { win } = at.el;
+	// Obsidian's menu passes on the Escape that closes it, and Obsidian sends focus from a
+	// sidebar to the main area on an Escape nothing handled. This one counts as handled.
+	// On a phone the menu hides after a 150 ms animation, when the event is long gone, so
+	// hide() arms this capture listener right inside that keydown.
+	const cleanup = () => {
+		window.clearTimeout(cleanupTimer);
+		win.removeEventListener("keydown", onKeydown, true);
+	};
+	const onKeydown = (event: KeyboardEvent) => {
+		if (closing && event.key === "Escape") {
+			event.preventDefault();
+			cleanup();
+		}
+	};
+	win.addEventListener("keydown", onKeydown, true);
 	const menu = new (class extends Menu {
-		// Obsidian's menu passes on the Escape that closes it, and Obsidian sends focus from a
-		// sidebar to the main area on an Escape nothing handled. This one counts as handled.
-		// On a phone the menu hides after a 150 ms animation, when the event is long gone, so
-		// this runs as the hide starts, inside that keydown.
 		override hide() {
-			const closing = at.el.win.event;
-			if (closing?.type === "keydown" && "key" in closing && closing.key === "Escape")
-				closing.preventDefault();
+			closing = true;
+			// Defer removal to a macrotask: browsers drain microtasks between event listeners
+			// during real keydown dispatch, which would remove onKeydown before it runs.
+			cleanupTimer = window.setTimeout(cleanup, 0);
 			if (!picked && at.el.isConnected) at.el.focus();
 			return super.hide();
 		}

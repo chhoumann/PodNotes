@@ -222,8 +222,10 @@ function arrayBufferByteLength(value: unknown): number | undefined {
 		return undefined;
 	}
 	try {
-		const byteLength = ARRAY_BUFFER_BYTE_LENGTH_DESCRIPTOR.get.call(value);
-		return Number.isSafeInteger(byteLength) && byteLength >= 0 ? byteLength : undefined;
+		const byteLength: unknown = ARRAY_BUFFER_BYTE_LENGTH_DESCRIPTOR.get.call(value);
+		return typeof byteLength === "number" && Number.isSafeInteger(byteLength) && byteLength >= 0
+			? byteLength
+			: undefined;
 	} catch {
 		// Reject views, SharedArrayBuffer, proxies, and objects spoofing toStringTag.
 		return undefined;

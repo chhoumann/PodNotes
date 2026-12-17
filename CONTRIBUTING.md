@@ -4,7 +4,7 @@ Thanks for helping. This guide covers how to build PodNotes, run its checks, tes
 
 ## Set up
 
-PodNotes uses pnpm 12 and the Node version in `.nvmrc` (Node 22). Switch to it first, for example with `nvm install` or `fnm use --install-if-missing`, which also install it if needed. `corepack enable pnpm` then gives you the pnpm version that `package.json` pins. pnpm refuses to install on a Node version before 22.22.2 or after 22.x. `pnpm install --frozen-lockfile` installs the exact versions in `pnpm-lock.yaml`.
+PodNotes uses pnpm 12 and targets the Node version in `.nvmrc` (Node 22), while also supporting Node 24 LTS and newer. Switch to `.nvmrc` first, for example with `nvm install` or `fnm use --install-if-missing`, which also install it if needed. `corepack enable pnpm` then gives you the pnpm version that `package.json` pins. `pnpm install --frozen-lockfile` installs the exact versions in `pnpm-lock.yaml`.
 
 ```
 corepack enable pnpm

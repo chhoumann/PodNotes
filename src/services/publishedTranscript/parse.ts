@@ -171,11 +171,14 @@ const NAMED_ENTITIES = new Map(
 );
 
 function decodeEntities(text: string): string {
-	return text.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, decimal, hex, name) => {
-		if (name) return NAMED_ENTITIES.get(name) ?? match;
-		const codePoint = decimal ? Number(decimal) : Number.parseInt(hex, 16);
-		return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
-	});
+	return text.replace(
+		/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi,
+		(match, decimal: string | undefined, hex: string | undefined, name: string | undefined) => {
+			if (name) return NAMED_ENTITIES.get(name) ?? match;
+			const codePoint = decimal ? Number(decimal) : Number.parseInt(hex ?? "", 16);
+			return codePoint <= 0x10ffff ? String.fromCodePoint(codePoint) : match;
+		},
+	);
 }
 
 /** Undefined when there are no cues, so an empty transcript is never a result. */

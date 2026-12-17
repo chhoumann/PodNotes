@@ -299,7 +299,7 @@ function feedHtmlToMarkdown(html: string, source: object, device: Device): strin
 	for (const element of document.querySelectorAll(
 		"img, audio, video, source, iframe, object, embed, link",
 	)) {
-		const alt = element.instanceOf(HTMLImageElement) ? element.alt.trim() : "";
+		const alt = element.tagName === "IMG" ? (element.getAttribute("alt") ?? "").trim() : "";
 		element.replaceWith(document.createTextNode(alt));
 	}
 	// Entities can spell out a private feed address, so redact the decoded text.
