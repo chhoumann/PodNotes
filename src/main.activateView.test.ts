@@ -296,6 +296,7 @@ describe("PodNotes onload wiring (#55)", () => {
 					setSecret: vi.fn(),
 					listSecrets: vi.fn(() => []),
 				},
+				metadataCache: { on: vi.fn(() => ({ e: { offref: () => {} } })) },
 				vault: {
 					on: vi.fn(() => ({ e: { offref: () => {} } })),
 					getFileByPath: () => null,
