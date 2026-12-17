@@ -1,6 +1,5 @@
 import { Notice } from "obsidian";
-import { get } from "svelte/store";
-import { plugin } from "src/store";
+import type DownloadedEpisode from "src/types/DownloadedEpisode";
 import type { Episode } from "src/types/Episode";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import type { PodcastFeed } from "src/types/PodcastFeed";
@@ -183,12 +182,16 @@ export function privateFeedAddresses(
 	return addresses;
 }
 
-export function withoutPrivateFeedAddresses<T>(value: T): T {
-	const instance = get(plugin);
-	return redactPrivateFeedAddresses(
-		value,
-		instance?.feedUrls && privateFeedAddresses(instance.settings.savedFeeds, instance.feedUrls),
-	);
+/** What a note or a link written on this device needs to know about it. */
+export interface Device {
+	/** Each saved private feed's URL here, to its placeholder. No note or link may hold one. */
+	readonly privateAddresses: ReadonlyMap<string, string>;
+	/** The registered local copy of an episode: a download or an added file. */
+	downloaded(episode: Episode): DownloadedEpisode | undefined;
+}
+
+export function withoutPrivateFeedAddresses<T>(value: T, device: Device): T {
+	return redactPrivateFeedAddresses(value, device.privateAddresses);
 }
 
 /**
@@ -200,8 +203,9 @@ export function withoutPrivateFeedAddresses<T>(value: T): T {
 export function vaultSafeLinkTarget(
 	episode: Pick<Episode, "title" | "guid">,
 	target: string | undefined,
+	device: Device,
 ): string | undefined {
 	if (!target || isCredentialBearingUrl(target)) return undefined;
 	const fields = [target, episode.title, episode.guid];
-	return withoutPrivateFeedAddresses(fields) === fields ? target : undefined;
+	return withoutPrivateFeedAddresses(fields, device) === fields ? target : undefined;
 }

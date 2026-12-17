@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as obsidian from "obsidian";
 import { TFile } from "obsidian";
 import { get } from "svelte/store";
 import getContextMenuHandler from "./getContextMenuHandler";
-import { DEFAULT_SETTINGS, VIEW_TYPE } from "./constants";
+import { VIEW_TYPE } from "./constants";
 import PodNotes from "./main";
 import { PlayerController } from "./player/PlayerController";
-import { downloadedEpisodes, playedEpisodes, plugin } from "./store";
+import type { LibraryStore } from "./store";
+import { createTestLibrary } from "../tests/mocks/services";
 import { Navigation } from "./ui/PodcastView/Navigation";
 import { FakeDocument } from "../tests/mocks/fakeMedia";
 
@@ -85,6 +86,8 @@ function setupWorkspace(openLeaves: unknown[]) {
 let doc: FakeDocument;
 let player: PlayerController;
 let podnotes: PodNotes;
+let downloadedEpisodes: LibraryStore["downloadedEpisodes"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
 const playing = () => get(player.state).episode;
 
 function makeApp(workspace: unknown, ...files: TFile[]) {
@@ -93,9 +96,12 @@ function makeApp(workspace: unknown, ...files: TFile[]) {
 		getResourcePath: vi.fn((f: TFile) => `app://resource/${f.path}?1`),
 	};
 	(globalThis as { app?: unknown }).app = { vault };
+	const { library, host: libraryHost } = createTestLibrary();
+	({ downloadedEpisodes, playedEpisodes } = library);
 	const host = {
-		settings: structuredClone(DEFAULT_SETTINGS),
+		settings: libraryHost.settings,
 		app: { vault },
+		library,
 		checkpoint: (update: () => void) => update(),
 		saveSettings: vi.fn(() => Promise.resolve()),
 	};
@@ -115,7 +121,6 @@ function makeApp(workspace: unknown, ...files: TFile[]) {
 		player,
 		navigation: new Navigation(),
 	});
-	plugin.set(podnotes);
 	return app;
 }
 
@@ -125,7 +130,7 @@ async function playFile(
 	file: TFile,
 	title = "Play with PodNotes",
 ) {
-	getContextMenuHandler(app as never);
+	getContextMenuHandler(podnotes);
 	const menu = fakeMenu();
 	(workspace._fileMenuHandler as (menu: unknown, file: unknown, source: string) => void)(
 		menu,
@@ -140,13 +145,7 @@ async function playFile(
 
 afterEach(() => {
 	(globalThis as { app?: unknown }).app = undefined;
-	plugin.set(undefined as never);
 	vi.restoreAllMocks();
-});
-
-beforeEach(() => {
-	downloadedEpisodes.set({});
-	playedEpisodes.set({});
 });
 
 describe("getContextMenuHandler — Play with PodNotes", () => {
@@ -284,8 +283,8 @@ describe("getContextMenuHandler — Play with PodNotes", () => {
 		const { workspace } = setupWorkspace([{}]);
 		// TExternalFile extends TFile. Even a matching vault path belongs to a different file.
 		const external = Object.assign(audioFile(path), { getRealPath: () => "/outside/" + path });
-		const app = makeApp(workspace, audioFile("video.mp4"));
-		getContextMenuHandler(app as never);
+		makeApp(workspace, audioFile("video.mp4"));
+		getContextMenuHandler(podnotes);
 		const menu = fakeMenu();
 		workspace._fileMenuHandler?.(menu, external, "file-explorer-context-menu");
 
@@ -297,7 +296,8 @@ describe("getContextMenuHandler — Play with PodNotes", () => {
 		const external = Object.assign(audioFile("file:/outside.wav"), {
 			getRealPath: () => "/outside.wav",
 		});
-		getContextMenuHandler(makeApp(workspace, external) as never);
+		makeApp(workspace, external);
+		getContextMenuHandler(podnotes);
 		const menu = fakeMenu();
 		workspace._fileMenuHandler?.(menu, external, "file-explorer-context-menu");
 
@@ -307,9 +307,9 @@ describe("getContextMenuHandler — Play with PodNotes", () => {
 	it("does not offer the item for non-media files", () => {
 		const { workspace } = setupWorkspace([{}]);
 		const file = audioFile("Notes/page.md");
-		const app = makeApp(workspace, file);
+		makeApp(workspace, file);
 
-		getContextMenuHandler(app as never);
+		getContextMenuHandler(podnotes);
 		const menu = fakeMenu();
 		workspace._fileMenuHandler?.(menu, file, "file-explorer-context-menu");
 

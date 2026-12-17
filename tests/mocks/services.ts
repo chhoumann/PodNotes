@@ -1,26 +1,17 @@
 import { App, Scope } from "obsidian";
 import { vi } from "vitest";
-import { DEFAULT_EPISODE_LIST_LIMIT, DEFAULT_SETTINGS } from "src/constants";
+import { DEFAULT_SETTINGS } from "src/constants";
 import { PlayerController } from "src/player/PlayerController";
 import type { Capture } from "src/services/CaptureService";
 import { FeedRepository } from "src/services/FeedRepository";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
 import { createLibraryActions } from "src/services/library";
-import { derived, writable, type Readable, type Writable } from "svelte/store";
-import {
-	downloadedEpisodes,
-	episodeListLimit,
-	favorites,
-	hidePlayedEpisodes,
-	localFiles,
-	playedEpisodes,
-	playlists,
-	plugin,
-	queue,
-	savedFeeds,
-} from "src/store";
+import { writable, type Writable } from "svelte/store";
+import type { Device } from "src/services/privateFeeds";
+import { LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
-import type { Library, ShellServices } from "src/ui/PodcastView/context";
+import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
+import type { ShellServices } from "src/ui/PodcastView/context";
 import { Navigation } from "src/ui/PodcastView/Navigation";
 import { PodcastSearch } from "src/ui/PodcastView/podcastSearch";
 import { FakeDocument } from "./fakeMedia";
@@ -37,43 +28,28 @@ export function activateLeaf(app: App, scope: Scope | null): void {
 	};
 }
 
-/** A library the test seeds, with the stores' setters. */
-export type TestLibrary = {
-	readonly [K in keyof Library]: Library[K] extends Readable<infer T> ? Writable<T> : never;
-};
+/** A device with no private feeds and no local copies. */
+export const NO_DEVICE: Device = { privateAddresses: new Map(), downloaded: () => undefined };
 
-/** An empty library of its own, apart from the plugin's global stores. */
-export function createTestLibrary(): TestLibrary {
-	return {
-		savedFeeds: writable({}),
-		queue: writable(structuredClone(DEFAULT_SETTINGS.queue)),
-		favorites: writable(structuredClone(DEFAULT_SETTINGS.favorites)),
-		playlists: writable({}),
-		localFiles: writable(structuredClone(DEFAULT_SETTINGS.localFiles)),
-		playedEpisodes: writable({}),
-		downloadedEpisodes: writable({}),
-		episodeListLimit: writable(DEFAULT_EPISODE_LIST_LIMIT),
-		hidePlayedEpisodes: writable(false),
-	};
+/** The library's host: the settings it writes into, and the save it asks for. */
+export interface TestLibraryHost {
+	settings: IPodNotesSettings;
+	saveSettings: ReturnType<typeof vi.fn<() => Promise<void>>>;
 }
 
-/**
- * The plugin's global stores, as MainView supplies them.
- */
-export const pluginLibrary: TestLibrary = {
-	savedFeeds,
-	queue,
-	favorites,
-	playlists,
-	localFiles,
-	playedEpisodes,
-	downloadedEpisodes,
-	episodeListLimit,
-	hidePlayedEpisodes,
-};
+/** A library of its own over `settings`, as main.ts creates the plugin's. */
+export function createTestLibrary(
+	settings: IPodNotesSettings = structuredClone(DEFAULT_SETTINGS),
+): {
+	library: LibraryStore;
+	host: TestLibraryHost;
+} {
+	const host: TestLibraryHost = { settings, saveSettings: vi.fn(() => Promise.resolve()) };
+	return { library: new LibraryStore(host), host };
+}
 
 export type TestServices = ShellServices & {
-	readonly library: TestLibrary;
+	readonly library: LibraryStore;
 	readonly captureTimestamp: ReturnType<typeof vi.fn<() => Promise<Capture | null>>>;
 	readonly openSettings: ReturnType<typeof vi.fn<() => void>>;
 	readonly saveTranscriptNote: ReturnType<typeof vi.fn<() => void>>;
@@ -87,11 +63,7 @@ export type TestServices = ShellServices & {
 /**
  * The plugin services a view gets, with a real player over a fake media
  * element, an empty library of its own, and a feed repository that follows
- * the library's `savedFeeds` until `dispose`. `actions` changes the plugin's
- * stores, so a test that uses it passes `library: pluginLibrary`. Legacy
- * components still read the `plugin` store, so it is set too, and `settings`
- * follows it as the view's does. It stays set: views the test rendered unmount
- * after `dispose`, and still read it until then.
+ * the library's `savedFeeds` until `dispose`. `actions` changes that library.
  */
 export function createTestServices(
 	overrides: Partial<
@@ -113,9 +85,11 @@ export function createTestServices(
 	const doc = new FakeDocument();
 	const settings = structuredClone(DEFAULT_SETTINGS);
 	const app = new App();
+	const library = overrides.library ?? createTestLibrary(settings).library;
 	const player = new PlayerController(doc.asPlayerDocument(), {
 		settings,
 		app: { vault: {} as never },
+		library,
 		checkpoint: (update) => update(),
 		saveSettings: () => Promise.resolve(),
 	});
@@ -136,32 +110,38 @@ export function createTestServices(
 		player,
 		feeds,
 		navigation: new Navigation(),
-		library: createTestLibrary(),
+		library,
 		actions: createLibraryActions({
 			app,
+			library,
 			feeds,
 			feedUrls: new FeedUrlRepository(app.secretStorage),
 			online,
 		}),
 		search: new PodcastSearch(feeds, online),
 		online,
-		settings: derived(plugin, ($plugin) => $plugin.settings),
+		settings: library.settings,
 		captureTimestamp: vi.fn(async () => null),
 		openSettings: vi.fn(),
 		saveTranscriptNote: vi.fn(),
 		transcribeFromAudio: vi.fn(),
 		setAutoQueue: vi.fn((enabled: boolean) => {
 			settings.autoQueue = enabled;
-			plugin.update((host) => host);
+			library.settingsChanged();
 		}),
 		hasNote: vi.fn(() => false),
 		rowHasNote: writable(() => false),
+		device: () => NO_DEVICE,
+		pickVaultMedia: vi.fn(),
+		importOPML: vi.fn(async () => {}),
+		notes: { open: vi.fn(), create: vi.fn() },
+		feedNotes: { find: vi.fn(() => null), open: vi.fn(), create: vi.fn() },
+		downloads: { add: vi.fn(), remove: vi.fn() },
 		...overrides,
 	} as TestServices;
 	const unsubscribe = services.library.savedFeeds.subscribe((saved) =>
 		services.feeds.setSubscriptions(saved),
 	);
-	plugin.set({ ...services, settings } as never);
 	return {
 		services,
 		doc,

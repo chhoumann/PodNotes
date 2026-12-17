@@ -6,17 +6,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "./constants";
 import PodNotes from "./main";
 import { selectSource } from "./player/source";
-import {
-	downloadedEpisodes,
-	favorites,
-	localFiles,
-	playedEpisodes,
-	playlists,
-	queue,
-} from "./store";
+import type { LibraryStore } from "./store";
 import type DownloadedEpisode from "./types/DownloadedEpisode";
 import type { LocalEpisode } from "./types/LocalEpisode";
 import { dataFileText } from "../tests/mocks/dataFileWriter";
+
+// The loaded plugin's library.
+let downloadedEpisodes: LibraryStore["downloadedEpisodes"];
+let favorites: LibraryStore["favorites"];
+let localFiles: LibraryStore["localFiles"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let playlists: LibraryStore["playlists"];
+let queue: LibraryStore["queue"];
 
 type RenameListener = (file: TAbstractFile, oldPath: string) => void;
 
@@ -110,6 +111,8 @@ async function loadPlugin(data: Record<string, unknown>): Promise<PodNotes> {
 		},
 	});
 	await plugin.onload();
+	({ downloadedEpisodes, favorites, localFiles, playedEpisodes, playlists, queue } =
+		plugin.library);
 	loaded.push(plugin);
 	return plugin;
 }

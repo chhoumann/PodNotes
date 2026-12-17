@@ -6,6 +6,7 @@ import type { PodcastFeed } from "src/types/PodcastFeed";
 import { NetworkError } from "src/utility/networkRequest";
 import { privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { MemoryStorage, stubLegacyStorage } from "../../../tests/mocks/feeds";
+import { NO_DEVICE } from "../../../tests/mocks/services";
 import { transcriptFixture } from "../../../tests/mocks/transcriptFixtures";
 import {
 	choosePublishedTranscript,
@@ -225,6 +226,7 @@ describe("fetchPublishedTranscript", () => {
 				episodeOf(show),
 				{ key: "Show", reference: "transcripts/1.vtt", format: "vtt" },
 				signal,
+				NO_DEVICE,
 			),
 		).toEqual({
 			kind: "timed",
@@ -248,6 +250,7 @@ describe("fetchPublishedTranscript", () => {
 			episodeOf(show),
 			{ key: "Show", reference: "transcripts/1.vtt", format: "vtt" },
 			signal,
+			NO_DEVICE,
 		);
 
 		expect(transcript.kind).toBe("timed");
@@ -272,6 +275,7 @@ describe("fetchPublishedTranscript", () => {
 				episodeOf(show),
 				{ key: "Hidden", reference: "1.vtt", format: "vtt" },
 				signal,
+				NO_DEVICE,
 			),
 		).rejects.toThrow(
 			new PublishedTranscriptError(
@@ -299,6 +303,7 @@ describe("fetchPublishedTranscript", () => {
 				episodeOf(show),
 				{ key: "Show", reference: "1.vtt", format: "vtt" },
 				controller.signal,
+				NO_DEVICE,
 			),
 		).rejects.toBe(abort);
 	});
@@ -313,6 +318,7 @@ describe("fetchPublishedTranscript", () => {
 				episodeOf(show),
 				{ key: "Show", reference: "1.json", format: "json" },
 				signal,
+				NO_DEVICE,
 			),
 		).rejects.toThrow(
 			new PublishedTranscriptError("The published transcript could not be read."),
@@ -328,6 +334,7 @@ describe("fetchPublishedTranscript", () => {
 				episodeOf(show),
 				{ key: "Gone", reference: "1.vtt", format: "vtt" },
 				signal,
+				NO_DEVICE,
 			),
 		).rejects.toThrow(
 			new PublishedTranscriptError(
@@ -342,7 +349,7 @@ describe("fetchPublishedTranscript", () => {
 		fetchTextMock.mockResolvedValue(transcriptFixture("build-your-saas.vtt"));
 
 		const source = await findPublishedTranscript(feeds, episodeOf(hidden));
-		await fetchPublishedTranscript(feeds, episodeOf(hidden), source!, signal);
+		await fetchPublishedTranscript(feeds, episodeOf(hidden), source!, signal, NO_DEVICE);
 
 		const stored = [...storage.values.values()].map(String).join("\n");
 		expect(stored).toContain('"url":"1.vtt"');

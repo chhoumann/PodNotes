@@ -1,8 +1,6 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { requestUrl } from "obsidian";
-import { plugin } from "../store";
-import type PodNotes from "../main";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type DataAdapter, requestUrl } from "obsidian";
 import {
 	isPartialPath,
 	moveIntoPlace,
@@ -20,6 +18,12 @@ vi.mock("obsidian", async (importOriginal) => {
 
 const requestUrlMock = vi.mocked(requestUrl);
 
+/** The vault adapter a test describes. */
+let adapter: DataAdapter;
+const useAdapter = (fake: object) => {
+	adapter = fake as DataAdapter;
+};
+
 function res(status: number, body: number[], headers: Record<string, string> = {}) {
 	return {
 		status,
@@ -36,10 +40,7 @@ function setupAdapter() {
 	const appendBinary = vi.fn(async (path: string, data: ArrayBuffer) => {
 		writes.set(path, [...(writes.get(path) ?? []), ...new Uint8Array(data)]);
 	});
-	const app = {
-		vault: { adapter: { writeBinary, appendBinary } },
-	};
-	plugin.set({ app } as unknown as PodNotes);
+	useAdapter({ writeBinary, appendBinary });
 	return { writes, writeBinary, appendBinary };
 }
 
@@ -54,9 +55,6 @@ function probe(overrides: Partial<RangeProbe> = {}): RangeProbe {
 }
 
 beforeEach(() => requestUrlMock.mockReset());
-afterEach(() => {
-	plugin.set(undefined as unknown as PodNotes);
-});
 
 describe("probeAndFetchFirstChunk", () => {
 	it("parses a 206 Content-Range into supportsRange + totalSize and uses chunkSize in the Range header", async () => {
@@ -125,6 +123,7 @@ describe("writeStreamedFile", () => {
 			.mockResolvedValueOnce(res(206, [5, 6], { "content-range": "bytes 4-5/6" }));
 
 		const total = await writeStreamedFile(
+			adapter,
 			"https://example.com/ep.mp3",
 			"out.mp3",
 			probe({ totalSize: 6 }),
@@ -148,6 +147,7 @@ describe("writeStreamedFile", () => {
 		const a = setupAdapter();
 
 		const total = await writeStreamedFile(
+			adapter,
 			"https://example.com/ep.mp3",
 			"out.mp3",
 			probe({
@@ -170,6 +170,7 @@ describe("writeStreamedFile", () => {
 		requestUrlMock.mockResolvedValueOnce(res(206, [3, 4])).mockResolvedValueOnce(res(206, [5]));
 
 		const total = await writeStreamedFile(
+			adapter,
 			"https://example.com/ep.mp3",
 			"out.mp3",
 			probe({ totalSize: null }),
@@ -187,6 +188,7 @@ describe("writeStreamedFile", () => {
 
 		await expect(
 			writeStreamedFile(
+				adapter,
 				"https://example.com/ep.mp3",
 				"out.mp3",
 				probe({ totalSize: 6 }),
@@ -230,6 +232,7 @@ describe("download size cap (resource exhaustion)", () => {
 
 		await expect(
 			writeStreamedFile(
+				adapter,
 				"https://example.com/ep.mp3",
 				"out.mp3",
 				probe({ totalSize: null, firstChunk: new Uint8Array([1, 2]).buffer }),
@@ -248,6 +251,7 @@ describe("download size cap (resource exhaustion)", () => {
 
 		await expect(
 			writeStreamedFile(
+				adapter,
 				"https://example.com/ep.mp3",
 				"out.mp3",
 				probe({
@@ -276,7 +280,14 @@ describe("SSRF guard", () => {
 	it("writeStreamedFile refuses a blocked URL before touching the adapter", async () => {
 		const a = setupAdapter();
 		await expect(
-			writeStreamedFile("http://192.168.0.1/ep.mp3", "out.mp3", probe(), undefined, 2),
+			writeStreamedFile(
+				adapter,
+				"http://192.168.0.1/ep.mp3",
+				"out.mp3",
+				probe(),
+				undefined,
+				2,
+			),
 		).rejects.toThrow(/Refusing/);
 		expect(a.writeBinary).not.toHaveBeenCalled();
 		expect(requestUrlMock).not.toHaveBeenCalled();
@@ -326,11 +337,9 @@ describe("partialPathFor / isPartialPath", () => {
 describe("moveIntoPlace", () => {
 	it("moves the temp into place with a single rename (buffers nothing)", async () => {
 		const rename = vi.fn(async () => {});
-		plugin.set({
-			app: { vault: { adapter: { writeBinary: vi.fn(), rename } } },
-		} as unknown as PodNotes);
+		useAdapter({ writeBinary: vi.fn(), rename });
 
-		await moveIntoPlace("dir/.tok.ep.mp3.podnotes-partial", "dir/ep.mp3");
+		await moveIntoPlace(adapter, "dir/.tok.ep.mp3.podnotes-partial", "dir/ep.mp3");
 
 		expect(rename).toHaveBeenCalledWith("dir/.tok.ep.mp3.podnotes-partial", "dir/ep.mp3");
 	});
@@ -340,9 +349,7 @@ describe("sweepStalePartials", () => {
 	function setupSweepAdapter(files: string[]) {
 		const remove = vi.fn(async () => {});
 		const list = vi.fn(async () => ({ files, folders: [] as string[] }));
-		plugin.set({
-			app: { vault: { adapter: { writeBinary: vi.fn(), list, remove } } },
-		} as unknown as PodNotes);
+		useAdapter({ writeBinary: vi.fn(), list, remove });
 		return { remove, list };
 	}
 
@@ -353,7 +360,11 @@ describe("sweepStalePartials", () => {
 			"Podcasts/Ep.mp3", // real file -> keep
 		]);
 
-		await sweepStalePartials("Podcasts", (p) => p === "Podcasts/.Ep.live.podnotes-partial");
+		await sweepStalePartials(
+			adapter,
+			"Podcasts",
+			(p) => p === "Podcasts/.Ep.live.podnotes-partial",
+		);
 
 		expect(s.remove).toHaveBeenCalledTimes(1);
 		expect(s.remove).toHaveBeenCalledWith("Podcasts/.Ep.dead.podnotes-partial");
@@ -363,10 +374,8 @@ describe("sweepStalePartials", () => {
 		const list = vi.fn(async () => {
 			throw new Error("list failed");
 		});
-		plugin.set({
-			app: { vault: { adapter: { writeBinary: vi.fn(), list, remove: vi.fn() } } },
-		} as unknown as PodNotes);
+		useAdapter({ writeBinary: vi.fn(), list, remove: vi.fn() });
 
-		await expect(sweepStalePartials("Podcasts", () => false)).resolves.toBeUndefined();
+		await expect(sweepStalePartials(adapter, "Podcasts", () => false)).resolves.toBeUndefined();
 	});
 });

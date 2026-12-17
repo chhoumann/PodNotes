@@ -9,7 +9,9 @@ import { FeedUrlRepository } from "./services/FeedUrlRepository";
 import { resolveFeedUrl } from "./services/privateFeeds";
 import { DEFAULT_SETTINGS } from "./constants";
 import { PlayerController } from "./player/PlayerController";
-import { plugin, savedFeeds } from "./store";
+import type { LibraryStore } from "./store";
+import type { URIHost } from "./URIHandler";
+import { createTestLibrary, NO_DEVICE } from "../tests/mocks/services";
 import type { Episode } from "./types/Episode";
 import type { PodcastFeed } from "./types/PodcastFeed";
 import { privateFeedPlaceholder } from "./utility/privateFeedUrl";
@@ -29,25 +31,27 @@ const testEpisode: Episode = {
 };
 
 let player: PlayerController;
+let plugin: URIHost;
+let library: LibraryStore;
 let reveal = vi.fn();
 const playing = () => get(player.state).episode;
 
 function resetStores() {
+	({ library } = createTestLibrary());
 	player = new PlayerController(new FakeDocument().asPlayerDocument(), {
 		settings: structuredClone(DEFAULT_SETTINGS),
 		app: { vault: {} as never },
+		library,
 		checkpoint: (update) => update(),
 		saveSettings: () => Promise.resolve(),
 	});
 	reveal = vi.fn();
-	savedFeeds.set({});
 }
 
 beforeEach(resetStores);
 
 afterEach(() => {
 	resetStores();
-	plugin.set(undefined as never);
 });
 
 describe("podNotesURIHandler with saved feeds", () => {
@@ -81,19 +85,21 @@ describe("podNotesURIHandler with saved feeds", () => {
 			now: Date.now,
 		});
 		const subscriptions = { [patron.title]: patron, [testEpisode.podcastName]: publicFeed };
-		savedFeeds.set(subscriptions);
+		library.savedFeeds.set(subscriptions);
 		feeds.setSubscriptions(subscriptions);
-		plugin.set({
+		plugin = {
 			app: { vault: { getFileByPath: () => null } },
 			feeds,
 			feedUrls,
 			player,
-		} as never);
+			library,
+			device: () => NO_DEVICE,
+		} as never;
 		return { feeds, feedUrls, patron };
 	}
 	const publicFeed: PodcastFeed = { title: "Test Podcast", url: testFeedUrl, artworkUrl: "" };
 	const open = (url: string, episodeName: string) =>
-		podNotesURIHandler({ action: "podnotes", url, episodeName, time: "5" }, reveal);
+		podNotesURIHandler(plugin, { action: "podnotes", url, episodeName, time: "5" }, reveal);
 	const privateLink = privateFeedPlaceholder("Patron Show");
 
 	afterEach(() => {
@@ -121,7 +127,7 @@ describe("podNotesURIHandler with saved feeds", () => {
 		const retitled = { ...first, title: "Bonus: behind the scenes", guid: "patron-1" };
 		load.mockResolvedValue(feedDocument("Patron Show", [second, retitled]));
 
-		await podNotesURIHandler({
+		await podNotesURIHandler(plugin, {
 			action: "podnotes",
 			url: privateLink,
 			episodeName: first.title,

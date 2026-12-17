@@ -3,12 +3,14 @@ import type { Episode } from "src/types/Episode";
 import type DownloadedEpisode from "src/types/DownloadedEpisode";
 import { recordStore } from "./recordStore";
 
+export type DownloadsStore = ReturnType<typeof downloadsStore>;
+
 /**
  * The authoritative set of offline-available episodes, keyed by podcast name.
  * Both the download flow and manually added local files write here; the Local
- * Files playlist is a projection of this store (see `localFiles.syncWithDownloaded`).
+ * Files playlist is a projection of this store (see `projectLocalFiles`).
  */
-export const downloadedEpisodes = (() => {
+export function downloadsStore() {
 	const store = recordStore<DownloadedEpisode[]>();
 	const { subscribe, update, set } = store;
 
@@ -80,4 +82,4 @@ export const downloadedEpisodes = (() => {
 			return get(store)[episode.podcastName]?.find((e) => e.title === episode.title);
 		},
 	};
-})();
+}

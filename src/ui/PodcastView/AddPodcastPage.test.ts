@@ -8,7 +8,7 @@ import { FeedRepository, loadFeed } from "src/services/FeedRepository";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
 import { createLibraryActions } from "src/services/library";
 import { resolveFeedUrl } from "src/services/privateFeeds";
-import { plugin, savedFeeds } from "src/store";
+import type { LibraryStore } from "src/store";
 import {
 	fetchJsonWithTimeout,
 	fetchTextWithTimeout,
@@ -27,8 +27,8 @@ import {
 	type FakeResizeObservers,
 } from "../../../tests/mocks/resizeObserver";
 import {
+	createTestLibrary,
 	createTestServices,
-	pluginLibrary,
 	type TestServices,
 } from "../../../tests/mocks/services";
 import { PodcastSearch } from "./podcastSearch";
@@ -46,10 +46,15 @@ const APPLE_LINK = "https://podcasts.apple.com/us/podcast/huberman-lab/id1545953
 
 let services: TestServices;
 let dispose: () => void;
+// One library per test, kept when a test sets the services up again.
+let library: LibraryStore | undefined;
+let savedFeeds: LibraryStore["savedFeeds"];
 let online = writable(true);
 
 function setUp(secrets = new obsidian.SecretStorage()) {
 	dispose?.();
+	library ??= createTestLibrary().library;
+	savedFeeds = library.savedFeeds;
 	const feedUrls = new FeedUrlRepository(secrets);
 	const feeds = new FeedRepository({
 		load: loadFeed,
@@ -62,8 +67,8 @@ function setUp(secrets = new obsidian.SecretStorage()) {
 	({ services, dispose } = createTestServices({
 		app,
 		feeds,
-		library: pluginLibrary,
-		actions: createLibraryActions({ app, feeds, feedUrls, online }),
+		library,
+		actions: createLibraryActions({ app, library, feeds, feedUrls, online }),
 		search: new PodcastSearch(feeds, online),
 		online,
 	}));
@@ -106,7 +111,6 @@ function followPrivateShow(url = PRIVATE_URL) {
 }
 
 beforeEach(() => {
-	savedFeeds.set({});
 	fetchJsonMock.mockReset();
 	fetchTextMock.mockReset();
 	setUp();
@@ -114,8 +118,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	dispose();
-	savedFeeds.set({});
-	plugin.set(undefined as never);
+	library = undefined;
 	vi.restoreAllMocks();
 });
 

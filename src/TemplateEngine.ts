@@ -1,7 +1,7 @@
 import { htmlToMarkdown } from "obsidian";
-import { plugin } from "src/store";
-import { get } from "svelte/store";
+import type { IAPI } from "src/API/IAPI";
 import type { Episode } from "src/types/Episode";
+import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import getUrlExtension from "./utility/getUrlExtension";
 import { formatDate } from "./utility/formatDate";
@@ -17,7 +17,11 @@ import type { PodcastSegmentTimes } from "./utility/podcastSegment";
 import type { Chapter } from "./types/Chapter";
 import { normalizeChapters } from "./utility/normalizeChapters";
 import { isFetchableUrl } from "./utility/assertFetchableUrl";
-import { vaultSafeLinkTarget, withoutPrivateFeedAddresses } from "./services/privateFeeds";
+import {
+	type Device,
+	vaultSafeLinkTarget,
+	withoutPrivateFeedAddresses,
+} from "./services/privateFeeds";
 
 // Each tag is either a literal string or a function taking at most one argument
 // (the raw text after the leading colon, e.g. the format in {{date:YYYY}}). The
@@ -51,7 +55,18 @@ export interface Rendered {
 const TEMPLATE_TAG_REGEX = /\{\{(.*?)(:\s*.*?)?\}\}/g;
 
 export interface NoteTemplateContext {
+	device: Device;
+	/** For the parent feed's artwork and the feed note {{podcastlink}} points at. */
+	settings: Pick<IPodNotesSettings, "savedFeeds" | "feedNote">;
 	chapters?: Chapter[];
+}
+
+export interface TimestampTemplateContext {
+	device: Device;
+	api: Pick<IAPI, "getPodcastTimeFormatted" | "getPodcastSegmentFormatted">;
+	/** Seconds {{time}} lies before the current position. */
+	offset: number;
+	segment?: PodcastSegmentTimes;
 }
 
 export function templateHasTag(template: string, tag: Lowercase<string>): boolean {
@@ -64,19 +79,19 @@ export function templateHasTag(template: string, tag: Lowercase<string>): boolea
 // it holds no character reference or percent escape, and redaction leaves it
 // alone as text, where trailing punctuation cannot pass an address off as a
 // distinct whole-field URL.
-function feedRedactionContext(feed: PodcastFeed) {
+function feedRedactionContext(feed: PodcastFeed, device: Device) {
 	const title = ` ${feed.title} `;
 	const named =
 		!/&#|&\w+;|%[\da-f]{2}/i.test(title) &&
-		withoutPrivateFeedAddresses([title, { feedUrl: feed.url }] as const)[0] === title;
+		withoutPrivateFeedAddresses([title, { feedUrl: feed.url }] as const, device)[0] === title;
 	return { feedUrl: feed.url, podcastName: named ? feed.title : "" };
 }
 
-function withoutFeedAddresses(feed: PodcastFeed): PodcastFeed {
-	return withoutPrivateFeedAddresses([feed, { feedUrl: feed.url }] as const)[0];
+function withoutFeedAddresses(feed: PodcastFeed, device: Device): PodcastFeed {
+	return withoutPrivateFeedAddresses([feed, { feedUrl: feed.url }] as const, device)[0];
 }
 
-function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn, WarnFn]> {
+function useTemplateEngine(device: Device): Readonly<[ReplacerFn, AddTagFn, WarnFn]> {
 	const tags: Tags = {};
 	let warnings: string[] = [];
 
@@ -86,7 +101,7 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn, WarnFn]> {
 
 	function replacer(template: string): Rendered {
 		warnings = [];
-		const text = withoutPrivateFeedAddresses(template).replace(
+		const text = withoutPrivateFeedAddresses(template, device).replace(
 			TEMPLATE_TAG_REGEX,
 			(match: string, tagId: string, params: string) => {
 				const tagValue = tags[tagId.toLowerCase()];
@@ -279,7 +294,7 @@ function neutralizeMarkdownEmbeds(markdown: string): string {
  * rewritten here to avoid mangling legitimate inline code in programming show
  * notes.
  */
-function feedHtmlToMarkdown(html: string, source: object): string {
+function feedHtmlToMarkdown(html: string, source: object, device: Device): string {
 	const document = new DOMParser().parseFromString(html, "text/html");
 	for (const element of document.querySelectorAll(
 		"img, audio, video, source, iframe, object, embed, link",
@@ -292,7 +307,10 @@ function feedHtmlToMarkdown(html: string, source: object): string {
 		...element.attributes,
 		...element.childNodes,
 	]);
-	const [, values] = withoutPrivateFeedAddresses([source, nodes.map((node) => node.nodeValue)]);
+	const [, values] = withoutPrivateFeedAddresses(
+		[source, nodes.map((node) => node.nodeValue)],
+		device,
+	);
 	nodes.forEach((node, index) => (node.nodeValue = values[index]));
 	return neutralizeMarkdownEmbeds(
 		neutralizeExecutableCodeBlocks(htmlToMarkdown(document.body.innerHTML)),
@@ -333,15 +351,14 @@ export function resolveEpisodeUrl(episode: Episode): string {
 export function NoteTemplateEngine(
 	template: string,
 	liveEpisode: Episode,
-	context: NoteTemplateContext = {},
+	{ device, settings, chapters: liveChapters }: NoteTemplateContext,
 ): Rendered {
-	const [replacer, addTag, warn] = useTemplateEngine();
-	const parentFeed = get(plugin)?.settings?.savedFeeds?.[liveEpisode.podcastName];
-	const [episode, chapters, feedArtwork] = withoutPrivateFeedAddresses([
-		liveEpisode,
-		context.chapters,
-		parentFeed?.artworkUrl,
-	] as const);
+	const [replacer, addTag, warn] = useTemplateEngine(device);
+	const parentFeed = settings.savedFeeds[liveEpisode.podcastName];
+	const [episode, chapters, feedArtwork] = withoutPrivateFeedAddresses(
+		[liveEpisode, liveChapters, parentFeed?.artworkUrl] as const,
+		device,
+	);
 
 	const episodeUrl = resolveEpisodeUrl(episode);
 
@@ -349,14 +366,17 @@ export function NoteTemplateEngine(
 	addTag("description", (prependToLines?: string) =>
 		joinLines(
 			// reduce multiple new lines
-			feedHtmlToMarkdown(episode.description, liveEpisode)
+			feedHtmlToMarkdown(episode.description, liveEpisode, device)
 				.replace(/\n{3,}/g, "\n\n")
 				.split("\n"),
 			prependToLines,
 		),
 	);
 	addTag("content", (prependToLines?: string) =>
-		joinLines(feedHtmlToMarkdown(episode.content, liveEpisode).split("\n"), prependToLines),
+		joinLines(
+			feedHtmlToMarkdown(episode.content, liveEpisode, device).split("\n"),
+			prependToLines,
+		),
 	);
 	addTag("safetitle", replaceIllegalFileNameCharactersInString(episode.title));
 	addTag("stream", sanitizePortableResourceUrl(episode.streamUrl));
@@ -378,13 +398,13 @@ export function NoteTemplateEngine(
 	addTag("episodeartwork", sanitizePortableResourceUrl(episode.artworkUrl ?? ""));
 	addTag(
 		"feedurl",
-		sanitizeUrlForTemplate(vaultSafeLinkTarget(liveEpisode, liveEpisode.feedUrl) ?? ""),
+		sanitizeUrlForTemplate(vaultSafeLinkTarget(liveEpisode, liveEpisode.feedUrl, device) ?? ""),
 	);
 	addTag("feedartwork", sanitizePortableResourceUrl(feedArtwork ?? episode.artworkUrl ?? ""));
 	// A ready-made wikilink to the parent feed's note, pointing at the same file
 	// createFeedNote writes (derived from the feed-note path setting).
 	addTag("podcastlink", () => {
-		const link = getFeedNoteWikilink(episode.podcastName);
+		const link = getFeedNoteWikilink(episode.podcastName, settings.feedNote.path, device);
 		warn(link.warnings);
 		return link.text;
 	});
@@ -394,7 +414,7 @@ export function NoteTemplateEngine(
 	// in here, so a single templated link always jumps to where you left off.
 	// Empty when the episode has no feed/file URL to address it by. See issue #35.
 	addTag("episodelink", (label?: string) => {
-		const link = buildEpisodeResumeLink(liveEpisode);
+		const link = buildEpisodeResumeLink(liveEpisode, device);
 		return label === undefined || !link ? link : `[${escapeMarkdownText(label)}](${link})`;
 	});
 
@@ -403,11 +423,9 @@ export function NoteTemplateEngine(
 
 export function TimestampTemplateEngine(
 	template: string,
-	options: { segment?: PodcastSegmentTimes } = {},
+	{ device, api, offset, segment }: TimestampTemplateContext,
 ): Rendered {
-	const [replacer, addTag] = useTemplateEngine();
-	const { api, settings } = get(plugin);
-	const timestampOffset = settings.timestamp.offset ?? 0;
+	const [replacer, addTag] = useTemplateEngine(device);
 
 	// Without a segment, {{segment}} renders the current time as {{time}} does.
 	const timeTag =
@@ -420,12 +438,12 @@ export function TimestampTemplateEngine(
 						segment.endTime,
 						linkify,
 					)
-				: api.getPodcastTimeFormatted(format, linkify, timestampOffset);
+				: api.getPodcastTimeFormatted(format, linkify, offset);
 
 	addTag("time", timeTag(false));
 	addTag("linktime", timeTag(true));
-	addTag("segment", timeTag(false, options.segment));
-	addTag("linksegment", timeTag(true, options.segment));
+	addTag("segment", timeTag(false, segment));
+	addTag("linksegment", timeTag(true, segment));
 
 	return replacer(template);
 }
@@ -433,16 +451,21 @@ export function TimestampTemplateEngine(
 export function FilePathTemplateEngine(
 	template: string,
 	episode: Episode,
+	device: Device,
 	sanitizeFileName: FileNameSanitizer = replaceIllegalFileNameCharactersInString,
 ): Rendered {
-	const [replacer, addTag] = useTemplateEngine();
+	const [replacer, addTag] = useTemplateEngine(device);
 
-	addEpisodeFileNameTags(addTag, withoutPrivateFeedAddresses(episode), sanitizeFileName);
+	addEpisodeFileNameTags(addTag, withoutPrivateFeedAddresses(episode, device), sanitizeFileName);
 
 	return replacer(template);
 }
 
-export function DownloadPathTemplateEngine(template: string, episode: Episode): Rendered {
+export function DownloadPathTemplateEngine(
+	template: string,
+	episode: Episode,
+	device: Device,
+): Rendered {
 	// Removing the template extension, as this is added automatically depending on
 	// file type. Anchor the strip at end-of-string: getUrlExtension returns the
 	// FIRST '.ext' followed by '?'/'#'/end, which need not be the trailing one, so
@@ -454,9 +477,9 @@ export function DownloadPathTemplateEngine(template: string, episode: Episode): 
 		? template.replace(new RegExp(`\\.${templateExtension}$`, "i"), "")
 		: template;
 
-	const [replacer, addTag] = useTemplateEngine();
+	const [replacer, addTag] = useTemplateEngine(device);
 
-	addEpisodeFileNameTags(addTag, withoutPrivateFeedAddresses(episode));
+	addEpisodeFileNameTags(addTag, withoutPrivateFeedAddresses(episode, device));
 
 	return replacer(templateWithoutExtension);
 }
@@ -465,18 +488,22 @@ export function TranscriptTemplateEngine(
 	template: string,
 	liveEpisode: Episode,
 	liveTranscription: string,
+	device: Device,
 ): Rendered {
-	const [replacer, addTag] = useTemplateEngine();
-	const [episode, transcription] = withoutPrivateFeedAddresses([
-		liveEpisode,
-		liveTranscription,
-	] as const);
+	const [replacer, addTag] = useTemplateEngine(device);
+	const [episode, transcription] = withoutPrivateFeedAddresses(
+		[liveEpisode, liveTranscription] as const,
+		device,
+	);
 
 	addEpisodeFileNameTags(addTag, episode);
 	addTag("duration", durationTag(episode));
 	addTag("transcript", transcription);
 	addTag("description", (prependToLines?: string) =>
-		joinLines(feedHtmlToMarkdown(episode.description, liveEpisode).split("\n"), prependToLines),
+		joinLines(
+			feedHtmlToMarkdown(episode.description, liveEpisode, device).split("\n"),
+			prependToLines,
+		),
 	);
 	addTag("url", resolveEpisodeUrl(episode));
 	addTag("artwork", sanitizePortableResourceUrl(episode.artworkUrl ?? ""));
@@ -484,10 +511,14 @@ export function TranscriptTemplateEngine(
 	return replacer(template);
 }
 
-export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed): Rendered {
-	const [replacer, addTag] = useTemplateEngine();
-	const context = feedRedactionContext(liveFeed);
-	const [feed] = withoutPrivateFeedAddresses([liveFeed, context] as const);
+export function FeedNoteTemplateEngine(
+	template: string,
+	liveFeed: PodcastFeed,
+	device: Device,
+): Rendered {
+	const [replacer, addTag] = useTemplateEngine(device);
+	const context = feedRedactionContext(liveFeed, device);
+	const [feed] = withoutPrivateFeedAddresses([liveFeed, context] as const, device);
 
 	const safeTitle = replaceIllegalFileNameCharactersInString(feed.title);
 
@@ -502,13 +533,16 @@ export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed):
 	// inside quoted YAML frontmatter scalars (the default feed template uses both).
 	// A well-formed URL never contains the characters this neutralizes.
 	addTag("url", sanitizeUrlForTemplate(feed.link ?? ""));
-	addTag("feedurl", sanitizeUrlForTemplate(vaultSafeLinkTarget(liveFeed, liveFeed.url) ?? ""));
+	addTag(
+		"feedurl",
+		sanitizeUrlForTemplate(vaultSafeLinkTarget(liveFeed, liveFeed.url, device) ?? ""),
+	);
 	addTag("artwork", sanitizePortableResourceUrl(feed.artworkUrl ?? ""));
 	addTag("feedartwork", sanitizePortableResourceUrl(feed.artworkUrl ?? ""));
 	addTag("author", escapeMarkdownBodyText(feed.author ?? ""));
 	addTag("description", (prependToLines?: string) =>
 		joinLines(
-			feedHtmlToMarkdown(feed.description ?? "", context)
+			feedHtmlToMarkdown(feed.description ?? "", context, device)
 				.replace(/\n{3,}/g, "\n\n")
 				.split("\n"),
 			prependToLines,
@@ -519,10 +553,14 @@ export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed):
 	return replacer(template);
 }
 
-export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed): Rendered {
-	const [replacer, addTag] = useTemplateEngine();
+export function FeedFilePathTemplateEngine(
+	template: string,
+	feed: PodcastFeed,
+	device: Device,
+): Rendered {
+	const [replacer, addTag] = useTemplateEngine(device);
 
-	const nameTag = legalizedNameTag(withoutFeedAddresses(feed).title);
+	const nameTag = legalizedNameTag(withoutFeedAddresses(feed, device).title);
 	addTag("title", nameTag);
 	addTag("podcast", nameTag);
 	addTag("date", (format = "YYYY-MM-DD") => formatDate(new Date(), format));
@@ -537,19 +575,27 @@ export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed):
  * path-qualified (`[[folder/Name|Name]]`) so it can never resolve to an
  * unrelated note that happens to share the basename; otherwise a plain
  * `[[Name]]` is used. Falls back to the sanitized feed name when no feed-note
- * path is configured (or the plugin store is not yet ready, e.g. in unit tests).
+ * path is configured.
  */
-export function getFeedNoteWikilink(feedTitle: string): Rendered {
+export function getFeedNoteWikilink(
+	feedTitle: string,
+	feedNotePath: string,
+	device: Device,
+): Rendered {
 	const fallback = replaceIllegalFileNameCharactersInString(feedTitle);
-	const path = get(plugin)?.settings?.feedNote?.path?.trim();
+	const path = feedNotePath.trim();
 
 	if (!path) return { text: `[[${fallback}]]`, warnings: [] };
 
-	const { text: rendered, warnings } = FeedFilePathTemplateEngine(path, {
-		title: feedTitle,
-		url: "",
-		artworkUrl: "",
-	});
+	const { text: rendered, warnings } = FeedFilePathTemplateEngine(
+		path,
+		{
+			title: feedTitle,
+			url: "",
+			artworkUrl: "",
+		},
+		device,
+	);
 	// Apply the same length cap createFeedNote uses (#22) so the link targets the
 	// exact file written even when a long feed title is truncated. Mirror its
 	// `enforceMaxPathLength(addExtension(...))` derivation, then drop the .md.

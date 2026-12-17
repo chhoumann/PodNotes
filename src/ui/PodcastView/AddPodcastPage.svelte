@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { onMount } from "svelte";
-	import { importOPML } from "src/opml";
 	import { icon } from "../obsidian/icon";
 	import { pickFile } from "../pickFile";
-	import { pickVaultMedia } from "../pickVaultMedia";
 	import { useServices } from "./context";
 	import Cover from "./Cover.svelte";
 	import type { PodcastResult, SearchFailure } from "./podcastSearch";
 	import SearchField from "./SearchField.svelte";
 
 	let { firstRun }: { firstRun: boolean } = $props();
-	const { app, navigation, library, actions, search } = useServices();
+	const { navigation, library, actions, search, pickVaultMedia, importOPML } = useServices();
 	const { savedFeeds } = library;
 
 	// Back from Add podcast starts First run over, with no query and no search left to answer.
@@ -43,7 +41,7 @@
 
 {#snippet alternatives()}
 	<div class="pn-alts">
-		<button type="button" class="pn-bare pn-alt" onclick={() => pickVaultMedia(app)}>
+		<button type="button" class="pn-bare pn-alt" onclick={pickVaultMedia}>
 			<span {@attach icon("folder")}></span>Play a vault file
 		</button>
 		<button

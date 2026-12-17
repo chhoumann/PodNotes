@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import buildEpisodeResumeLink from "./buildEpisodeResumeLink";
-import { downloadedEpisodes } from "src/store";
+import buildResumeLink from "./buildEpisodeResumeLink";
+import { downloadsStore } from "src/store/downloads";
 import type { Episode } from "src/types/Episode";
 import type { LocalEpisode } from "src/types/LocalEpisode";
+
+const downloadedEpisodes = downloadsStore();
+const buildEpisodeResumeLink = (episode: Episode) =>
+	buildResumeLink(episode, {
+		privateAddresses: new Map(),
+		downloaded: (of) => downloadedEpisodes.getEpisode(of),
+	});
 
 const remoteEpisode: Episode = {
 	title: "Episode 1",

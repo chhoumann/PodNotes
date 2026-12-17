@@ -2,11 +2,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import getUniversalPodcastLink from "./getUniversalPodcastLink";
 import { queryiTunesPodcasts } from "./iTunesAPIConsumer";
-import { savedFeeds } from "./store";
+import { get, writable } from "svelte/store";
+import type { PodcastFeed } from "./types/PodcastFeed";
 import type { IAPI } from "./API/IAPI";
 import type { Episode } from "./types/Episode";
 import { fetchJsonWithTimeout } from "./utility/networkRequest";
 
+const savedFeeds = writable<Record<string, PodcastFeed>>({});
 const noticeSpy = vi.fn();
 
 vi.mock("obsidian", async (importOriginal) => {
@@ -90,7 +92,7 @@ afterEach(() => {
 describe("getUniversalPodcastLink", () => {
 	test("does nothing while no episode is selected", async () => {
 		await expect(
-			getUniversalPodcastLink({ podcast: undefined } as unknown as IAPI),
+			getUniversalPodcastLink({ podcast: undefined } as unknown as IAPI, get(savedFeeds)),
 		).resolves.toBeUndefined();
 
 		expect(queryiTunesMock).not.toHaveBeenCalled();
@@ -108,7 +110,7 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(queryiTunesMock).not.toHaveBeenCalled();
 		expect(requestMock).toHaveBeenCalledWith("https://pod.link/555.json?limit=1000", {
@@ -131,7 +133,7 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(queryiTunesMock).not.toHaveBeenCalled();
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/777/episode/ep-123");
@@ -155,7 +157,7 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(queryiTunesMock).not.toHaveBeenCalled();
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/222/episode/ep-123");
@@ -177,9 +179,12 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink({
-			podcast: { ...podcast, podcastName: "Example Show Alias" },
-		} as unknown as IAPI);
+		await getUniversalPodcastLink(
+			{
+				podcast: { ...podcast, podcastName: "Example Show Alias" },
+			} as unknown as IAPI,
+			get(savedFeeds),
+		);
 
 		expect(requestMock).toHaveBeenCalledWith(
 			"https://pod.link/222.json?limit=1000",
@@ -204,9 +209,12 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink({
-			podcast: { ...podcast, podcastName: "Example Show Alias" },
-		} as unknown as IAPI);
+		await getUniversalPodcastLink(
+			{
+				podcast: { ...podcast, podcastName: "Example Show Alias" },
+			} as unknown as IAPI,
+			get(savedFeeds),
+		);
 
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/222/episode/ep-123");
 	});
@@ -221,9 +229,12 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink({
-			podcast: { ...podcast, podcastName: "toString" },
-		} as unknown as IAPI);
+		await getUniversalPodcastLink(
+			{
+				podcast: { ...podcast, podcastName: "toString" },
+			} as unknown as IAPI,
+			get(savedFeeds),
+		);
 
 		expect(queryiTunesMock).not.toHaveBeenCalled();
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/333/episode/ep-123");
@@ -239,9 +250,12 @@ describe("getUniversalPodcastLink", () => {
 			},
 		});
 
-		await getUniversalPodcastLink({
-			podcast: { ...podcast, itunesTitle: "" },
-		} as unknown as IAPI);
+		await getUniversalPodcastLink(
+			{
+				podcast: { ...podcast, itunesTitle: "" },
+			} as unknown as IAPI,
+			get(savedFeeds),
+		);
 
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/555/episode/ep-123");
 	});
@@ -258,7 +272,7 @@ describe("getUniversalPodcastLink", () => {
 			},
 		]);
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(queryiTunesMock).toHaveBeenCalledWith("Example Show");
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/999/episode/ep-123");
@@ -287,7 +301,7 @@ describe("getUniversalPodcastLink", () => {
 			},
 		]);
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/222/episode/ep-123");
 	});
@@ -295,7 +309,7 @@ describe("getUniversalPodcastLink", () => {
 	test("shows an actionable notice when the podcast cannot be matched", async () => {
 		queryiTunesMock.mockResolvedValue([]);
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(requestMock).not.toHaveBeenCalled();
 		expect(writeTextMock).not.toHaveBeenCalled();
@@ -315,7 +329,7 @@ describe("getUniversalPodcastLink", () => {
 		});
 		setClipboard(() => Promise.reject(new Error("denied")));
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(noticeMessages()).not.toContain("Universal episode link copied to clipboard.");
 		expect(noticeMessages()).toContain(
@@ -334,7 +348,7 @@ describe("getUniversalPodcastLink", () => {
 		});
 		removeClipboard();
 
-		await getUniversalPodcastLink(api);
+		await getUniversalPodcastLink(api, get(savedFeeds));
 
 		expect(noticeMessages()).toContain(
 			"Clipboard unavailable. Episode link: https://pod.link/555/episode/ep-123",

@@ -38,8 +38,16 @@
 		position: number;
 		onseek(time: number): void;
 	} = $props();
-	const { app, feeds, online, settings, rowHasNote, saveTranscriptNote, transcribeFromAudio } =
-		useServices();
+	const {
+		app,
+		feeds,
+		online,
+		settings,
+		rowHasNote,
+		saveTranscriptNote,
+		transcribeFromAudio,
+		device,
+	} = useServices();
 
 	let load = $state.raw<Load>({ kind: "loading" });
 	let list: HTMLElement | undefined = $state();
@@ -68,7 +76,7 @@
 	// deleted since changes rowHasNote, and the transcript path is a setting.
 	const note = $derived.by(() => {
 		void $rowHasNote;
-		return transcriptNote(app.vault, $settings, episode);
+		return transcriptNote(app.vault, $settings, episode, device());
 	});
 	const notePath = $derived(note?.path);
 	const choice = $derived(transcriptionChoice($settings));
@@ -131,7 +139,7 @@
 			return;
 		}
 		const { signal } = (controller = new AbortController());
-		loadTranscript(feeds, target, signal, note ? saved(note) : undefined).then(
+		loadTranscript(feeds, target, signal, device(), note ? saved(note) : undefined).then(
 			(shown) => {
 				if (!signal.aborted) load = shown ? { kind: "ready", ...shown } : { kind: "none" };
 			},

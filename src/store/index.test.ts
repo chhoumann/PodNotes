@@ -1,9 +1,8 @@
 import type { Vault } from "obsidian";
 import { get, type Writable } from "svelte/store";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 
 import type { Episode } from "src/types/Episode";
-import type { IPodNotes } from "src/types/IPodNotes";
 import type { PlayedEpisode } from "src/types/PlayedEpisode";
 import type DownloadedEpisode from "src/types/DownloadedEpisode";
 import {
@@ -13,18 +12,28 @@ import {
 	QUEUE_SETTINGS,
 } from "src/constants";
 import { selectSource } from "src/player/source";
-import { bindStoresToSettings } from "src/store/persistence";
+import { createTestLibrary, type TestLibraryHost } from "../../tests/mocks/services";
 import {
 	dedupeEpisodesByKey,
-	downloadedEpisodes,
-	localFiles,
-	playedEpisodes,
-	playlists,
-	queue,
+	findLocalEpisode,
+	type LibraryStore,
 	reorderEpisodes,
 	sanitizeEpisodeListLimit,
-	savedFeeds,
 } from "./index";
+
+let host: TestLibraryHost;
+let downloadedEpisodes: LibraryStore["downloadedEpisodes"];
+let localFiles: LibraryStore["localFiles"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let queue: LibraryStore["queue"];
+
+beforeEach(() => {
+	const created = createTestLibrary();
+	host = created.host;
+	({ downloadedEpisodes, localFiles, playedEpisodes, queue } = created.library);
+	library = created.library;
+});
+let library: LibraryStore;
 
 const episode: Episode = {
 	title: "Shared title",
@@ -181,17 +190,9 @@ function downloadedEpisode(
 	};
 }
 
-describe("localFiles store — syncWithDownloaded (issue #176)", () => {
-	beforeEach(() => {
-		downloadedEpisodes.set({});
-		localFiles.set({
-			...LOCAL_FILES_SETTINGS,
-			episodes: [],
-		});
-	});
-
+describe("localFiles: projected from downloadedEpisodes (issue #176)", () => {
 	test("mirrors downloaded episodes across every podcast bucket", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [downloadedEpisode("Podcast A", "Ep 1")],
 			"Podcast B": [
 				downloadedEpisode("Podcast B", "Ep 2"),
@@ -204,7 +205,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("keeps same-title episodes from different podcasts (composite-key dedup)", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [downloadedEpisode("Podcast A", "Shared title")],
 			"Podcast B": [downloadedEpisode("Podcast B", "Shared title")],
 		});
@@ -215,7 +216,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("preserves filePath/size and the real podcastName (not coerced)", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Real Podcast": [
 				downloadedEpisode("Real Podcast", "Ep 1", {
 					filePath: "podcasts/real.mp3",
@@ -231,7 +232,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("keeps manual local files with podcastName 'local file'", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"local file": [downloadedEpisode("local file", "My Recording")],
 		});
 
@@ -246,10 +247,10 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 				downloadedEpisode("Podcast A", "Ep 2"),
 			],
 		};
-		localFiles.syncWithDownloaded(map);
+		downloadedEpisodes.set(map);
 		expect(get(localFiles).episodes).toHaveLength(2);
 
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [downloadedEpisode("Podcast A", "Ep 2")],
 		});
 
@@ -258,11 +259,11 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("empty map clears the playlist but preserves its metadata", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [downloadedEpisode("Podcast A", "Ep 1")],
 		});
 
-		localFiles.syncWithDownloaded({});
+		downloadedEpisodes.set({});
 
 		const playlist = get(localFiles);
 		expect(playlist.episodes).toEqual([]);
@@ -271,7 +272,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("is a no-op when membership is unchanged (no store notification)", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [downloadedEpisode("Podcast A", "Ep 1")],
 		});
 		const before = get(localFiles);
@@ -279,20 +280,22 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 		// Svelte notifies subscribers for every object value (safe_not_equal treats
 		// objects as always-changed), so a no-op must not touch the store at all --
 		// otherwise the localFiles persistence binding + saveSettings would re-run.
+		host.saveSettings.mockClear();
 		let notifications = 0;
 		const unsubscribe = localFiles.subscribe(() => {
 			notifications += 1;
 		});
 		expect(notifications).toBe(1); // immediate fire on subscribe
 
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [downloadedEpisode("Podcast A", "Ep 1")],
 		});
 		expect(notifications).toBe(1); // unchanged membership -> no extra notification
 		expect(get(localFiles)).toBe(before); // store value object reused
+		expect(host.settings.localFiles).toEqual(before);
 
 		// A real membership change does notify.
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [
 				downloadedEpisode("Podcast A", "Ep 1"),
 				downloadedEpisode("Podcast A", "Ep 2"),
@@ -304,7 +307,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("updates metadata when a same-key local media entry changes", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"local file": [
 				downloadedEpisode("local file", "Lecture", {
 					filePath: "Audio/Lecture.mp3",
@@ -313,7 +316,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 			],
 		});
 
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"local file": [
 				downloadedEpisode("local file", "Lecture", {
 					streamUrl: "app://resource/Videos/Lecture.mp4?1",
@@ -330,7 +333,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("getLocalEpisode prefers a manual local file over a same-titled download", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Real Podcast": [downloadedEpisode("Real Podcast", "Collision")],
 			"local file": [
 				downloadedEpisode("local file", "Collision", {
@@ -339,11 +342,11 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 			],
 		});
 
-		expect(localFiles.getLocalEpisode("Collision")?.podcastName).toBe("local file");
+		expect(findLocalEpisode(get(localFiles), "Collision")?.podcastName).toBe("local file");
 	});
 
 	test("dedupes identical composite keys, keeping the first occurrence", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [
 				downloadedEpisode("Podcast A", "Dup", { filePath: "first.mp3" }),
 				downloadedEpisode("Podcast A", "Dup", { filePath: "second.mp3" }),
@@ -356,7 +359,7 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 	});
 
 	test("skips entries with no usable episode key", () => {
-		localFiles.syncWithDownloaded({
+		downloadedEpisodes.set({
 			"Podcast A": [
 				downloadedEpisode("Podcast A", ""),
 				downloadedEpisode("Podcast A", "Valid"),
@@ -377,8 +380,6 @@ describe("localFiles store — syncWithDownloaded (issue #176)", () => {
 			"recordings/my recording.m4a",
 			2048,
 		);
-
-		localFiles.syncWithDownloaded(get(downloadedEpisodes));
 
 		const [ep] = get(localFiles).episodes;
 		expect(ep?.title).toBe("My Recording");
@@ -605,22 +606,12 @@ describe("queue store", () => {
 
 	test("a move persists the new order through the settings binding", () => {
 		setQueue("A", "B", "C");
+		host.saveSettings.mockClear();
 
-		const fakePlugin = {
-			settings: { queue: { ...QUEUE_SETTINGS, episodes: [] } },
-			saveSettings: vi.fn(),
-		} as unknown as IPodNotes;
+		queue.reorder({ episode: ep("A"), relativeTo: ep("C"), side: "after" });
 
-		const unbind = bindStoresToSettings(fakePlugin);
-
-		try {
-			queue.reorder({ episode: ep("A"), relativeTo: ep("C"), side: "after" });
-
-			expect(fakePlugin.settings.queue.episodes.map((e) => e.title)).toEqual(["B", "C", "A"]);
-			expect(fakePlugin.saveSettings).toHaveBeenCalled();
-		} finally {
-			unbind();
-		}
+		expect(host.settings.queue.episodes.map((e) => e.title)).toEqual(["B", "C", "A"]);
+		expect(host.saveSettings).toHaveBeenCalled();
 	});
 });
 
@@ -651,12 +642,7 @@ describe("sanitizeEpisodeListLimit (issue #114)", () => {
 
 describe("stores keyed by a podcast, playlist or episode name", () => {
 	const names = ["toString", "__proto__", "constructor", "hasOwnProperty"];
-	const stores = [
-		["savedFeeds", savedFeeds],
-		["downloadedEpisodes", downloadedEpisodes],
-		["playedEpisodes", playedEpisodes],
-		["playlists", playlists],
-	] as unknown as [string, Writable<Record<string, unknown>>][];
+	const stores = ["savedFeeds", "downloadedEpisodes", "playedEpisodes", "playlists"] as const;
 
 	afterEach(() => {
 		for (const field of ["time", "finished"]) {
@@ -666,7 +652,8 @@ describe("stores keyed by a podcast, playlist or episode name", () => {
 
 	test.each(stores)(
 		"%s keeps the names it is given, after a set and a replacing update, and finds no other",
-		(_, store) => {
+		(name) => {
+			const store = library[name] as unknown as Writable<Record<string, unknown>>;
 			store.set(Object.fromEntries(names.map((name) => [name, { name }])));
 			store.update((current) => ({ ...current, Other: { name: "Other" } }));
 

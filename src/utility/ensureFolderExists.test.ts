@@ -1,6 +1,9 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ensureFolderExists } from "./ensureFolderExists";
-import { plugin } from "../store";
+import type { Vault } from "obsidian";
+
+/** The vault a test describes. */
+let vault: Vault;
 
 function deferred() {
 	let resolve!: () => void;
@@ -24,27 +27,19 @@ function setupApp(existing: string[] = []) {
 		created.push(path);
 	});
 
-	plugin.set({
-		app: {
-			vault: {
-				getAbstractFileByPath: (path: string) => (present.has(path) ? { path } : null),
-				createFolder,
-			},
-		},
-	} as never);
+	vault = {
+		getAbstractFileByPath: (path: string) => (present.has(path) ? { path } : null),
+		createFolder,
+	} as unknown as Vault;
 
 	return { created, createFolder };
 }
-
-afterEach(() => {
-	plugin.set(undefined as never);
-});
 
 describe("ensureFolderExists", () => {
 	it("creates each missing segment, parents first", async () => {
 		const { created } = setupApp();
 
-		await ensureFolderExists("podcast/My Show/Season 1");
+		await ensureFolderExists("podcast/My Show/Season 1", vault);
 
 		expect(created).toEqual(["podcast", "podcast/My Show", "podcast/My Show/Season 1"]);
 	});
@@ -52,7 +47,9 @@ describe("ensureFolderExists", () => {
 	it("does not recreate existing intermediate folders", async () => {
 		const { created, createFolder } = setupApp(["podcast", "podcast/My Show"]);
 
-		await expect(ensureFolderExists("podcast/My Show/Season 1")).resolves.toBeUndefined();
+		await expect(
+			ensureFolderExists("podcast/My Show/Season 1", vault),
+		).resolves.toBeUndefined();
 
 		expect(created).toEqual(["podcast/My Show/Season 1"]);
 		expect(createFolder).toHaveBeenCalledTimes(1);
@@ -61,7 +58,7 @@ describe("ensureFolderExists", () => {
 	it("is a no-op for an empty path (file at the vault root)", async () => {
 		const { created, createFolder } = setupApp();
 
-		await ensureFolderExists("");
+		await ensureFolderExists("", vault);
 
 		expect(created).toEqual([]);
 		expect(createFolder).not.toHaveBeenCalled();
@@ -70,7 +67,7 @@ describe("ensureFolderExists", () => {
 	it("ignores empty segments from leading/trailing/double slashes", async () => {
 		const { created } = setupApp();
 
-		await ensureFolderExists("a//b/");
+		await ensureFolderExists("a//b/", vault);
 
 		expect(created).toEqual(["a", "a/b"]);
 	});
@@ -83,50 +80,25 @@ describe("ensureFolderExists", () => {
 		const createFolder = vi.fn(async () => {
 			throw new Error("Folder already exists.");
 		});
-		plugin.set({
-			app: {
-				vault: {
-					getAbstractFileByPath: () => null,
-					createFolder,
-				},
-			},
-		} as never);
-
-		await expect(ensureFolderExists("Podcasts/My Show")).resolves.toBeUndefined();
-		expect(createFolder).toHaveBeenCalled();
-	});
-
-	it("uses a passed vault instead of the default app.vault", async () => {
-		// The default (plugin app) vault would record nothing; the injected vault
-		// must be used.
-		setupApp();
-		const created: string[] = [];
-		const injected = {
+		vault = {
 			getAbstractFileByPath: () => null,
-			createFolder: vi.fn(async (path: string) => {
-				created.push(path);
-			}),
-		} as unknown as Parameters<typeof ensureFolderExists>[1];
+			createFolder,
+		} as unknown as Vault;
 
-		await ensureFolderExists("Podcasts/My Show", injected);
-
-		expect(created).toEqual(["Podcasts", "Podcasts/My Show"]);
+		await expect(ensureFolderExists("Podcasts/My Show", vault)).resolves.toBeUndefined();
+		expect(createFolder).toHaveBeenCalled();
 	});
 
 	it("rethrows a genuine createFolder failure", async () => {
 		const createFolder = vi.fn(async () => {
 			throw new Error("EACCES: permission denied");
 		});
-		plugin.set({
-			app: {
-				vault: {
-					getAbstractFileByPath: () => null,
-					createFolder,
-				},
-			},
-		} as never);
+		vault = {
+			getAbstractFileByPath: () => null,
+			createFolder,
+		} as unknown as Vault;
 
-		await expect(ensureFolderExists("Podcasts/My Show")).rejects.toThrow("EACCES");
+		await expect(ensureFolderExists("Podcasts/My Show", vault)).rejects.toThrow("EACCES");
 	});
 
 	it("stops between folder segments when the lifecycle guard fails", async () => {

@@ -1,16 +1,4 @@
-import {
-	downloadedEpisodes,
-	episodeListLimit,
-	favorites,
-	localFiles,
-	playedEpisodes,
-	playlists,
-	queue,
-	savedFeeds,
-	hidePlayedEpisodes,
-	plugin,
-} from "src/store";
-import { bindStoresToSettings } from "src/store/persistence";
+import { LibraryStore } from "src/store";
 import { registerCommands } from "src/commands";
 import { normalizePath, Notice, Plugin, type WorkspaceLeaf } from "obsidian";
 import { API } from "src/API/API";
@@ -56,7 +44,12 @@ import {
 import { CredentialRepository } from "./services/CredentialRepository";
 import { CREDENTIAL_KINDS, CREDENTIALS } from "./types/Credentials";
 import { FeedUrlRepository } from "./services/FeedUrlRepository";
-import { privateFeedAddresses, protectPrivateFeeds, resolveFeedUrl } from "./services/privateFeeds";
+import {
+	type Device,
+	privateFeedAddresses,
+	protectPrivateFeeds,
+	resolveFeedUrl,
+} from "./services/privateFeeds";
 import { redactPrivateFeedAddresses } from "./utility/privateFeedUrl";
 import { FeedRepository, loadFeed } from "./services/FeedRepository";
 import { onlineStatus } from "./services/online";
@@ -96,11 +89,11 @@ export default class PodNotes extends Plugin implements IPodNotes {
 	public capture!: CaptureService;
 	public navigation!: Navigation;
 	public online!: Readable<boolean>;
+	public library!: LibraryStore;
 
 	// Store subscriptions tied to the plugin lifetime. Disposed together in onunload.
 	private storeUnsubscribers: Unsubscriber[] = [];
 	private transcriptionService?: TranscriptionService;
-	private localFilesMirrorUnsubscribe?: Unsubscriber;
 	private closeRenames?: () => void;
 
 	private isUnloaded = false;
@@ -150,7 +143,6 @@ export default class PodNotes extends Plugin implements IPodNotes {
 				}
 			}),
 		);
-		plugin.set(this);
 		this.online = onlineStatus(window);
 		this.credentials = new CredentialRepository(this.app.secretStorage);
 		this.feedUrls = new FeedUrlRepository(this.app.secretStorage);
@@ -162,7 +154,10 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		});
 
 		await this.loadSettings();
+		// The writer's base is the file as loaded, before the library writes its slices
+		// into settings, so its first save writes what the library normalized.
 		this.writer = this.createWriter(MAIN_WINDOW_CLOCK);
+		this.library = new LibraryStore(this);
 		// Obsidian calls onExternalSettingsChange only when data.json's modified time is later
 		// than PodNotes' last save. A sync client can keep the other device's earlier time, and
 		// a write right after a save can round to the same millisecond, so the writer checks
@@ -176,7 +171,6 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		);
 		writer.report();
 
-		this.setCollectionStores();
 		// The media lives in the main window, so playback outlasts the view and popouts.
 		const mainDocument = window.document;
 		this.player = new PlayerController(mainDocument, this);
@@ -189,23 +183,12 @@ export default class PodNotes extends Plugin implements IPodNotes {
 			void this.flushSaves();
 		});
 
-		// Mirror every store-backed slice of state into settings, and keep the feed
-		// repository's subscriptions current. The subscriptions are tied to the plugin
-		// lifetime; onunload disposes them.
+		// Keep the feed repository's subscriptions current. onunload disposes this.
 		this.storeUnsubscribers.push(
-			bindStoresToSettings(this),
-			savedFeeds.subscribe((feeds) => this.feeds.setSubscriptions(feeds)),
+			this.library.savedFeeds.subscribe((feeds) => this.feeds.setSubscriptions(feeds)),
 		);
 
-		// Keep the Local Files playlist in sync with downloaded episodes (issue #176).
-		// downloadedEpisodes is the authoritative offline set, so mirror it into the
-		// localFiles playlist that the Local files page renders. Svelte's immediate-fire
-		// backfills already-downloaded episodes on load; later changes keep it current.
-		this.localFilesMirrorUnsubscribe = downloadedEpisodes.subscribe((downloaded) =>
-			localFiles.syncWithDownloaded(downloaded),
-		);
-
-		this.api = new API();
+		this.api = new API(this);
 		this.capture = new CaptureService(this);
 
 		// All user-facing commands live in src/commands.ts; this keeps onload
@@ -238,10 +221,10 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		this.app.workspace.onLayoutReady(this.onLayoutReady.bind(this));
 
 		this.registerObsidianProtocolHandler("podnotes", (action) =>
-			podNotesURIHandler(action, () => this.showPlayer()),
+			podNotesURIHandler(this, action, () => this.showPlayer()),
 		);
 
-		this.registerEvent(getContextMenuHandler(this.app));
+		this.registerEvent(getContextMenuHandler(this));
 		const renames = getVaultRenameHandler(this);
 		this.registerEvent(renames.eventRef);
 		this.closeRenames = renames.close;
@@ -298,6 +281,14 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		await this.activateView();
 	}
 
+	/** This device's private feed addresses and local copies, as notes and links need them now. */
+	device(): Device {
+		return {
+			privateAddresses: privateFeedAddresses(this.settings.savedFeeds, this.feedUrls),
+			downloaded: (episode) => this.library.downloadedEpisodes.getEpisode(episode),
+		};
+	}
+
 	openSettingsTab(): void {
 		this.app.setting.open();
 		this.app.setting.openTabById(this.manifest.id);
@@ -307,8 +298,7 @@ export default class PodNotes extends Plugin implements IPodNotes {
 	setAutoQueue(enabled: boolean): void {
 		if (this.settings.autoQueue === enabled) return;
 		this.settings.autoQueue = enabled;
-		// Views read settings through the plugin store, so it must tell them.
-		plugin.set(this);
+		this.library.settingsChanged();
 		void this.saveSettings();
 	}
 
@@ -346,7 +336,7 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		void this.writer?.unload();
 		for (const unsubscribe of this.storeUnsubscribers) unsubscribe();
 		this.storeUnsubscribers = [];
-		this.localFilesMirrorUnsubscribe?.();
+		this.library?.dispose();
 		this.transcriptionService?.dispose();
 		this.transcriptionService = undefined;
 
@@ -618,20 +608,6 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		};
 	}
 
-	/** The stores of the persisted collections, from settings. The player's state is not one. */
-	private setCollectionStores(): void {
-		// Before downloads: their mirror rebuilds Local Files from this store's playlist.
-		localFiles.set(this.settings.localFiles);
-		playedEpisodes.set(this.settings.playedEpisodes);
-		savedFeeds.set(this.settings.savedFeeds);
-		playlists.set(this.settings.playlists);
-		queue.set(this.settings.queue);
-		favorites.set(this.settings.favorites);
-		downloadedEpisodes.set(this.settings.downloadedEpisodes);
-		hidePlayedEpisodes.set(this.settings.hidePlayedEpisodes);
-		episodeListLimit.set(this.settings.episodeListLimit);
-	}
-
 	private publishDocument(doc: PersistedPodNotesDataV2): void {
 		const decoded = decodePodNotesData(doc);
 		// In place, so code that holds plugin.settings across a save (an import) sees the
@@ -640,7 +616,7 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		for (const key of Object.keys(settings)) delete settings[key];
 		Object.assign(settings, decoded.settings);
 		this.persistenceUnknownFields = decoded.unknownFields;
-		this.setCollectionStores();
+		this.library.load(this.settings);
 		this.player?.restore(this.settings.currentEpisode);
 	}
 

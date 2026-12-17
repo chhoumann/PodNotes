@@ -1,5 +1,6 @@
 import { type App, Notice } from "obsidian";
-import { plugin, savedFeeds } from "./store";
+import type PodNotes from "./main";
+import type { FeedUrlRepository } from "./services/FeedUrlRepository";
 import {
 	internPrivateFeed,
 	isSavedFeed,
@@ -24,7 +25,11 @@ function getAttributeCaseInsensitive(node: Element, name: string): string | null
 	return attr?.value.trim() || null;
 }
 
-async function importOPML(opml: string): Promise<void> {
+async function importOPML(
+	plugin: Pick<PodNotes, "feeds" | "feedUrls" | "library">,
+	opml: string,
+): Promise<void> {
+	const { savedFeeds } = plugin.library;
 	try {
 		const dp = new DOMParser();
 		const dom = dp.parseFromString(opml, "application/xml");
@@ -53,7 +58,7 @@ async function importOPML(opml: string): Promise<void> {
 
 		const savedAtStart = get(savedFeeds);
 		const existingSavedFeeds = Object.values(savedAtStart);
-		const { feeds, feedUrls } = get(plugin);
+		const { feeds, feedUrls } = plugin;
 		const newPodcastsToAdd = incompletePodcastsToAdd.filter(
 			(pod) => !existingSavedFeeds.some((saved) => isSavedFeed(saved, pod.url, feedUrls)),
 		);
@@ -168,7 +173,12 @@ async function importOPML(opml: string): Promise<void> {
 	}
 }
 
-async function exportOPML(app: App, feeds: PodcastFeed[], filePath = "PodNotes_Export.opml") {
+async function exportOPML(
+	app: App,
+	feedUrls: FeedUrlRepository,
+	feeds: PodcastFeed[],
+	filePath = "PodNotes_Export.opml",
+) {
 	// Escape every interpolated attribute value so titles/URLs containing &, <,
 	// >, or " produce well-formed XML that round-trips back through importOPML.
 	// `&` must run first so the entities written by the later replaces are not
@@ -185,7 +195,7 @@ async function exportOPML(app: App, feeds: PodcastFeed[], filePath = "PodNotes_E
 	// xmlUrl rather than a placeholder.
 	let exportedPrivateFeeds = 0;
 	const feedOutline = (feed: PodcastFeed) => {
-		const url = resolveFeedUrl(feed, get(plugin).feedUrls) ?? "";
+		const url = resolveFeedUrl(feed, feedUrls) ?? "";
 		if (feed.urlSecretId && url) exportedPrivateFeeds += 1;
 		return `<outline text="${escAttr(feed.title)}" type="rss" xmlUrl="${escAttr(url)}" />`;
 	};

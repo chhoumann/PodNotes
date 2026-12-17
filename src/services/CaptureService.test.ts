@@ -1,10 +1,15 @@
 import { SecretStorage } from "obsidian";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
-import { plugin } from "src/store";
+import type { NoteHost } from "src/createPodcastNote";
 import type { Episode } from "src/types/Episode";
+import type { PodcastFeed } from "src/types/PodcastFeed";
 import { quickAddVariables } from "./CaptureService";
 import { FeedUrlRepository } from "./FeedUrlRepository";
+import { privateFeedAddresses } from "./privateFeeds";
+
+/** The plugin `library` describes, as main.ts builds its device. */
+let plugin: NoteHost;
 
 const address = "https://private.example.com/rss?auth=NOTE_SENTINEL";
 const placeholder = "podnotes-private-feed:Paid";
@@ -31,25 +36,30 @@ const privateEpisode: Episode = {
 	content: "",
 };
 
-function library(subscribed: boolean) {
+function library(subscribed: boolean): NoteHost {
 	const feedUrls = new FeedUrlRepository(new SecretStorage());
 	const urlSecretId = feedUrls.store(address);
-	plugin.set({
-		feedUrls,
-		settings: {
-			...structuredClone(DEFAULT_SETTINGS),
-			savedFeeds: subscribed
-				? { Paid: { title: "Paid", url: placeholder, urlSecretId, artworkUrl: "" } }
-				: {},
-		},
-	} as never);
+	const settings = {
+		...structuredClone(DEFAULT_SETTINGS),
+		savedFeeds: (subscribed
+			? { Paid: { title: "Paid", url: placeholder, urlSecretId, artworkUrl: "" } }
+			: {}) as Record<string, PodcastFeed>,
+	};
+	plugin = {
+		settings,
+		device: () => ({
+			privateAddresses: privateFeedAddresses(settings.savedFeeds, feedUrls),
+			downloaded: () => undefined,
+		}),
+	} as unknown as NoteHost;
+	return plugin;
 }
-
-afterEach(() => plugin.set(undefined as never));
 
 test("a moment gives QuickAdd its text, position, link and episode", () => {
 	library(false);
-	expect(quickAddVariables(publicEpisode, { text: "- 01:02:03 ", start: 3723.5 })).toEqual({
+	expect(
+		quickAddVariables(plugin, publicEpisode, { text: "- 01:02:03 ", start: 3723.5 }),
+	).toEqual({
 		timestamp: "- 01:02:03 ",
 		time: "1:02:03",
 		seconds: "3723",
@@ -64,7 +74,7 @@ test("a moment gives QuickAdd its text, position, link and episode", () => {
 test("a segment gives QuickAdd its range", () => {
 	library(false);
 	expect(
-		quickAddVariables(publicEpisode, {
+		quickAddVariables(plugin, publicEpisode, {
 			text: "- 01:01:53-01:02:03 ",
 			start: 3713.5,
 			end: 3723.5,
@@ -85,6 +95,7 @@ test("a subscribed private feed links by its placeholder", () => {
 	library(true);
 	expect(
 		quickAddVariables(
+			plugin,
 			{ ...privateEpisode, feedUrl: placeholder },
 			{ text: "- 1:05", start: 65 },
 		),
@@ -112,7 +123,7 @@ test.each([
 		url: `${address}"`,
 	};
 	expect(
-		quickAddVariables(quoting, { text: `- 1:05 from ${address}`, start: 65, end: 70 }),
+		quickAddVariables(plugin, quoting, { text: `- 1:05 from ${address}`, start: 65, end: 70 }),
 	).toEqual({
 		timestamp: "- 1:05 from podnotes-private-feed:Paid",
 		time: "1:05-1:10",

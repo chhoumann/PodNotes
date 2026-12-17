@@ -10,12 +10,12 @@ import { FeedRepository } from "src/services/FeedRepository";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
 import { createLibraryActions } from "src/services/library";
 import { resolveFeedUrl } from "src/services/privateFeeds";
-import { hidePlayedEpisodes, playedEpisodes, plugin, savedFeeds } from "src/store";
+import type { LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import { privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { deferred, feedDocument, MemoryStorage } from "../../../tests/mocks/feeds";
-import { pluginLibrary } from "../../../tests/mocks/services";
+import { createTestLibrary, NO_DEVICE } from "../../../tests/mocks/services";
 import { FakeDocument } from "../../../tests/mocks/fakeMedia";
 import { DEFAULT_SETTINGS } from "src/constants";
 import { PlayerController } from "src/player/PlayerController";
@@ -26,7 +26,7 @@ import PodcastView from "./PodcastView.svelte";
 
 function renderView() {
 	const app = new obsidian.App();
-	const { feeds } = get(plugin);
+	const { feeds } = plugin;
 	return render(PodcastView, {
 		props: {
 			services: {
@@ -36,16 +36,17 @@ function renderView() {
 				feeds,
 				navigation,
 				scope: new obsidian.Scope(app.scope),
-				library: pluginLibrary,
+				library,
 				actions: createLibraryActions({
 					app,
+					library,
 					feeds,
 					feedUrls: new FeedUrlRepository(app.secretStorage),
 					online: readable(true),
 				}),
 				search: new PodcastSearch(feeds, readable(true)),
 				online: readable(true),
-				settings: readable(structuredClone(DEFAULT_SETTINGS)),
+				settings: library.settings,
 				captureTimestamp: async () => null,
 				openSettings: () => {},
 				saveTranscriptNote: () => {},
@@ -53,6 +54,12 @@ function renderView() {
 				setAutoQueue: () => {},
 				hasNote: () => false,
 				rowHasNote: readable(() => false),
+				device: () => NO_DEVICE,
+				pickVaultMedia: () => {},
+				importOPML: async () => {},
+				notes: { open: () => {}, create: () => {} },
+				feedNotes: { find: () => null, open: () => {}, create: () => {} },
+				downloads: { add: () => {}, remove: () => {} },
 			},
 		},
 	});
@@ -140,12 +147,8 @@ function usePlugin(fields: Record<string, unknown> = {}) {
 		now: Date.now,
 	});
 	unsubscribeFeeds();
-	unsubscribeFeeds = savedFeeds.subscribe((saved) => feeds.setSubscriptions(saved));
-	plugin.set({
-		...fields,
-		feeds,
-		player,
-	} as never);
+	unsubscribeFeeds = library.savedFeeds.subscribe((saved) => feeds.setSubscriptions(saved));
+	plugin = { ...fields, feeds, player, library, device: () => NO_DEVICE } as TestPlugin;
 	return feeds;
 }
 
@@ -174,19 +177,25 @@ function respondByUrl(responses: Record<string, Episode[]>) {
 function resetStores() {
 	unsubscribeFeeds();
 	unsubscribeFeeds = () => {};
-	savedFeeds.set({});
-	hidePlayedEpisodes.set(false);
-	playedEpisodes.set({});
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	library = createTestLibrary(settings).library;
 	navigation = new Navigation();
 	player = new PlayerController(new FakeDocument().asPlayerDocument(), {
-		settings: structuredClone(DEFAULT_SETTINGS),
+		settings,
 		app: { vault: {} as never },
+		library,
 		checkpoint: (update) => update(),
 		saveSettings: () => Promise.resolve(),
 	});
-	plugin.set(undefined as never);
 }
 
+type TestPlugin = Parameters<typeof createPodcastNote>[0] & {
+	feeds: FeedRepository;
+	player: PlayerController;
+	library: LibraryStore;
+};
+let plugin: TestPlugin;
+let library: LibraryStore;
 let player: PlayerController;
 let navigation: Navigation;
 const playingEpisode = () => get(player.state).episode;
@@ -197,7 +206,7 @@ const listed = () =>
 beforeEach(() => {
 	resetStores();
 	storage = new MemoryStorage();
-	savedFeeds.set({ [testFeed.title]: testFeed });
+	library.savedFeeds.set({ [testFeed.title]: testFeed });
 	respondByUrl({ [testFeed.url]: [testEpisode] });
 });
 
@@ -237,16 +246,14 @@ describe("PodcastView integration flow", () => {
 	test("select feed → play episode → create note with resolved template", async () => {
 		const { appMock, createdFiles, leaf } = bootstrapAppMock();
 
-		// createPodcastNote resolves the vault/workspace off the plugin's app
-		// reference (get(plugin).app), so expose the same mock there too.
 		usePlugin({
 			app: appMock,
 			settings: {
+				...structuredClone(DEFAULT_SETTINGS),
 				note: {
 					path: "Podcasts/{{podcast}}/{{date}}/{{title}}",
 					template: "# {{title}}\n{{description}}\nStream: {{stream}}",
 				},
-				feedCache: { enabled: false, ttlHours: 6 },
 			},
 		});
 
@@ -263,7 +270,7 @@ describe("PodcastView integration flow", () => {
 
 		const current = playingEpisode();
 		expect(current).toBeDefined();
-		await createPodcastNote(current as Episode);
+		await createPodcastNote(plugin, current as Episode);
 
 		const expectedPath = "Podcasts/Test Podcast/2024-01-15/Episode 1 Launch.md";
 
@@ -283,7 +290,7 @@ describe("PodcastView integration flow", () => {
 			url === testFeed.url ? first.promise : second.promise,
 		);
 		usePlugin();
-		savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
+		library.savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
 		navigation.goRoot("latest");
 
 		renderView();
@@ -305,8 +312,8 @@ describe("PodcastView integration flow", () => {
 	test("opens a global played episodes view from the library", async () => {
 		const playedEpisode = episode("Already Finished", testFeed, "2023-01-15T00:00:00.000Z");
 		respondByUrl({ [testFeed.url]: [testEpisode, playedEpisode] });
-		hidePlayedEpisodes.set(true);
-		playedEpisodes.set({
+		library.hidePlayedEpisodes.set(true);
+		library.playedEpisodes.set({
 			[`${testFeed.title}::${playedEpisode.title}`]: {
 				title: playedEpisode.title,
 				podcastName: testFeed.title,
@@ -346,7 +353,7 @@ describe("PodcastView integration flow", () => {
 
 		beforeEach(async () => {
 			respondByUrl({ [testFeed.url]: [alphaEpisode], [secondFeed.url]: [betaEpisode] });
-			savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
+			library.savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
 			usePlugin();
 			renderView();
 			await fireEvent.click(await screen.findByRole("button", { name: testFeed.title }));
@@ -360,12 +367,12 @@ describe("PodcastView integration flow", () => {
 		test("never lists it under the podcast opened since", async () => {
 			await back();
 			await fireEvent.click(await screen.findByRole("button", { name: secondFeed.title }));
-			expect(get(get(plugin).feeds).get(testFeed.title)?.status).toBe("loading");
+			expect(get(plugin.feeds).get(testFeed.title)?.status).toBe("loading");
 
 			refresh.resolve(feedDocument(testFeed.title, [alphaEpisode]));
 
 			await waitFor(() =>
-				expect(get(get(plugin).feeds).get(testFeed.title)?.status).toBe("ready"),
+				expect(get(plugin.feeds).get(testFeed.title)?.status).toBe("ready"),
 			);
 			await settled();
 			expect(listed()).toEqual([betaEpisode.title]);
@@ -385,13 +392,13 @@ describe("PodcastView integration flow", () => {
 	});
 
 	test("an open podcast that is removed falls back to Latest Episodes", async () => {
-		savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
+		library.savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
 		usePlugin();
 		renderView();
 		await fireEvent.click(await screen.findByRole("button", { name: secondFeed.title }));
 		await waitFor(() => expect(mockLoad).toHaveBeenCalledTimes(2));
 
-		savedFeeds.set({ [testFeed.title]: testFeed });
+		library.savedFeeds.set({ [testFeed.title]: testFeed });
 		expect(await screen.findByRole("heading", { name: "Latest episodes" })).toBeInTheDocument();
 		await fireEvent.click(screen.getByLabelText("Refresh all feeds"));
 
@@ -418,7 +425,7 @@ describe("PodcastView integration flow", () => {
 		expect(within(banner).getByRole("button", { name: "Retry" })).toBeEnabled();
 		expect(listed()).toEqual([testEpisode.title]);
 
-		savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
+		library.savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
 		await back();
 		await fireEvent.click(await screen.findByRole("button", { name: /^Second Podcast/ }));
 		await waitFor(() => expect(mockLoad).toHaveBeenCalledWith(secondFeed.url));
@@ -436,7 +443,7 @@ describe("PodcastView integration flow", () => {
 			urlSecretId: "podnotes-feed-url-gone",
 			artworkUrl: "",
 		};
-		savedFeeds.set({ [testFeed.title]: testFeed, [patron.title]: patron });
+		library.savedFeeds.set({ [testFeed.title]: testFeed, [patron.title]: patron });
 		usePlugin();
 		renderView();
 		await waitFor(() => expect(mockLoad).toHaveBeenCalledTimes(1));
@@ -461,13 +468,13 @@ describe("PodcastView integration flow", () => {
 	test("Latest Episodes drops a podcast as soon as it is removed", async () => {
 		const betaEpisode = episode("Beta One", secondFeed, "2024-02-01T00:00:00.000Z");
 		respondByUrl({ [testFeed.url]: [testEpisode], [secondFeed.url]: [betaEpisode] });
-		savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
+		library.savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
 		navigation.goRoot("latest");
 		usePlugin();
 		renderView();
 		await waitFor(() => expect(listed()).toEqual([betaEpisode.title, testEpisode.title]));
 
-		savedFeeds.set({ [testFeed.title]: testFeed });
+		library.savedFeeds.set({ [testFeed.title]: testFeed });
 
 		await waitFor(() => expect(listed()).toEqual([testEpisode.title]));
 	});
@@ -496,8 +503,8 @@ describe("issue #174 feed cache cap regression", () => {
 	});
 
 	test("played view bypasses the truncated cache for older finished episodes", async () => {
-		hidePlayedEpisodes.set(true);
-		playedEpisodes.set({
+		library.hidePlayedEpisodes.set(true);
+		library.playedEpisodes.set({
 			[`${testFeed.title}::${oldEpisode.title}`]: {
 				title: oldEpisode.title,
 				podcastName: testFeed.title,
@@ -568,10 +575,10 @@ describe("issue #174 feed cache cap regression", () => {
 	});
 
 	test("played view only fetches feeds with finished played episodes", async () => {
-		hidePlayedEpisodes.set(true);
+		library.hidePlayedEpisodes.set(true);
 		await cacheFeeds([testFeed, fullFeed], [secondFeed, [createNumberedEpisode(900)]]);
-		savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
-		playedEpisodes.set({
+		library.savedFeeds.set({ [testFeed.title]: testFeed, [secondFeed.title]: secondFeed });
+		library.playedEpisodes.set({
 			[`${testFeed.title}::${oldEpisode.title}`]: {
 				title: oldEpisode.title,
 				podcastName: testFeed.title,
@@ -591,8 +598,8 @@ describe("issue #174 feed cache cap regression", () => {
 	});
 
 	test("reopening played view reuses the full feed without refetching", async () => {
-		hidePlayedEpisodes.set(true);
-		playedEpisodes.set({
+		library.hidePlayedEpisodes.set(true);
+		library.playedEpisodes.set({
 			[`${testFeed.title}::${oldEpisode.title}`]: {
 				title: oldEpisode.title,
 				podcastName: testFeed.title,

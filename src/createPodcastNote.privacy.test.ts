@@ -1,24 +1,45 @@
 // @vitest-environment jsdom
 import { SecretStorage, TFile } from "obsidian";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { DEFAULT_SETTINGS } from "./constants";
-import { createPodcastNoteFileIfNotExists } from "./createPodcastNote";
+import { createPodcastNoteFileIfNotExists, type NoteHost } from "./createPodcastNote";
 import { FeedUrlRepository } from "./services/FeedUrlRepository";
 import FeedDocumentParser from "./parser/feedDocumentParser";
-import { plugin } from "./store";
+import { privateFeedAddresses } from "./services/privateFeeds";
 import * as engines from "./TemplateEngine";
+import type { Chapter } from "./types/Chapter";
 import type { Episode } from "./types/Episode";
-import buildEpisodeResumeLink from "./utility/buildEpisodeResumeLink";
-import { formatEpisodeTimestamp } from "./utility/formatEpisodeTimestamp";
+import type { PodcastFeed } from "./types/PodcastFeed";
+import buildResumeLink from "./utility/buildEpisodeResumeLink";
+import { formatEpisodeTimestamp as formatTimestamp } from "./utility/formatEpisodeTimestamp";
 
-const text =
-	<A extends unknown[]>(engine: (...args: A) => engines.Rendered) =>
-	(...args: A) =>
-		engine(...args).text;
-const FeedFilePathTemplateEngine = text(engines.FeedFilePathTemplateEngine);
-const FeedNoteTemplateEngine = text(engines.FeedNoteTemplateEngine);
-const NoteTemplateEngine = text(engines.NoteTemplateEngine);
-const TranscriptTemplateEngine = text(engines.TranscriptTemplateEngine);
+/** The plugin `noteVault` describes. Notes and links take this device from it, as main.ts builds it. */
+let plugin: NoteHost;
+const device = () => plugin.device();
+const NoteTemplateEngine = (
+	template: string,
+	episode: Episode,
+	{ chapters }: { chapters?: Chapter[] } = {},
+) =>
+	engines.NoteTemplateEngine(template, episode, {
+		device: device(),
+		settings: plugin.settings,
+		chapters,
+	}).text;
+const TranscriptTemplateEngine = (template: string, episode: Episode, transcription: string) =>
+	engines.TranscriptTemplateEngine(template, episode, transcription, device()).text;
+const FeedNoteTemplateEngine = (template: string, feed: PodcastFeed) =>
+	engines.FeedNoteTemplateEngine(template, feed, device()).text;
+const FeedFilePathTemplateEngine = (template: string, feed: PodcastFeed) =>
+	engines.FeedFilePathTemplateEngine(template, feed, device()).text;
+const buildEpisodeResumeLink = (episode: Episode) => buildResumeLink(episode, device());
+const formatEpisodeTimestamp = (
+	episode: Episode,
+	seconds: number,
+	format: string,
+	linkify: boolean,
+	end?: number,
+) => formatTimestamp(episode, seconds, format, linkify, device(), end);
 
 const address = "https://private.example.com/rss?auth=NOTE_SENTINEL";
 const placeholder = "podnotes-private-feed:Paid";
@@ -37,8 +58,7 @@ function noteVault(subscribed: boolean, artworkUrl = "") {
 	const written: Array<{ path: string; content: string }> = [];
 	const feedUrls = new FeedUrlRepository(new SecretStorage());
 	const urlSecretId = feedUrls.store(address);
-	plugin.set({
-		feedUrls,
+	plugin = {
 		settings: {
 			...structuredClone(DEFAULT_SETTINGS),
 			savedFeeds: subscribed
@@ -59,11 +79,13 @@ function noteVault(subscribed: boolean, artworkUrl = "") {
 			},
 			metadataCache: { getFileCache: () => null },
 		},
-	} as never);
+		device: () => ({
+			privateAddresses: privateFeedAddresses(plugin.settings.savedFeeds, feedUrls),
+			downloaded: () => undefined,
+		}),
+	} as unknown as NoteHost;
 	return written;
 }
-
-afterEach(() => plugin.set(undefined as never));
 
 test.each([
 	address,
@@ -71,7 +93,7 @@ test.each([
 	"https:\\\\private.example.com/rss?auth=NOTE_SENTINEL",
 ])("a newly written note redacts a subscribed feed quoted as %s", async (quoted) => {
 	const written = noteVault(true);
-	await createPodcastNoteFileIfNotExists({
+	await createPodcastNoteFileIfNotExists(plugin, {
 		...episode,
 		feedUrl: placeholder,
 		description: `Your feed: ${quoted}.`,
@@ -88,7 +110,7 @@ test.each([
 
 test("an unsubscribed private episode writes no feed address and keeps its live URL", async () => {
 	const written = noteVault(false);
-	await createPodcastNoteFileIfNotExists(episode);
+	await createPodcastNoteFileIfNotExists(plugin, episode);
 	expect(written).toHaveLength(1);
 	expect(written[0].content).toContain("# Private episode");
 	expect(written[0].content).toContain(episode.url);
@@ -202,7 +224,7 @@ test.each([
 		expect(formatEpisodeTimestamp(quoted, 65, "HH:mm:ss", true)).toBe("00:01:05");
 		expect(formatEpisodeTimestamp(quoted, 65, "HH:mm:ss", true, 70)).toBe("00:01:05-00:01:10");
 		expect(buildEpisodeResumeLink(quoted)).toBe("");
-		await createPodcastNoteFileIfNotExists(quoted);
+		await createPodcastNoteFileIfNotExists(plugin, quoted);
 		expect(written).toHaveLength(1);
 		expect(written[0].path).toBe(path);
 		expect(written[0].content).not.toContain("Resume in PodNotes");
@@ -217,7 +239,7 @@ test.each([`Your feed: ${address.replace("_", "&#95;")}`, `Your feed: &lt;${addr
 		const written = noteVault(true);
 		const rss = `<rss><channel><title>Paid</title><item><title>Private episode</title><enclosure url="${episode.streamUrl}"/><description><![CDATA[<p>${html}</p>]]></description></item></channel></rss>`;
 		const [item] = new FeedDocumentParser().parseEpisodes(rss).episodes;
-		await createPodcastNoteFileIfNotExists({
+		await createPodcastNoteFileIfNotExists(plugin, {
 			...item,
 			url: episode.url,
 			podcastName: "Paid",

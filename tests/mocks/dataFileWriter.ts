@@ -1,4 +1,5 @@
 import type PodNotes from "src/main";
+import { LibraryStore } from "src/store";
 import type { Clock } from "src/persistence/writer";
 
 /** A clock whose time and timers move only when a test moves them. */
@@ -40,8 +41,18 @@ export function dataFileText(data: unknown): string {
 	return JSON.stringify(data, undefined, 2);
 }
 
-/** Gives a plugin built with Object.create the writer its onload would create. */
+/**
+ * Gives a plugin built with Object.create the writer its onload would create, and then,
+ * as onload does, its library when it has none.
+ */
 export function attachDataFileWriter(plugin: PodNotes, clock: Clock = manualClock()): void {
 	const internals = plugin as unknown as { createWriter(clock: Clock): unknown };
 	Object.assign(plugin, { writer: internals.createWriter(clock) });
+	if (plugin.library) return;
+	// onload creates it before the plugin is ready, so its first writes into settings save nothing.
+	const state = plugin as unknown as { isReady: boolean };
+	const { isReady } = state;
+	state.isReady = false;
+	plugin.library = new LibraryStore(plugin);
+	state.isReady = isReady;
 }

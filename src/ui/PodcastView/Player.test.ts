@@ -5,7 +5,7 @@ import { flushSync, tick } from "svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
-import { plugin, queue } from "src/store";
+import { type LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import { isLocalFile } from "src/utility/isLocalFile";
 import type { FakeDocument } from "../../../tests/mocks/fakeMedia";
@@ -16,12 +16,10 @@ import {
 	installResizeObserver,
 	type FakeResizeObservers,
 } from "../../../tests/mocks/resizeObserver";
-import {
-	createTestServices,
-	pluginLibrary,
-	type TestServices,
-} from "../../../tests/mocks/services";
+import { createTestServices, type TestServices } from "../../../tests/mocks/services";
 import PodcastView from "./PodcastView.svelte";
+
+let queue: LibraryStore["queue"];
 
 vi.mock("src/utility/fetchChapters", async (importOriginal) => ({
 	...(await importOriginal<typeof import("src/utility/fetchChapters")>()),
@@ -58,7 +56,8 @@ let dispose: () => void;
 let widths: FakeResizeObservers;
 
 beforeEach(() => {
-	({ services, doc, dispose } = createTestServices({ library: pluginLibrary }));
+	({ services, doc, dispose } = createTestServices());
+	({ queue } = services.library);
 	widths = installResizeObserver();
 });
 
@@ -224,9 +223,9 @@ describe("the full player", () => {
 	});
 
 	test("the skip buttons name and skip the configured lengths", async () => {
-		get(plugin).settings.skipBackwardLength = 10;
-		get(plugin).settings.skipForwardLength = 45;
-		plugin.update((host) => host);
+		get(services.library.settings).skipBackwardLength = 10;
+		get(services.library.settings).skipForwardLength = 45;
+		services.library.settingsChanged();
 		await openPlayer();
 
 		await fireEvent.click(button("Back 10 seconds"));
@@ -235,7 +234,10 @@ describe("the full player", () => {
 		expect(button("Back 10 seconds")).toHaveTextContent("10");
 		expect(services.api.skipBackward).toHaveBeenCalledTimes(1);
 		expect(services.api.skipForward).toHaveBeenCalledTimes(1);
-		Object.assign(get(plugin).settings, { skipBackwardLength: 15, skipForwardLength: 15 });
+		Object.assign(get(services.library.settings), {
+			skipBackwardLength: 15,
+			skipForwardLength: 15,
+		});
 	});
 
 	test("when the media fails, the stage says so and Retry loads it again; the transport waits", async () => {

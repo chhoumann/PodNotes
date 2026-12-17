@@ -3,23 +3,14 @@ import { fireEvent, render, screen, within } from "@testing-library/svelte";
 import { SecretStorage, TFile } from "obsidian";
 import { tick } from "svelte";
 import { get } from "svelte/store";
-import {
-	afterEach,
-	beforeEach,
-	describe,
-	expect,
-	type Mock,
-	onTestFinished,
-	test,
-	vi,
-} from "vitest";
+import { afterEach, beforeEach, describe, expect, type Mock, test, vi } from "vitest";
 import type { ParsedFeedEpisodes, TranscriptLink } from "src/parser/feedDocumentParser";
 import { FeedRepository } from "src/services/FeedRepository";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
 import { renderTranscriptBody, timestampStyle } from "src/services/publishedTranscript";
 import { DEFAULT_SETTINGS } from "src/constants";
 import { TranscriptTemplateEngine } from "src/TemplateEngine";
-import { plugin } from "src/store";
+import { privateFeedAddresses } from "src/services/privateFeeds";
 import type { Episode } from "src/types/Episode";
 import { NetworkError } from "src/utility/networkRequest";
 import { privateFeedPlaceholder } from "src/utility/privateFeedUrl";
@@ -31,7 +22,7 @@ import {
 	installResizeObserver,
 	type FakeResizeObservers,
 } from "../../../tests/mocks/resizeObserver";
-import { createTestServices, type TestServices } from "../../../tests/mocks/services";
+import { createTestServices, NO_DEVICE, type TestServices } from "../../../tests/mocks/services";
 import PodcastView from "./PodcastView.svelte";
 
 const fetchTextMock = vi.hoisted(() => vi.fn());
@@ -158,9 +149,9 @@ function vaultOf(notes: Map<string, { file: TFile; text: string }>) {
 
 /** A transcript note saved before for `played`, and the spy that opens a note. */
 function noteSavedBefore(played: Episode, text = "") {
-	const { settings } = get(plugin);
+	const settings = get(services.library.settings);
 	settings.transcript.path = "Transcripts/{{title}}.md";
-	plugin.set(get(plugin));
+	services.library.settingsChanged();
 	const saved = Object.assign(new TFile(), { path: `Transcripts/${played.title}.md` });
 	const notes = new Map([[saved.path, { file: saved, text }]]);
 	return { saved, notes, ...vaultOf(notes) };
@@ -414,9 +405,9 @@ describe("a published transcript", () => {
 	});
 
 	test("opens the note saved before, also offline, instead of saving it again, as long as it is there", async () => {
-		const { settings } = get(plugin);
+		const settings = get(services.library.settings);
 		settings.transcript.path = "Transcripts/{{title}}.md";
-		plugin.set(get(plugin));
+		services.library.settingsChanged();
 		const notes = new Map<string, { file: TFile; text: string }>();
 		const note = (folder: string, { title }: Episode) =>
 			Object.assign(new TFile(), { path: `${folder}/${title}.md` });
@@ -442,7 +433,7 @@ describe("a published transcript", () => {
 		const moved = note("Elsewhere", played);
 		notes.set(moved.path, { file: moved, text: "" });
 		settings.transcript.path = "Elsewhere/{{title}}.md";
-		plugin.set(get(plugin));
+		services.library.settingsChanged();
 		await tick();
 		await fireEvent.click(button("Open note"));
 		expect(openFile).toHaveBeenLastCalledWith(moved);
@@ -533,23 +524,15 @@ describe("a transcript that did not load", () => {
 		const feedUrls = new FeedUrlRepository(new SecretStorage());
 		const urlSecretId = feedUrls.store(SECRET);
 		const placeholder = privateFeedPlaceholder("Field Notes");
-		const host = get(plugin);
-		plugin.set({
-			...host,
-			feedUrls,
-			settings: {
-				...host.settings,
-				savedFeeds: {
-					"Field Notes": {
-						title: "Field Notes",
-						url: placeholder,
-						urlSecretId,
-						artworkUrl: "",
-					},
-				},
-			},
-		} as never);
-		onTestFinished(() => plugin.set(host));
+		const savedFeeds = {
+			"Field Notes": { title: "Field Notes", url: placeholder, urlSecretId, artworkUrl: "" },
+		};
+		Object.assign(services, {
+			device: () => ({
+				privateAddresses: privateFeedAddresses(savedFeeds, feedUrls),
+				downloaded: () => undefined,
+			}),
+		});
 		fetchTextMock.mockResolvedValue(
 			`WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n<v Host>Your feed is ${SECRET}\n`,
 		);
@@ -627,8 +610,8 @@ describe("an episode whose feed publishes no transcript", () => {
 	});
 
 	test("names the provider the settings choose", async () => {
-		get(plugin).settings.transcript.provider = "deepgram";
-		plugin.update((host) => host);
+		get(services.library.settings).transcript.provider = "deepgram";
+		services.library.settingsChanged();
 		await openTranscript(episodeOf([]), 0);
 
 		expect(
@@ -637,8 +620,8 @@ describe("an episode whose feed publishes no transcript", () => {
 	});
 
 	test("names the user's own server without calling it paid, and keeps it on while offline", async () => {
-		get(plugin).settings.transcript.provider = "openai-compatible";
-		plugin.update((host) => host);
+		get(services.library.settings).transcript.provider = "openai-compatible";
+		services.library.settingsChanged();
 		await openTranscript(episodeOf([]), 0);
 		const own = await screen.findByRole("button", { name: /^Transcribe with/ });
 		expect(own).toHaveAccessibleName("Transcribe with your server");
@@ -817,11 +800,13 @@ describe("a saved transcript note", () => {
 					{ kind: "timed", cues: timeline },
 					{
 						episode: played,
+						device: NO_DEVICE,
 						speakerTemplate: DEFAULT_SETTINGS.transcript.diarization.speakerTemplate,
 						timestamp: timestampStyle(DEFAULT_SETTINGS.timestamp.template),
 						paragraphLength,
 					},
 				),
+				NO_DEVICE,
 			).text;
 
 		const { saved, notes, modify } = noteSavedBefore(played, noteFor("short"));

@@ -1,6 +1,15 @@
 import { describe, expect, test } from "vitest";
 import type { Episode } from "src/types/Episode";
-import { formatEpisodeTimestamp } from "./formatEpisodeTimestamp";
+import { formatEpisodeTimestamp as format } from "./formatEpisodeTimestamp";
+import { NO_DEVICE } from "../../tests/mocks/services";
+
+const formatEpisodeTimestamp = (
+	episode: Episode,
+	seconds: number,
+	template: string,
+	linkify: boolean,
+	end?: number,
+) => format(episode, seconds, template, linkify, NO_DEVICE, end);
 
 const episode: Episode = {
 	title: "Pilot + Q&A",

@@ -1,8 +1,7 @@
 import type { Episode } from "src/types/Episode";
-import { downloadedEpisodes } from "src/store";
 import encodePodnotesURI from "./encodePodnotesURI";
 import { episodeLinkTarget } from "./episodeLinkTarget";
-import { vaultSafeLinkTarget } from "src/services/privateFeeds";
+import { type Device, vaultSafeLinkTarget } from "src/services/privateFeeds";
 
 /**
  * Build an `obsidian://podnotes` deep link that reopens `episode` in the PodNotes
@@ -18,10 +17,11 @@ import { vaultSafeLinkTarget } from "src/services/privateFeeds";
  * still gets a working link instead of none. Returns "" when nothing can address the
  * episode, or the link would carry a private feed address (see vaultSafeLinkTarget).
  */
-export default function buildEpisodeResumeLink(episode: Episode): string {
+export default function buildEpisodeResumeLink(episode: Episode, device: Device): string {
 	const target = vaultSafeLinkTarget(
 		episode,
-		episodeLinkTarget(episode) ?? downloadedEpisodes.getEpisode(episode)?.filePath,
+		episodeLinkTarget(episode, device) ?? device.downloaded(episode)?.filePath,
+		device,
 	);
 
 	// URIHandler rejects an empty episodeName, so without a title there is no

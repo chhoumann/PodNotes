@@ -2,17 +2,28 @@ import { getFileByPath } from "../tests/mocks/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as obsidian from "obsidian";
 import { TFile, TFolder } from "obsidian";
-import { get } from "svelte/store";
 import createPodcastNote, {
 	createPodcastNoteFileIfNotExists,
 	episodeNoteFinder,
 	findExactPodcastNote,
 	getPodcastNote,
+	type NoteHost,
 } from "./createPodcastNote";
-import { plugin } from "./store";
+import { DEFAULT_SETTINGS } from "./constants";
+import { NO_DEVICE } from "../tests/mocks/services";
 import type { Chapter } from "./types/Chapter";
 import type { Episode } from "./types/Episode";
 import { deferred } from "../tests/mocks/feeds";
+
+/** The plugin a test describes: its vault and settings, on a device without private feeds. */
+let plugin: NoteHost;
+function usePlugin({ app, settings }: { app: unknown; settings: object }): void {
+	plugin = {
+		app,
+		settings: { ...structuredClone(DEFAULT_SETTINGS), ...settings },
+		device: () => NO_DEVICE,
+	} as unknown as NoteHost;
+}
 
 const mockFetchChapters = vi.hoisted(() => vi.fn());
 
@@ -68,12 +79,11 @@ describe("createPodcastNote chapters template support (#47)", () => {
 	afterEach(() => {
 		mockFetchChapters.mockReset();
 		vi.restoreAllMocks();
-		plugin.set(undefined as never);
 	});
 
 	it("fetches and renders chapters only when the note template asks for them", async () => {
 		const { createdFiles, leaf, appMock } = bootstrapAppMock();
-		plugin.set({
+		usePlugin({
 			app: appMock,
 			settings: {
 				note: {
@@ -83,9 +93,9 @@ describe("createPodcastNote chapters template support (#47)", () => {
 				feedNote: { path: "" },
 				savedFeeds: {},
 			},
-		} as never);
+		});
 
-		await createPodcastNote(episode);
+		await createPodcastNote(plugin, episode);
 
 		expect(mockFetchChapters).toHaveBeenCalledWith(episode);
 		expect(createdFiles[0]).toMatchObject({
@@ -103,7 +113,7 @@ describe("createPodcastNote chapters template support (#47)", () => {
 			path: "PodNotes/Chaptered Episode.md",
 		}) as TFile;
 		const { createdFiles, leaf, appMock } = bootstrapAppMock(existingFile);
-		plugin.set({
+		usePlugin({
 			app: appMock,
 			settings: {
 				note: {
@@ -111,9 +121,9 @@ describe("createPodcastNote chapters template support (#47)", () => {
 					template: "# {{title}}\n\n{{chapters}}",
 				},
 			},
-		} as never);
+		});
 
-		await createPodcastNote(episode);
+		await createPodcastNote(plugin, episode);
 
 		expect(mockFetchChapters).not.toHaveBeenCalled();
 		expect(createdFiles).toEqual([]);
@@ -123,7 +133,7 @@ describe("createPodcastNote chapters template support (#47)", () => {
 
 	it("does not fetch chapters for templates that do not use the tag", async () => {
 		const { createdFiles, appMock } = bootstrapAppMock();
-		plugin.set({
+		usePlugin({
 			app: appMock,
 			settings: {
 				note: {
@@ -133,9 +143,9 @@ describe("createPodcastNote chapters template support (#47)", () => {
 				feedNote: { path: "" },
 				savedFeeds: {},
 			},
-		} as never);
+		});
 
-		await createPodcastNote(episode);
+		await createPodcastNote(plugin, episode);
 
 		expect(mockFetchChapters).not.toHaveBeenCalled();
 		expect(createdFiles[0]).toMatchObject({
@@ -148,14 +158,13 @@ describe("createPodcastNote chapters template support (#47)", () => {
 describe("a note another writer creates at the path first", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
-		plugin.set(undefined as never);
 	});
 
 	/** A vault where the note appears at its path just as PodNotes creates it there. */
 	function racedVault() {
 		let raced: TFile | null = null;
 		const leaf = { openFile: vi.fn() };
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -171,14 +180,14 @@ describe("a note another writer creates at the path first", () => {
 				workspace: { getActiveViewOfType: () => null, getLeaf: vi.fn(() => leaf) },
 			},
 			settings: { note: { path: "PodNotes/{{title}}", template: "# {{title}}" } },
-		} as never);
+		});
 		return { leaf, raced: () => raced };
 	}
 
 	it("returns that note as not created", async () => {
 		const vault = racedVault();
 
-		const result = await createPodcastNoteFileIfNotExists(episode);
+		const result = await createPodcastNoteFileIfNotExists(plugin, episode);
 
 		expect(result.file.path).toBe("PodNotes/Chaptered Episode.md");
 		expect(result).toEqual({ file: vault.raced(), created: false });
@@ -188,7 +197,7 @@ describe("a note another writer creates at the path first", () => {
 		const notice = vi.spyOn(obsidian, "Notice");
 		const vault = racedVault();
 
-		await createPodcastNote(episode);
+		await createPodcastNote(plugin, episode);
 
 		expect(notice).toHaveBeenCalledWith('Note for "Chaptered Episode" already exists');
 		expect(vault.leaf.openFile).toHaveBeenCalledWith(vault.raced());
@@ -216,9 +225,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		feedUrl: "https://feeds.megaphone.fm/hubermanlab",
 	};
 
-	afterEach(() => {
-		plugin.set(undefined as never);
-	});
+	afterEach(() => {});
 
 	function fileAt(path: string): TFile {
 		return Object.assign(Object.create(TFile.prototype), {
@@ -240,7 +247,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		);
 		const files = new Map<string, TFile>([[legacy.path, legacy]]);
 
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -254,9 +261,9 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			settings: {
 				note: { path: "podcasts/{{podcast}} - {{title}}", template: "# {{title}}" },
 			},
-		} as never);
+		});
 
-		expect(getPodcastNote(philosophizeEpisode)).toBe(legacy);
+		expect(getPodcastNote(plugin, philosophizeEpisode)).toBe(legacy);
 	});
 
 	it("opens a note whose filename still has the pre-retitle episode words", async () => {
@@ -266,7 +273,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		const files = new Map<string, TFile>([[legacy.path, legacy]]);
 		const createdFiles: Array<{ path: string }> = [];
 
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -289,11 +296,11 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			settings: {
 				note: { path: "podcasts/{{podcast}} - {{title}}", template: "# {{title}}" },
 			},
-		} as never);
+		});
 
-		expect(getPodcastNote(hubermanEpisode)).toBe(legacy);
+		expect(getPodcastNote(plugin, hubermanEpisode)).toBe(legacy);
 
-		await createPodcastNote(hubermanEpisode);
+		await createPodcastNote(plugin, hubermanEpisode);
 		expect(createdFiles).toEqual([]);
 	});
 
@@ -308,7 +315,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			[legacy.path, legacy],
 			[retitled.path, retitled],
 		]);
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -322,11 +329,11 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			settings: {
 				note: { path: "podcasts/{{podcast}} - {{title}}", template: "# {{title}}" },
 			},
-		} as never);
+		});
 
-		expect(findExactPodcastNote(philosophizeEpisode)).toBe(legacy);
-		expect(findExactPodcastNote(hubermanEpisode)).toBeNull();
-		expect(getPodcastNote(hubermanEpisode)).toBe(retitled);
+		expect(findExactPodcastNote(plugin, philosophizeEpisode)).toBe(legacy);
+		expect(findExactPodcastNote(plugin, hubermanEpisode)).toBeNull();
+		expect(getPodcastNote(plugin, hubermanEpisode)).toBe(retitled);
 	});
 
 	it("does not treat a Part 2 note as the Part 1 note", async () => {
@@ -344,7 +351,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 		);
 		const createdFiles: Array<{ path: string }> = [];
 
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -366,11 +373,11 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			settings: {
 				note: { path: "podcasts/{{podcast}} - {{title}}", template: "# {{title}}" },
 			},
-		} as never);
+		});
 
-		expect(getPodcastNote(part1)).toBeNull();
+		expect(getPodcastNote(plugin, part1)).toBeNull();
 
-		await createPodcastNote(part1);
+		await createPodcastNote(plugin, part1);
 		expect(createdFiles).toEqual([
 			{ path: "podcasts/The History of Rome - The Fall of the Republic Part 1.md" },
 		]);
@@ -390,7 +397,7 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			"podcasts/The Really Long Daily Technology Podcast - Android.md",
 		);
 
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -403,15 +410,15 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			settings: {
 				note: { path: "podcasts/{{podcast}} - {{title}}", template: "# {{title}}" },
 			},
-		} as never);
+		});
 
-		expect(getPodcastNote(apple)).toBeNull();
+		expect(getPodcastNote(plugin, apple)).toBeNull();
 	});
 
 	it("does not open a different episode that only shares generic words", () => {
 		const other = fileAt("podcasts/Huberman Lab - Optimize Testosterone Dr Kyle Gillett.md");
 
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -423,9 +430,9 @@ describe("getPodcastNote title fallbacks (#315)", () => {
 			settings: {
 				note: { path: "podcasts/{{podcast}} - {{title}}", template: "# {{title}}" },
 			},
-		} as never);
+		});
 
-		expect(getPodcastNote(hubermanEpisode)).toBeNull();
+		expect(getPodcastNote(plugin, hubermanEpisode)).toBeNull();
 	});
 });
 
@@ -444,7 +451,6 @@ describe("episode notes identified by guid (#349)", () => {
 
 	afterEach(() => {
 		vi.restoreAllMocks();
-		plugin.set(undefined as never);
 	});
 
 	interface Note {
@@ -462,7 +468,7 @@ describe("episode notes identified by guid (#349)", () => {
 			children: files,
 		}) as TFolder;
 		const created: Array<{ path: string; data: string }> = [];
-		plugin.set({
+		usePlugin({
 			app: {
 				vault: {
 					getFileByPath,
@@ -489,14 +495,14 @@ describe("episode notes identified by guid (#349)", () => {
 				},
 			},
 			settings: { note: { path: "podcasts/{{title}}", template } },
-		} as never);
+		});
 		return { files, created };
 	}
 
 	it("adds quoted guid and feedUrl lines to the template's frontmatter", async () => {
 		const { created } = vaultWith([], '---\ntitle: "{{title}}"\n---\n# {{title}}');
 
-		await createPodcastNote(identified);
+		await createPodcastNote(plugin, identified);
 
 		expect(created).toEqual([
 			{
@@ -509,7 +515,7 @@ describe("episode notes identified by guid (#349)", () => {
 	it("adds a frontmatter block to a template without one", async () => {
 		const { created } = vaultWith([]);
 
-		await createPodcastNote(identified);
+		await createPodcastNote(plugin, identified);
 
 		expect(created[0].data).toBe(
 			`---\nguid: "finale-1"\nfeedUrl: "${feedUrl}"\n---\n# Season Finale`,
@@ -519,7 +525,7 @@ describe("episode notes identified by guid (#349)", () => {
 	it("does not repeat a feedUrl the template already renders", async () => {
 		const { created } = vaultWith([], '---\nfeedUrl: "{{feedurl}}"\n---\n');
 
-		await createPodcastNote(identified);
+		await createPodcastNote(plugin, identified);
 
 		expect(created[0].data).toBe(`---\nfeedUrl: "${feedUrl}"\nguid: "finale-1"\n---\n`);
 	});
@@ -528,7 +534,7 @@ describe("episode notes identified by guid (#349)", () => {
 		const template = `---\n"feedUrl": "{{feedurl}}"\n'guid': "{{title}}"\n---\n`;
 		const { created } = vaultWith([], template);
 
-		await createPodcastNote(identified);
+		await createPodcastNote(plugin, identified);
 
 		expect(created[0].data).toBe(
 			`---\n"feedUrl": "${feedUrl}"\n'guid': "Season Finale"\n---\n`,
@@ -538,7 +544,7 @@ describe("episode notes identified by guid (#349)", () => {
 	it("adds nothing for an episode without a guid", async () => {
 		const { created } = vaultWith([], '---\ntitle: "{{title}}"\n---\n');
 
-		await createPodcastNote({ ...identified, guid: undefined });
+		await createPodcastNote(plugin, { ...identified, guid: undefined });
 
 		expect(created[0].data).toBe('---\ntitle: "Season Finale"\n---\n');
 	});
@@ -547,7 +553,7 @@ describe("episode notes identified by guid (#349)", () => {
 		const guid = 'tag: "a"\nb\\c\u007f\u0085\ufffe 123';
 		const { created } = vaultWith([]);
 
-		await createPodcastNote({ ...identified, guid });
+		await createPodcastNote(plugin, { ...identified, guid });
 
 		const line = created[0].data.split("\n")[1];
 		expect(line).toBe(String.raw`guid: "tag: \"a\"\nb\\c\u007f\u0085\ufffe 123"`);
@@ -558,37 +564,37 @@ describe("episode notes identified by guid (#349)", () => {
 		const { files } = vaultWith([
 			{ path: "podcasts/Old Title.md", frontmatter: { guid: "finale-1", feedUrl } },
 		]);
-		const read = vi.spyOn(get(plugin).app.vault, "getMarkdownFiles");
+		const read = vi.spyOn(plugin.app.vault, "getMarkdownFiles");
 		const episodes = ["finale-1", "finale-2", "finale-3"].map((guid) => ({
 			...identified,
 			guid,
 		}));
 
-		expect(episodes.map(episodeNoteFinder())).toEqual([files[0], null, null]);
+		expect(episodes.map(episodeNoteFinder(plugin))).toEqual([files[0], null, null]);
 		expect(read).toHaveBeenCalledTimes(1);
 
 		files.length = 0;
-		expect(episodes.map(episodeNoteFinder())).toEqual([null, null, null]);
+		expect(episodes.map(episodeNoteFinder(plugin))).toEqual([null, null, null]);
 		expect(read).toHaveBeenCalledTimes(2);
 	});
 
 	it("looks up an unidentified row without showing a notice for a bad note path", () => {
 		vaultWith([]);
-		get(plugin).settings.note.path = "podcasts/{{titel}}";
+		plugin.settings.note.path = "podcasts/{{titel}}";
 		const notice = vi.spyOn(obsidian, "Notice");
 
-		expect(episodeNoteFinder()({ ...identified, guid: undefined })).toBeNull();
-		expect(getPodcastNote(identified)).toBeNull();
+		expect(episodeNoteFinder(plugin)({ ...identified, guid: undefined })).toBeNull();
+		expect(getPodcastNote(plugin, identified)).toBeNull();
 
 		expect(notice).not.toHaveBeenCalled();
 	});
 
 	it("shows a bad note path's warning once, when it creates the note", async () => {
 		const { created } = vaultWith([], "# {{titel}}");
-		get(plugin).settings.note.path = "podcasts/{{titel}}";
+		plugin.settings.note.path = "podcasts/{{titel}}";
 		const notice = vi.spyOn(obsidian, "Notice");
 
-		await createPodcastNote(identified);
+		await createPodcastNote(plugin, identified);
 
 		expect(created.map(({ path }) => path)).toEqual(["podcasts/{{titel}}.md"]);
 		expect(notice.mock.calls).toEqual([["Tag titel is invalid. Did you mean title?"]]);
@@ -599,9 +605,9 @@ describe("episode notes identified by guid (#349)", () => {
 			{ path: "podcasts/Old Title.md", frontmatter: { guid: "finale-1", feedUrl } },
 		]);
 
-		expect(getPodcastNote(identified)).toBe(files[0]);
+		expect(getPodcastNote(plugin, identified)).toBe(files[0]);
 
-		await createPodcastNote(identified);
+		await createPodcastNote(plugin, identified);
 		expect(created).toEqual([]);
 	});
 
@@ -610,7 +616,7 @@ describe("episode notes identified by guid (#349)", () => {
 			{ path: "podcasts/Old Title.md", frontmatter: { guid: "finale-1", feedUrl } },
 		]);
 
-		expect(findExactPodcastNote(identified)).toBe(files[0]);
+		expect(findExactPodcastNote(plugin, identified)).toBe(files[0]);
 	});
 
 	it("returns a note with the episode's guid that appeared while its chapters loaded", async () => {
@@ -619,7 +625,7 @@ describe("episode notes identified by guid (#349)", () => {
 		const notes: Note[] = [];
 		const { files, created } = vaultWith(notes, "# {{title}}\n\n{{chapters}}");
 
-		const creating = createPodcastNoteFileIfNotExists({
+		const creating = createPodcastNoteFileIfNotExists(plugin, {
 			...identified,
 			chaptersUrl: "https://example.com/chapters.json",
 		});
@@ -643,7 +649,7 @@ describe("episode notes identified by guid (#349)", () => {
 			{ path: "podcasts/Season Finale 2.md", frontmatter: { guid: "finale-1", feedUrl } },
 		]);
 
-		expect(getPodcastNote(identified)).toBe(files[1]);
+		expect(getPodcastNote(plugin, identified)).toBe(files[1]);
 	});
 
 	it("falls back to the title when two notes have the episode's guid", () => {
@@ -652,7 +658,7 @@ describe("episode notes identified by guid (#349)", () => {
 			{ path: "podcasts/Season Finale.md", frontmatter: { guid: "finale-1", feedUrl } },
 		]);
 
-		expect(getPodcastNote(identified)).toBe(files[1]);
+		expect(getPodcastNote(plugin, identified)).toBe(files[1]);
 	});
 
 	it("ignores a note with the episode's guid from another feed", () => {
@@ -663,6 +669,6 @@ describe("episode notes identified by guid (#349)", () => {
 			},
 		]);
 
-		expect(getPodcastNote(identified)).toBeNull();
+		expect(getPodcastNote(plugin, identified)).toBeNull();
 	});
 });

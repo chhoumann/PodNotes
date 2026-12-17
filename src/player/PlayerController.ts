@@ -1,7 +1,6 @@
 import type { Vault } from "obsidian";
 import { get, writable, type Readable, type Writable } from "svelte/store";
-import { downloadedEpisodes, playedEpisodes, playlists, queue } from "src/store";
-import { writePlayerSettings } from "src/store/persistence";
+import type { LibraryStore } from "src/store";
 import type { Episode, EpisodeMediaType } from "src/types/Episode";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import type { PlayedEpisode } from "src/types/PlayedEpisode";
@@ -58,6 +57,10 @@ export interface PlayOptions {
 export type PlayerHost = {
 	settings: IPodNotesSettings;
 	app: { vault: Vault };
+	library: Pick<
+		LibraryStore,
+		"playedEpisodes" | "queue" | "playlists" | "downloadedEpisodes" | "writePlayerSettings"
+	>;
 	checkpoint(update: () => void): void;
 	saveSettings(): Promise<void>;
 };
@@ -90,23 +93,6 @@ export const MEDIA_CLASS = "podnotes-media";
 const isTime = (value: number) => Number.isFinite(value) && value >= 0;
 const isOptionalTime = (value: number | undefined) => value === undefined || isTime(value);
 const finiteOr0 = (value: number) => (Number.isFinite(value) ? value : 0);
-
-function savedProgress(episode: Episode): PlayedEpisode | undefined {
-	return getPlayedEpisode(get(playedEpisodes), episode);
-}
-
-function resumeTime(episode: Episode): number {
-	const saved = savedProgress(episode);
-	if (!saved || saved.finished || (saved.duration > 0 && saved.time >= saved.duration)) {
-		return 0;
-	}
-	return saved.time;
-}
-
-/** The length shown until the metadata loads. */
-function startDuration(episode: Episode): number {
-	return savedProgress(episode)?.duration || episode.duration || 0;
-}
 
 /**
  * Owns the one media element, in the main window, from plugin load to unload.
@@ -153,7 +139,7 @@ export class PlayerController {
 		this.noteStoppedMove();
 		const { status, episode: shown, currentTime } = this.snapshot;
 		if (status === "paused" && shown && !this.moved) {
-			const time = resumeTime(shown);
+			const time = this.resumeTime(shown);
 			if (time !== currentTime) this.moveTo(time);
 			return;
 		}
@@ -163,8 +149,8 @@ export class PlayerController {
 			status: "restored",
 			episode,
 			mediaType: getEpisodeMediaType(episode),
-			currentTime: this.moved ? currentTime : resumeTime(episode),
-			duration: startDuration(episode),
+			currentTime: this.moved ? currentTime : this.resumeTime(episode),
+			duration: this.startDuration(episode),
 		});
 	}
 
@@ -202,7 +188,11 @@ export class PlayerController {
 		if (endTime !== undefined && (time === undefined || endTime <= time)) return false;
 		this.requests++;
 
-		const source = selectSource(episode, get(downloadedEpisodes), this.plugin.app.vault);
+		const source = selectSource(
+			episode,
+			get(this.library.downloadedEpisodes),
+			this.plugin.app.vault,
+		);
 		this.noteStoppedMove();
 		const { status, episode: outgoing, mediaType } = this.snapshot;
 		const sameEpisode = !!outgoing && isSameFeedItem(outgoing, episode);
@@ -226,7 +216,7 @@ export class PlayerController {
 			}
 			session.segmentEnd = endTime ?? null;
 			session.preview = endTime !== undefined;
-			const at = time ?? (status === "ended" ? resumeTime(episode) : undefined);
+			const at = time ?? (status === "ended" ? this.resumeTime(episode) : undefined);
 			if (time !== undefined) this.moved = true;
 			if (at === undefined || this.moveTo(at)) this.start();
 			return true;
@@ -239,9 +229,9 @@ export class PlayerController {
 			status !== "ended" &&
 			this.plugin.settings.autoQueue !== false
 		) {
-			queue.prepend(outgoing);
+			this.library.queue.prepend(outgoing);
 		}
-		const resumeAt = sameEpisode ? this.restartTime(episode) : resumeTime(episode);
+		const resumeAt = sameEpisode ? this.restartTime(episode) : this.resumeTime(episode);
 		this.load(episode, source, time ?? resumeAt, endTime);
 		this.moved = time !== undefined || (sameEpisode && this.moved);
 		return true;
@@ -254,12 +244,14 @@ export class PlayerController {
 	playNext(): void {
 		const outgoing = this.snapshot.episode;
 		const key = getEpisodeKey(outgoing);
-		const next = get(queue).episodes.find((episode) => getEpisodeKey(episode) !== key);
+		const next = get(this.library.queue).episodes.find(
+			(episode) => getEpisodeKey(episode) !== key,
+		);
 		if (!next || !this.play(next) || !outgoing) return;
-		const [first] = get(queue).episodes;
+		const [first] = get(this.library.queue).episodes;
 		if (first && getEpisodeKey(first) === key) {
-			queue.remove(first);
-			queue.add(first);
+			this.library.queue.remove(first);
+			this.library.queue.add(first);
 		}
 	}
 
@@ -273,9 +265,13 @@ export class PlayerController {
 		if (isPlaying(status)) return;
 		this.endPreview();
 		if (!this.session) {
-			const source = selectSource(episode, get(downloadedEpisodes), this.plugin.app.vault);
+			const source = selectSource(
+				episode,
+				get(this.library.downloadedEpisodes),
+				this.plugin.app.vault,
+			);
 			this.load(episode, source, this.restartTime(episode));
-		} else if (status !== "ended" || this.moveTo(resumeTime(episode))) {
+		} else if (status !== "ended" || this.moveTo(this.resumeTime(episode))) {
 			this.start();
 		}
 	}
@@ -323,7 +319,7 @@ export class PlayerController {
 		const clamped = Math.min(1, Math.max(0, volume));
 		this.el.volume = clamped;
 		this.setState({ volume: clamped });
-		writePlayerSettings(this.plugin, { defaultVolume: clamped });
+		this.library.writePlayerSettings({ defaultVolume: clamped });
 	}
 
 	/** Saves the position now rather than at the next checkpoint. */
@@ -368,13 +364,13 @@ export class PlayerController {
 	}
 
 	private select(episode: Episode): void {
-		writePlayerSettings(this.plugin, { currentEpisode: episode });
-		queue.remove(episode);
+		this.library.writePlayerSettings({ currentEpisode: episode });
+		this.library.queue.remove(episode);
 	}
 
 	private load(episode: Episode, source: PlaybackSource, time: number, endTime?: number): void {
 		this.session = null;
-		const duration = startDuration(episode);
+		const duration = this.startDuration(episode);
 		const shown = this.snapshot.episode;
 		// Reloading the shown episode, as on its first play after a restart, keeps the user's speed.
 		const playbackRate =
@@ -606,8 +602,8 @@ export class PlayerController {
 		}
 
 		this.setState({ status: "ended", currentTime: this.el.currentTime });
-		playedEpisodes.markAsPlayed(episode);
-		playlists.update((lists) => {
+		this.library.playedEpisodes.markAsPlayed(episode);
+		this.library.playlists.update((lists) => {
 			for (const playlist of Object.values(lists)) {
 				playlist.episodes = playlist.episodes.filter(
 					(e) => !isSameStoredEpisode(e, episode),
@@ -615,16 +611,16 @@ export class PlayerController {
 			}
 			return lists;
 		});
-		queue.remove(episode);
+		this.library.queue.remove(episode);
 
-		const next = get(queue).episodes[0];
+		const next = get(this.library.queue).episodes[0];
 		if (!next || this.plugin.settings.autoQueue === false) return;
 		this.requests++;
 		this.select(next);
 		this.load(
 			next,
-			selectSource(next, get(downloadedEpisodes), this.plugin.app.vault),
-			resumeTime(next),
+			selectSource(next, get(this.library.downloadedEpisodes), this.plugin.app.vault),
+			this.resumeTime(next),
 		);
 	}
 
@@ -657,7 +653,12 @@ export class PlayerController {
 		this.noteStoppedMove();
 		if (status !== "playing" && !this.moved) return;
 		const time = this.el.currentTime;
-		playedEpisodes.setEpisodeTime(episode, time, duration, duration > 0 && time >= duration);
+		this.library.playedEpisodes.setEpisodeTime(
+			episode,
+			time,
+			duration,
+			duration > 0 && time >= duration,
+		);
 		this.moved = false;
 	}
 
@@ -668,7 +669,28 @@ export class PlayerController {
 	private restartTime(episode: Episode): number {
 		const { status, currentTime } = this.snapshot;
 		const live = status !== "ended" && (!!this.session || this.moved);
-		return live ? currentTime : resumeTime(episode);
+		return live ? currentTime : this.resumeTime(episode);
+	}
+
+	private get library() {
+		return this.plugin.library;
+	}
+
+	private savedProgress(episode: Episode): PlayedEpisode | undefined {
+		return getPlayedEpisode(get(this.library.playedEpisodes), episode);
+	}
+
+	private resumeTime(episode: Episode): number {
+		const saved = this.savedProgress(episode);
+		if (!saved || saved.finished || (saved.duration > 0 && saved.time >= saved.duration)) {
+			return 0;
+		}
+		return saved.time;
+	}
+
+	/** The length shown until the metadata loads. */
+	private startDuration(episode: Episode): number {
+		return this.savedProgress(episode)?.duration || episode.duration || 0;
 	}
 
 	/** Until an episode is shown, a status or a position in `patch` has nothing to describe. */

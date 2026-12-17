@@ -1,3 +1,4 @@
+import type { Device } from "src/services/privateFeeds";
 import { isExternalFile, vaultFile } from "src/utility/vaultFile";
 import { Notice, TFile, type Vault } from "obsidian";
 import type PodNotes from "../main";
@@ -34,8 +35,8 @@ type TranscriptSettings = Pick<IPodNotesSettings, "transcript">;
  * Where an episode's transcript note goes, capped so a long title can't trip ENAMETOOLONG.
  * The extension comes from the transcript path, so a custom one is kept.
  */
-function transcriptPath(settings: TranscriptSettings, episode: Episode): Rendered {
-	const rendered = FilePathTemplateEngine(settings.transcript.path, episode);
+function transcriptPath(settings: TranscriptSettings, episode: Episode, device: Device): Rendered {
+	const rendered = FilePathTemplateEngine(settings.transcript.path, episode, device);
 	return {
 		...rendered,
 		text: enforceMaxPathLength(rendered.text, lastSegmentExtension(rendered.text)),
@@ -47,8 +48,9 @@ export function transcriptNote(
 	vault: Vault,
 	settings: TranscriptSettings,
 	episode: Episode,
+	device: Device,
 ): TFile | null {
-	return vaultFile(vault, transcriptPath(settings, episode).text);
+	return vaultFile(vault, transcriptPath(settings, episode, device).text);
 }
 
 const MAX_CONCURRENT_TRANSCRIPTIONS = 2;
@@ -165,7 +167,12 @@ export class TranscriptionService {
 	}
 
 	private enqueue(job: TranscriptionJob): void {
-		const existing = transcriptNote(this.plugin.app.vault, this.plugin.settings, job.episode);
+		const existing = transcriptNote(
+			this.plugin.app.vault,
+			this.plugin.settings,
+			job.episode,
+			this.plugin.device(),
+		);
 		if (existing) {
 			new Notice(`You've already transcribed this episode - found ${existing.path}.`);
 			return;
@@ -221,7 +228,12 @@ export class TranscriptionService {
 		let lasting = true;
 
 		try {
-			const existing = transcriptNote(this.plugin.app.vault, this.plugin.settings, episode);
+			const existing = transcriptNote(
+				this.plugin.app.vault,
+				this.plugin.settings,
+				episode,
+				this.plugin.device(),
+			);
 			if (existing) {
 				notice.stop();
 				lasting = false;
@@ -269,7 +281,13 @@ export class TranscriptionService {
 	): Promise<Outcome> {
 		updateNotice("Fetching the published transcript...");
 		const parsed = await this.waitForLifecycle(
-			fetchPublishedTranscript(this.plugin.feeds, episode, transcript, this.signal),
+			fetchPublishedTranscript(
+				this.plugin.feeds,
+				episode,
+				transcript,
+				this.signal,
+				this.plugin.device(),
+			),
 		);
 		return {
 			body: this.renderBody(episode, parsed),
@@ -286,13 +304,12 @@ export class TranscriptionService {
 		const run = this.runnable();
 		if (typeof run === "string") throw new Error(run);
 		const { choice, apiKey } = run;
-		const { feeds } = this.plugin;
 		const { content, warnings } = await this.waitForLifecycle(
 			transcribe({
 				choice,
 				apiKey,
 				episode,
-				feeds,
+				plugin: this.plugin,
 				signal: this.signal,
 				onProgress: updateNotice,
 			}),
@@ -308,6 +325,7 @@ export class TranscriptionService {
 		const { timestamp, transcript: settings } = this.plugin.settings;
 		return renderTranscriptBody(transcript, {
 			episode,
+			device: this.plugin.device(),
 			speakerTemplate: settings.diarization.speakerTemplate,
 			timestamp: timestampStyle(timestamp.template),
 			paragraphLength: settings.paragraphLength,
@@ -341,12 +359,14 @@ export class TranscriptionService {
 
 	private async saveTranscription(episode: Episode, transcriptBody: string): Promise<void> {
 		this.assertActive();
-		const renderedPath = transcriptPath(this.plugin.settings, episode);
+		const device = this.plugin.device();
+		const renderedPath = transcriptPath(this.plugin.settings, episode, device);
 		const path = renderedPath.text;
 		const transcriptContent = TranscriptTemplateEngine(
 			this.plugin.settings.transcript.template,
 			episode,
 			transcriptBody,
+			device,
 		);
 
 		const vault = this.plugin.app.vault;

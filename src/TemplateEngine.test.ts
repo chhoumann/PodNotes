@@ -5,22 +5,92 @@ import * as engines from "./TemplateEngine";
 import { legacyReplaceIllegalFileNameCharactersInString } from "./TemplateEngine";
 import type { Episode } from "./types/Episode";
 import type { PodcastFeed } from "./types/PodcastFeed";
-import { downloadedEpisodes, plugin } from "./store";
+import { type Device, privateFeedAddresses } from "./services/privateFeeds";
+import { downloadsStore } from "./store/downloads";
 import { DEFAULT_SETTINGS } from "./constants";
+
+/**
+ * The plugin a test describes: its settings, API and private feed addresses. The engines
+ * take what they read from it, as their callers pass it from the plugin.
+ */
+interface TestPlugin {
+	settings: {
+		feedNote?: { path?: string };
+		savedFeeds?: Record<string, PodcastFeed>;
+		timestamp?: { offset?: number };
+	};
+	api?: engines.TimestampTemplateContext["api"];
+	feedUrls?: Parameters<typeof privateFeedAddresses>[1];
+}
+
+let plugin: TestPlugin = { settings: {} };
+const usePlugin = (fake: TestPlugin) => {
+	plugin = fake;
+};
+const downloadedEpisodes = downloadsStore();
+const device = (): Device => ({
+	privateAddresses: plugin.feedUrls
+		? privateFeedAddresses(plugin.settings.savedFeeds ?? {}, plugin.feedUrls)
+		: new Map(),
+	downloaded: (episode) => downloadedEpisodes.getEpisode(episode),
+});
+const noteSettings = () => ({
+	savedFeeds: plugin.settings.savedFeeds ?? {},
+	feedNote: { ...DEFAULT_SETTINGS.feedNote, path: "", ...plugin.settings.feedNote },
+});
+
+/** The engines with what they read from the test's plugin, rendering text and warnings. */
+const raw = {
+	NoteTemplateEngine: (
+		template: string,
+		episode: Episode,
+		context: Partial<engines.NoteTemplateContext> = {},
+	) =>
+		engines.NoteTemplateEngine(template, episode, {
+			device: device(),
+			settings: noteSettings(),
+			...context,
+		}),
+	TimestampTemplateEngine: (
+		template: string,
+		context: Partial<engines.TimestampTemplateContext> = {},
+	) =>
+		engines.TimestampTemplateEngine(template, {
+			device: device(),
+			api: plugin.api!,
+			offset: plugin.settings.timestamp?.offset ?? 0,
+			...context,
+		}),
+	FilePathTemplateEngine: (
+		template: string,
+		episode: Episode,
+		sanitizeFileName?: (value: string) => string,
+	) => engines.FilePathTemplateEngine(template, episode, device(), sanitizeFileName),
+	DownloadPathTemplateEngine: (template: string, episode: Episode) =>
+		engines.DownloadPathTemplateEngine(template, episode, device()),
+	TranscriptTemplateEngine: (template: string, episode: Episode, transcription: string) =>
+		engines.TranscriptTemplateEngine(template, episode, transcription, device()),
+	FeedNoteTemplateEngine: (template: string, feed: PodcastFeed) =>
+		engines.FeedNoteTemplateEngine(template, feed, device()),
+	FeedFilePathTemplateEngine: (template: string, feed: PodcastFeed) =>
+		engines.FeedFilePathTemplateEngine(template, feed, device()),
+	getFeedNoteWikilink: (title: string) =>
+		engines.getFeedNoteWikilink(title, noteSettings().feedNote.path, device()),
+};
 
 // Most tests read only the text; the unknown-tag tests read the warnings.
 const text =
 	<A extends unknown[]>(engine: (...args: A) => engines.Rendered) =>
 	(...args: A) =>
 		engine(...args).text;
-const DownloadPathTemplateEngine = text(engines.DownloadPathTemplateEngine);
-const FeedFilePathTemplateEngine = text(engines.FeedFilePathTemplateEngine);
-const FeedNoteTemplateEngine = text(engines.FeedNoteTemplateEngine);
-const FilePathTemplateEngine = text(engines.FilePathTemplateEngine);
-const NoteTemplateEngine = text(engines.NoteTemplateEngine);
-const TimestampTemplateEngine = text(engines.TimestampTemplateEngine);
-const TranscriptTemplateEngine = text(engines.TranscriptTemplateEngine);
-const getFeedNoteWikilink = text(engines.getFeedNoteWikilink);
+const DownloadPathTemplateEngine = text(raw.DownloadPathTemplateEngine);
+const FeedFilePathTemplateEngine = text(raw.FeedFilePathTemplateEngine);
+const FeedNoteTemplateEngine = text(raw.FeedNoteTemplateEngine);
+const FilePathTemplateEngine = text(raw.FilePathTemplateEngine);
+const NoteTemplateEngine = text(raw.NoteTemplateEngine);
+const TimestampTemplateEngine = text(raw.TimestampTemplateEngine);
+const TranscriptTemplateEngine = text(raw.TranscriptTemplateEngine);
+const getFeedNoteWikilink = text(raw.getFeedNoteWikilink);
 
 // The illegal-character sanitizer is private; exercise it through
 // DownloadPathTemplateEngine, which applies it to {{title}} and {{podcast}}.
@@ -146,7 +216,7 @@ describe("DownloadPathTemplateEngine extension stripping (#DL-04)", () => {
 describe("TimestampTemplateEngine segment tags", () => {
 	beforeEach(() => {
 		downloadedEpisodes.set({});
-		plugin.set({
+		usePlugin({
 			settings: {
 				timestamp: { offset: 0 },
 			},
@@ -163,7 +233,7 @@ describe("TimestampTemplateEngine segment tags", () => {
 					linkify: boolean,
 				) => `segment:${format}:${startTime}-${endTime}:${linkify ? "link" : "plain"}`,
 			},
-		} as never);
+		});
 	});
 
 	it("renders plain and linked segment ranges when segment context is provided", () => {
@@ -183,7 +253,7 @@ describe("TimestampTemplateEngine segment tags", () => {
 
 describe("empty tag arguments (NT-05/CH-09)", () => {
 	it("treats {{date:}} as the default date, not an unknown tag", () => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		// A bare trailing colon must use the tag default (same as {{date}}),
 		// not parse as tagId "date:" (invalid) and not pass "" as the format.
 		expect(NoteTemplateEngine("{{date:}}", demoEpisode)).toBe(
@@ -193,14 +263,14 @@ describe("empty tag arguments (NT-05/CH-09)", () => {
 	});
 
 	it("preserves a whitespace-only argument rather than collapsing it (no regression)", () => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		// A lone-space argument is passed through to the tag (formatDate(date, " ")),
 		// keeping the obscure space-prepend usage working — only an empty arg defaults.
 		expect(NoteTemplateEngine("{{date: }}", demoEpisode)).toBe(" ");
 	});
 
 	it("still honors a real date format argument", () => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		expect(NoteTemplateEngine("{{date:YYYY}}", demoEpisode)).toBe("2024");
 	});
 
@@ -215,11 +285,11 @@ describe("empty tag arguments (NT-05/CH-09)", () => {
 });
 
 const usePodcastNotePath = (path: string) =>
-	plugin.set({ settings: { feedNote: { path }, savedFeeds: {} } } as never);
+	usePlugin({ settings: { feedNote: { path }, savedFeeds: {} } });
 
 describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 	beforeEach(() => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 	});
 
 	afterEach(() => {
@@ -227,14 +297,14 @@ describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 	});
 
 	it("leaves a misspelled tag as typed and suggests the closest tag", () => {
-		expect(engines.NoteTemplateEngine("{{podcst}}", demoEpisode)).toEqual({
+		expect(raw.NoteTemplateEngine("{{podcst}}", demoEpisode)).toEqual({
 			text: "{{podcst}}",
 			warnings: ["Tag podcst is invalid. Did you mean podcast?"],
 		});
 	});
 
 	it("suggests nothing when no tag is close", () => {
-		expect(engines.NoteTemplateEngine("{{xyzzy}}", demoEpisode).warnings).toEqual([
+		expect(raw.NoteTemplateEngine("{{xyzzy}}", demoEpisode).warnings).toEqual([
 			"Tag xyzzy is invalid.",
 		]);
 	});
@@ -242,21 +312,21 @@ describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 	it("warns about the podcast note path a {{podcastlink}} renders, only when the template has one", () => {
 		usePodcastNotePath("PodNotes/{{titel}}.md");
 
-		expect(engines.NoteTemplateEngine("{{podcastlink}}", demoEpisode).warnings).toEqual([
+		expect(raw.NoteTemplateEngine("{{podcastlink}}", demoEpisode).warnings).toEqual([
 			"Tag titel is invalid. Did you mean title?",
 		]);
-		expect(engines.NoteTemplateEngine("{{title}}", demoEpisode).warnings).toEqual([]);
+		expect(raw.NoteTemplateEngine("{{title}}", demoEpisode).warnings).toEqual([]);
 	});
 
 	it("never shows a notice, so rows and previews can render on every change", () => {
 		const notice = vi.spyOn(obsidian, "Notice");
 
-		engines.NoteTemplateEngine("{{podcst}}", demoEpisode);
-		engines.FilePathTemplateEngine("{{titel}}", demoEpisode);
-		engines.DownloadPathTemplateEngine("{{titel}}", demoEpisode);
-		engines.TranscriptTemplateEngine("{{titel}}", demoEpisode, "");
-		engines.FeedFilePathTemplateEngine("{{titel}}", { title: "Pod", url: "", artworkUrl: "" });
-		engines.FeedNoteTemplateEngine("{{titel}}", { title: "Pod", url: "", artworkUrl: "" });
+		raw.NoteTemplateEngine("{{podcst}}", demoEpisode);
+		raw.FilePathTemplateEngine("{{titel}}", demoEpisode);
+		raw.DownloadPathTemplateEngine("{{titel}}", demoEpisode);
+		raw.TranscriptTemplateEngine("{{titel}}", demoEpisode, "");
+		raw.FeedFilePathTemplateEngine("{{titel}}", { title: "Pod", url: "", artworkUrl: "" });
+		raw.FeedNoteTemplateEngine("{{titel}}", { title: "Pod", url: "", artworkUrl: "" });
 
 		expect(notice).not.toHaveBeenCalled();
 	});
@@ -321,14 +391,14 @@ describe("note-render hardening (browser-managed requests from generated notes)"
 
 describe("NoteTemplateEngine feed-scoped tags (#163)", () => {
 	it("keeps {{url}} and {{artwork}} pointing at the episode itself", () => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		expect(NoteTemplateEngine("{{url}}|{{artwork}}", demoEpisode)).toBe(
 			"https://example.com/ep1|https://example.com/ep1.png",
 		);
 	});
 
 	it("adds episode aliases and {{feedurl}}", () => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		expect(NoteTemplateEngine("{{episodeurl}}", demoEpisode)).toBe("https://example.com/ep1");
 		expect(NoteTemplateEngine("{{episodeartwork}}", demoEpisode)).toBe(
 			"https://example.com/ep1.png",
@@ -337,7 +407,7 @@ describe("NoteTemplateEngine feed-scoped tags (#163)", () => {
 	});
 
 	it("resolves {{feedartwork}} from the saved feed, else the episode art", () => {
-		plugin.set({
+		usePlugin({
 			settings: {
 				feedNote: { path: "" },
 				savedFeeds: {
@@ -348,19 +418,19 @@ describe("NoteTemplateEngine feed-scoped tags (#163)", () => {
 					},
 				},
 			},
-		} as never);
+		});
 		expect(NoteTemplateEngine("{{feedartwork}}", demoEpisode)).toBe(
 			"https://example.com/feed.png",
 		);
 
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		expect(NoteTemplateEngine("{{feedartwork}}", demoEpisode)).toBe(
 			"https://example.com/ep1.png",
 		);
 	});
 
 	it("emits {{episodelink}} as a no-timestamp obsidian://podnotes link to the episode (#35)", () => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		downloadedEpisodes.set({});
 
 		const rendered = NoteTemplateEngine("{{episodelink}}", demoEpisode);
@@ -375,12 +445,12 @@ describe("NoteTemplateEngine feed-scoped tags (#163)", () => {
 	});
 
 	it("emits {{podcastlink}} as a path-qualified wikilink to the feed note", () => {
-		plugin.set({
+		usePlugin({
 			settings: {
 				feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md" },
 				savedFeeds: {},
 			},
-		} as never);
+		});
 		expect(NoteTemplateEngine("{{podcastlink}}", demoEpisode)).toBe(
 			"[[PodNotes/Podcasts/My Show|My Show]]",
 		);
@@ -389,9 +459,9 @@ describe("NoteTemplateEngine feed-scoped tags (#163)", () => {
 
 describe("NoteTemplateEngine renders URL tags verbatim (#160 review)", () => {
 	beforeEach(() => {
-		plugin.set({
+		usePlugin({
 			settings: { feedNote: { path: "" }, savedFeeds: {} },
-		} as never);
+		});
 	});
 
 	it("does not mutate {{url}}/{{episodeurl}} — local-file wikilinks pass through", () => {
@@ -418,12 +488,12 @@ describe("NoteTemplateEngine renders URL tags verbatim (#160 review)", () => {
 
 describe("default note template renders valid frontmatter (#160)", () => {
 	beforeEach(() => {
-		plugin.set({
+		usePlugin({
 			settings: {
 				feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md" },
 				savedFeeds: {},
 			},
-		} as never);
+		});
 		downloadedEpisodes.set({});
 	});
 
@@ -585,30 +655,30 @@ describe("FeedFilePathTemplateEngine (#163)", () => {
 
 describe("getFeedNoteWikilink (#163)", () => {
 	it("path-qualifies the link when the feed-note path has a folder", () => {
-		plugin.set({
+		usePlugin({
 			settings: { feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md" } },
-		} as never);
+		});
 		expect(getFeedNoteWikilink("My Show: A Podcast")).toBe(
 			"[[PodNotes/Podcasts/My Show A Podcast|My Show A Podcast]]",
 		);
 	});
 
 	it("uses a plain wikilink when the feed-note path has no folder", () => {
-		plugin.set({
+		usePlugin({
 			settings: { feedNote: { path: "{{podcast}}.md" } },
-		} as never);
+		});
 		expect(getFeedNoteWikilink("My Show: A Podcast")).toBe("[[My Show A Podcast]]");
 	});
 
 	it("falls back to a plain sanitized link when no path is configured", () => {
-		plugin.set({ settings: { feedNote: { path: "" } } } as never);
+		usePlugin({ settings: { feedNote: { path: "" } } });
 		expect(getFeedNoteWikilink("My Show: A Podcast")).toBe("[[My Show A Podcast]]");
 	});
 
 	it("caps a long feed title so the link matches the capped feed-note path (#22)", () => {
-		plugin.set({
+		usePlugin({
 			settings: { feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md" } },
-		} as never);
+		});
 		const link = getFeedNoteWikilink("Z".repeat(400));
 		const linkPath = link.replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0];
 		const basename = linkPath.split("/").pop() ?? "";
@@ -621,7 +691,7 @@ describe("getFeedNoteWikilink (#163)", () => {
 
 describe("{{currentDate}} tag (#75)", () => {
 	beforeEach(() => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		vi.useFakeTimers();
 		// A creation date deliberately different from the episode publish date.
 		vi.setSystemTime(new Date("2026-06-15T08:30:00"));
@@ -657,7 +727,7 @@ describe("{{episodeNumber}} tag (#34)", () => {
 	const numbered: Episode = { ...demoEpisode, episodeNumber: 42 };
 
 	beforeEach(() => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 	});
 
 	it("renders the episode number", () => {
@@ -698,7 +768,7 @@ describe("{{duration}} tag (#88)", () => {
 	const withDuration: Episode = { ...demoEpisode, duration: 3723 };
 
 	beforeEach(() => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 	});
 
 	it("renders a human clock by default", () => {
@@ -738,7 +808,7 @@ describe("{{chapters}} tag (#47)", () => {
 	];
 
 	beforeEach(() => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 	});
 
 	it("renders visible chapters as a sorted Markdown list", () => {
@@ -788,7 +858,7 @@ describe("TranscriptTemplateEngine new tags (#75/#34/#88)", () => {
 	const fixture: Episode = { ...demoEpisode, episodeNumber: 42, duration: 3723 };
 
 	beforeEach(() => {
-		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
+		usePlugin({ settings: { feedNote: { path: "" }, savedFeeds: {} } });
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date("2026-06-15T08:30:00"));
 	});
@@ -817,12 +887,12 @@ describe("TranscriptTemplateEngine new tags (#75/#34/#88)", () => {
 
 describe("feed content injection is neutralized (deepsec other-markdown-injection)", () => {
 	beforeEach(() => {
-		plugin.set({
+		usePlugin({
 			settings: {
 				feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md" },
 				savedFeeds: {},
 			},
-		} as never);
+		});
 		downloadedEpisodes.set({});
 	});
 
@@ -1078,12 +1148,12 @@ describe("feed content injection is neutralized (deepsec other-markdown-injectio
 
 describe("feed-controlled wikilink injection is neutralized (deepsec other-wikilink-injection)", () => {
 	beforeEach(() => {
-		plugin.set({
+		usePlugin({
 			settings: {
 				feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md" },
 				savedFeeds: {},
 			},
-		} as never);
+		});
 		downloadedEpisodes.set({});
 	});
 

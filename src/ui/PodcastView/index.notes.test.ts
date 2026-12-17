@@ -1,17 +1,15 @@
 // @vitest-environment jsdom
 import { within } from "@testing-library/svelte";
 import { TFile, type WorkspaceLeaf } from "obsidian";
-import { get } from "svelte/store";
 import { afterEach, expect, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
 import { FeedRepository } from "src/services/FeedRepository";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
-import { plugin as pluginStore, savedFeeds } from "src/store";
+import type PodNotes from "src/main";
 import type { Episode } from "src/types/Episode";
-import type { IPodNotes } from "src/types/IPodNotes";
 import { feedDocument, MemoryStorage } from "../../../tests/mocks/feeds";
 import { installResizeObserver } from "../../../tests/mocks/resizeObserver";
-import { createTestServices, pluginLibrary } from "../../../tests/mocks/services";
+import { createTestLibrary, createTestServices, NO_DEVICE } from "../../../tests/mocks/services";
 import { MainView } from ".";
 
 const show = { title: "Show", url: "https://show.test/feed.xml", artworkUrl: "" };
@@ -27,7 +25,6 @@ const episode: Episode = {
 const cleanups: Array<() => unknown> = [];
 afterEach(async () => {
 	for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
-	savedFeeds.set({});
 	vi.restoreAllMocks();
 });
 
@@ -40,7 +37,10 @@ async function openPodcastPage(notes: string[]) {
 		storage: new MemoryStorage(),
 		now: Date.now,
 	});
-	const { services, dispose } = createTestServices({ feeds, library: pluginLibrary });
+	const settings = structuredClone(DEFAULT_SETTINGS);
+	settings.note.path = "Notes/{{title}}.md";
+	const { library } = createTestLibrary(settings);
+	const { services, dispose } = createTestServices({ feeds, library });
 	const vault = {
 		on: (name: string, callback: () => void) => ({ e: vault, name, callback }),
 		offref: () => {},
@@ -57,15 +57,15 @@ async function openPodcastPage(notes: string[]) {
 			onLayoutReady: (ready: () => void) => ready(),
 		}),
 	};
-	const settings = structuredClone(DEFAULT_SETTINGS);
-	settings.note.path = "Notes/{{title}}.md";
-	pluginStore.set({ ...get(pluginStore), app, settings } as never);
-	savedFeeds.set({ [show.title]: show });
+	library.savedFeeds.set({ [show.title]: show });
 	services.navigation.go({ kind: "feed", key: show.title });
 	const plugin = {
 		...services,
+		app,
+		settings,
+		device: () => NO_DEVICE,
 		feedUrls: new FeedUrlRepository(app.secretStorage),
-	} as unknown as IPodNotes;
+	} as unknown as PodNotes;
 	const view = new MainView({} as WorkspaceLeaf, plugin);
 	const contentEl = document.body.appendChild(document.createElement("div"));
 	Object.assign(view, { app, contentEl });
@@ -76,16 +76,16 @@ async function openPodcastPage(notes: string[]) {
 		() => contentEl.remove(),
 		() => (view as unknown as { close(): Promise<void> }).close(),
 	);
-	return { rows: within(contentEl), settings };
+	return { rows: within(contentEl), settings, library };
 }
 
 test("a listed episode shows its note as soon as the note path setting finds it", async () => {
-	const { rows, settings } = await openPodcastPage(["Elsewhere/Episode One.md"]);
+	const { rows, settings, library } = await openPodcastPage(["Elsewhere/Episode One.md"]);
 	const row = await rows.findByRole("button", { name: "Episode One" });
 	expect(row.querySelector('[data-icon="file-text"]')).toBeNull();
 
 	settings.note.path = "Elsewhere/{{title}}.md";
-	pluginStore.set(get(pluginStore));
+	library.settingsChanged();
 
 	expect(await rows.findByRole("button", { name: "Episode One, has note" })).toBe(row);
 	expect(row.querySelector('[data-icon="file-text"]')).not.toBeNull();

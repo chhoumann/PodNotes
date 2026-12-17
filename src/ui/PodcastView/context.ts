@@ -1,4 +1,4 @@
-import type { App, Scope } from "obsidian";
+import type { App, Scope, TFile } from "obsidian";
 import { createContext } from "svelte";
 import type { Readable, Writable } from "svelte/store";
 import type { IAPI } from "src/API/IAPI";
@@ -14,6 +14,7 @@ import type { Playlist } from "src/types/Playlist";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import type { Navigation } from "./Navigation";
 import type { PodcastSearch } from "./podcastSearch";
+import type { Device } from "src/services/privateFeeds";
 
 /** The user's library, as the view reads it, and the preference its lists toggle. */
 export interface Library {
@@ -49,6 +50,12 @@ export interface ShellServices {
 	readonly settings: Readable<IPodNotesSettings>;
 	/** Into the note being written, else into the episode note. Null when nothing was captured. */
 	captureTimestamp(): Promise<Capture | null>;
+	/** This device's private feed addresses and local copies, as notes and links need them now. */
+	device(): Device;
+	/** Subscribes to the podcasts an OPML file lists. */
+	importOPML(opml: string): Promise<void>;
+	/** Asks for a media file in the vault and plays it. */
+	pickVaultMedia(): void;
 	/** Opens Obsidian's settings at the PodNotes tab. */
 	openSettings(): void;
 	/** Saves the feed's published transcript to the episode's note, never the paid transcription. */
@@ -57,6 +64,25 @@ export interface ShellServices {
 	transcribeFromAudio(): void;
 	/** Whether playback queues the episode the user switches from, and plays the queue on. */
 	setAutoQueue(enabled: boolean): void;
+	readonly notes: {
+		/** Opens the episode's note. */
+		open(episode: Episode): void;
+		/** Creates the episode's note from the template and opens it. */
+		create(episode: Episode): void;
+	};
+	readonly feedNotes: {
+		/** The podcast's note, if it has one: a vault lookup. */
+		find(feed: PodcastFeed): TFile | null;
+		open(feed: PodcastFeed): void;
+		/** Creates the podcast's note from the template and opens it. */
+		create(feed: PodcastFeed): void;
+	};
+	readonly downloads: {
+		/** Downloads the episode to the download path, with a progress notice. */
+		add(episode: Episode): void;
+		/** Forgets the episode's local copy, and trashes a download. */
+		remove(episode: Episode): void;
+	};
 	/** Whether the episode has a note: a vault lookup, so a caller decides when to ask again. */
 	hasNote(episode: Episode): boolean;
 	/**

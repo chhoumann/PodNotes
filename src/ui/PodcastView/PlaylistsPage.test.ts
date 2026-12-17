@@ -4,16 +4,16 @@ import * as obsidian from "obsidian";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
-import { favorites, playedEpisodes, playlists } from "src/store";
+import { type LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { Playlist } from "src/types/Playlist";
-import {
-	createTestServices,
-	pluginLibrary,
-	type TestServices,
-} from "../../../tests/mocks/services";
+import { createTestServices, type TestServices } from "../../../tests/mocks/services";
 import WithServices from "../../../tests/mocks/WithServices.svelte";
 import PlaylistsPage from "./PlaylistsPage.svelte";
+
+let favorites: LibraryStore["favorites"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let playlists: LibraryStore["playlists"];
 
 const episode = (title: string, duration?: number): Episode => ({
 	title,
@@ -35,7 +35,8 @@ let services: TestServices;
 let dispose = () => {};
 
 beforeEach(() => {
-	({ services, dispose } = createTestServices({ library: pluginLibrary }));
+	({ services, dispose } = createTestServices());
+	({ favorites, playedEpisodes, playlists } = services.library);
 });
 
 afterEach(() => {

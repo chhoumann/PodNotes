@@ -8,10 +8,12 @@ import podNotesURIHandler from "./URIHandler";
 import { API } from "./API/API";
 import { DEFAULT_SETTINGS } from "./constants";
 import { PlayerController } from "./player/PlayerController";
-import { localFiles, playedEpisodes, plugin, queue } from "./store";
+import type { LibraryStore } from "./store";
+import type DownloadedEpisode from "./types/DownloadedEpisode";
+import { createTestLibrary, NO_DEVICE } from "../tests/mocks/services";
+import type { URIHost } from "./URIHandler";
 import type { Episode, EpisodeMediaType } from "./types/Episode";
 import type { LocalEpisode } from "./types/LocalEpisode";
-import type { Playlist } from "./types/Playlist";
 import { FakeDocument } from "../tests/mocks/fakeMedia";
 import { deferred } from "../tests/mocks/feeds";
 
@@ -39,14 +41,6 @@ const plusEpisode: Episode = {
 	feedUrl: testFeedUrl,
 };
 
-const emptyLocalFiles: Playlist = {
-	icon: "folder",
-	name: "Local Files",
-	episodes: [],
-	shouldEpisodeRemoveAfterPlay: false,
-	shouldRepeat: false,
-};
-
 let doc: FakeDocument;
 let player: PlayerController;
 let vaultFiles: string[] = [];
@@ -56,9 +50,21 @@ const state = () => get(player.state);
 const media = () => doc.media;
 
 let reveal = vi.fn();
+let plugin: URIHost;
+let library: LibraryStore;
+
+/** Registers `episodes` as Local files does: as downloads or added files, a later one replacing an earlier one with its podcast and title. */
+function setLocalFiles(episodes: Episode[]) {
+	library.downloadedEpisodes.set({});
+	for (const episode of episodes) {
+		const { filePath = episode.streamUrl } = episode as Partial<DownloadedEpisode>;
+		library.downloadedEpisodes.addEpisode(episode, filePath, 0);
+	}
+}
 
 function link(params: Record<string, string>, revealPlayer: () => void = reveal) {
 	return podNotesURIHandler(
+		plugin,
 		{ action: "podnotes", url: testFeedUrl, episodeName: testEpisode.title, ...params },
 		revealPlayer,
 	);
@@ -72,7 +78,7 @@ function follow(markdownLink: string) {
 		const [key, value] = pair.split("=");
 		params[key] = decodeURIComponent(value);
 	}
-	return podNotesURIHandler(params as ObsidianProtocolData);
+	return podNotesURIHandler(plugin, params as ObsidianProtocolData);
 }
 
 /** A vault file as "Play with PodNotes" registers it. */
@@ -133,23 +139,29 @@ beforeEach(() => {
 		checkpoint: (update: () => void) => update(),
 		saveSettings: vi.fn(() => Promise.resolve()),
 	};
-	player = new PlayerController(doc.asPlayerDocument(), host as never);
+	({ library } = createTestLibrary());
+	player = new PlayerController(doc.asPlayerDocument(), { ...host, library } as never);
 	const feeds = {
 		episodesAt: mockEpisodesAt,
 		load: () => Promise.resolve(),
 		subscribe: (run: (feeds: Map<string, unknown>) => void) => (run(new Map()), () => {}),
 	};
-	plugin.set({ ...host, player, feeds } as never);
-	playedEpisodes.set({});
-	queue.set({ ...structuredClone(DEFAULT_SETTINGS.queue), episodes: [] });
+	plugin = {
+		...host,
+		player,
+		feeds,
+		library,
+		device: () => ({
+			...NO_DEVICE,
+			downloaded: (episode: Episode) => library.downloadedEpisodes.getEpisode(episode),
+		}),
+	} as never;
 	reveal = vi.fn();
-	localFiles.set({ ...emptyLocalFiles, episodes: [] });
 	mockEpisodesAt.mockResolvedValue([testEpisode]);
 });
 
 afterEach(() => {
 	mockEpisodesAt.mockReset();
-	plugin.set(undefined as never);
 });
 
 describe("podNotesURIHandler", () => {
@@ -165,7 +177,7 @@ describe("podNotesURIHandler", () => {
 	});
 
 	test("plays a not-loaded episode at the requested time once its metadata loads", async () => {
-		playedEpisodes.markAsPlayed(testEpisode);
+		library.playedEpisodes.markAsPlayed(testEpisode);
 		const revealPlayer = vi.fn();
 
 		await link({ time: "240" }, revealPlayer);
@@ -176,7 +188,8 @@ describe("podNotesURIHandler", () => {
 		metadata();
 		expect(media().currentTime).toBe(240);
 		expect(
-			get(playedEpisodes)[`${testEpisode.podcastName}::${testEpisode.title}`]?.finished,
+			get(library.playedEpisodes)[`${testEpisode.podcastName}::${testEpisode.title}`]
+				?.finished,
 		).toBe(true);
 	});
 
@@ -297,7 +310,7 @@ describe("podNotesURIHandler", () => {
 			podcastName: "local file",
 			filePath: "Notes+/C++ Tips.mp3",
 		};
-		localFiles.set({ ...emptyLocalFiles, episodes: [localEpisode] });
+		setLocalFiles([localEpisode]);
 		// Only the raw (current-format) path resolves to a file.
 		vaultFiles = ["Notes+/C++ Tips.mp3"];
 
@@ -321,7 +334,7 @@ describe("podNotesURIHandler", () => {
 			podcastName: "local file",
 			filePath: "Old/Local Note.mp3",
 		};
-		localFiles.set({ ...emptyLocalFiles, episodes: [localEpisode] });
+		setLocalFiles([localEpisode]);
 		// The file was moved: the recorded path no longer resolves to a file, and
 		// the url has no http(s) scheme, so it must be treated as a vault path.
 		vaultFiles = ["New/Local Note.mp3"];
@@ -541,7 +554,7 @@ describe("podNotesURIHandler", () => {
 		const notice = vi.spyOn(obsidian, "Notice");
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const local = clip("A");
-		localFiles.set({ ...emptyLocalFiles, episodes: [local] });
+		setLocalFiles([local]);
 		vaultFiles = [local.filePath ?? ""];
 		const older = deferred<Episode[]>();
 		mockEpisodesAt.mockReturnValueOnce(older.promise);
@@ -589,7 +602,7 @@ describe("podNotesURIHandler", () => {
 	});
 
 	test("reopens a non-loaded episode without a timestamp and resumes from the saved location (#35)", async () => {
-		playedEpisodes.setEpisodeTime(testEpisode, 321, 3600, false);
+		library.playedEpisodes.setEpisodeTime(testEpisode, 321, 3600, false);
 
 		// No `time`: the {{episodelink}} template tag omits it.
 		await link({});
@@ -603,7 +616,7 @@ describe("podNotesURIHandler", () => {
 
 	test("restarts a finished episode from the beginning for a no-timestamp link (#35)", async () => {
 		// A finished episode is stored at its end; resuming there would auto-advance.
-		playedEpisodes.setEpisodeTime(testEpisode, 3600, 3600, true);
+		library.playedEpisodes.setEpisodeTime(testEpisode, 3600, 3600, true);
 
 		await link({});
 		metadata();
@@ -674,10 +687,7 @@ describe("podNotesURIHandler", () => {
 			podcastName: "local file",
 			filePath: `${title}.mp3`,
 		});
-		localFiles.set({
-			...emptyLocalFiles,
-			episodes: [makeLocal("A B"), makeLocal("A+B")],
-		});
+		setLocalFiles([makeLocal("A B"), makeLocal("A+B")]);
 		vaultFiles = ["A+B.mp3"];
 
 		await link({ url: "A+B.mp3", episodeName: "A+B", time: "20" });
@@ -691,7 +701,7 @@ describe("podNotesURIHandler", () => {
 describe("a timestamp link PodNotes wrote for the loaded episode", () => {
 	test("seeks a feed episode without fetching its feed", async () => {
 		loadedAt(testEpisode, 754);
-		const written = new API().getPodcastTimeFormatted("HH:mm:ss", true);
+		const written = new API(plugin as never).getPodcastTimeFormatted("HH:mm:ss", true);
 		player.seek(10);
 
 		await follow(written);
@@ -704,7 +714,7 @@ describe("a timestamp link PodNotes wrote for the loaded episode", () => {
 	test("seeks a local file without fetching a feed", async () => {
 		vaultFiles = ["A/Clip.mp3"];
 		loadedAt(clip("A"), 15);
-		const written = new API().getPodcastTimeFormatted("HH:mm:ss", true);
+		const written = new API(plugin as never).getPodcastTimeFormatted("HH:mm:ss", true);
 		player.seek(40);
 
 		await follow(written);
@@ -717,9 +727,9 @@ describe("a timestamp link PodNotes wrote for the loaded episode", () => {
 	test("plays the file it names, as that file, after a same-named file in another folder replaced it", async () => {
 		vaultFiles = ["A/Clip.mov", "B/Clip.mp3"];
 		loadedAt(clip("A", "mov", "video"), 15);
-		const written = new API().getPodcastTimeFormatted("HH:mm:ss", true);
+		const written = new API(plugin as never).getPodcastTimeFormatted("HH:mm:ss", true);
 		const registered = clip("B", "mp3", "audio");
-		localFiles.set({ ...emptyLocalFiles, episodes: [registered] });
+		setLocalFiles([registered]);
 		loadedAt(registered, 40);
 
 		await follow(written);
@@ -752,7 +762,7 @@ describe("a link that carries the episode's guid", () => {
 
 	test("plays the feed episode with that guid after the publisher retitled it and reused its title", async () => {
 		loadedAt({ ...testEpisode, guid: "ep-1" }, 754);
-		const written = new API().getPodcastTimeFormatted("HH:mm:ss", true);
+		const written = new API(plugin as never).getPodcastTimeFormatted("HH:mm:ss", true);
 		loadedAt(plusEpisode, 10);
 		mockEpisodesAt.mockResolvedValue([
 			{ ...trailer, title: testEpisode.title, guid: "ep-2" },
@@ -889,7 +899,7 @@ describe("a link to a vault file at its path", () => {
 	});
 
 	test("plays an .mp4 registered as video at that path as video", async () => {
-		localFiles.set({ ...emptyLocalFiles, episodes: [clip("A", "mp4", "video")] });
+		setLocalFiles([clip("A", "mp4", "video")]);
 		vaultFiles = ["A/Clip.mp4"];
 
 		await link({ url: "A/Clip.mp4", episodeName: "Clip", time: "12" });
@@ -903,13 +913,13 @@ describe("a link to a vault file at its path", () => {
 
 	test("plays the file as it is registered at that path under another name", async () => {
 		const intro: LocalEpisode = { ...clip("A", "mp4", "video"), title: "Intro" };
-		localFiles.set({ ...emptyLocalFiles, episodes: [intro] });
+		setLocalFiles([intro]);
 		vaultFiles = ["A/Clip.mp4"];
 
 		await link({ url: "A/Clip.mp4", episodeName: "Clip", time: "12" });
 		metadata();
 
-		expect(state().episode).toEqual(intro);
+		expect(state().episode).toEqual({ ...intro, size: 0 });
 		expect(state().mediaType).toBe("video");
 		expect(media().tagName).toBe("VIDEO");
 		expect(media().src).toBe("app://resource/A/Clip.mp4");
@@ -923,7 +933,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 	});
 
 	test("plays the one vault file with that name, even when another file is registered for it", async () => {
-		localFiles.set({ ...emptyLocalFiles, episodes: [clip("B")] });
+		setLocalFiles([clip("B")]);
 		vaultFiles = ["C/Clip.mp3"];
 
 		await link({ url: "A/Clip.mp3", episodeName: "Clip", time: "12" });
@@ -935,7 +945,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 
 	test("shows a notice and plays nothing when several vault files have that name", async () => {
 		const notice = vi.spyOn(obsidian, "Notice");
-		localFiles.set({ ...emptyLocalFiles, episodes: [clip("B")] });
+		setLocalFiles([clip("B")]);
 		vaultFiles = ["B/Clip.mp3", "C/Clip.mp3"];
 
 		await link({ url: "A/Clip.mp3", episodeName: "Clip", time: "12" });
@@ -950,7 +960,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 
 	test("shows a notice and plays nothing when no vault file has that name", async () => {
 		const notice = vi.spyOn(obsidian, "Notice");
-		localFiles.set({ ...emptyLocalFiles, episodes: [clip("A")] });
+		setLocalFiles([clip("A")]);
 		vaultFiles = ["B/Other.mp3"];
 
 		await link({ url: "A/Clip.mp3", episodeName: "Clip", time: "12" });
@@ -1017,7 +1027,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 			podcastName: "local file",
 			filePath: "A/Clip+One.mp3",
 		};
-		localFiles.set({ ...emptyLocalFiles, episodes: [plusClip] });
+		setLocalFiles([plusClip]);
 		vaultFiles = ["A/Clip+One.mp3", "A/Clip One.mp3"];
 		loadedAt(plusClip, 15);
 		vaultFiles = ["C/Clip+One.mp3", "A/Clip One.mp3"];
@@ -1032,7 +1042,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 	test.each(["mp4", "webm"])(
 		"plays a moved .%s registered as video as video",
 		async (extension) => {
-			localFiles.set({ ...emptyLocalFiles, episodes: [clip("A", extension, "video")] });
+			setLocalFiles([clip("A", extension, "video")]);
 			vaultFiles = [`B/Clip.${extension}`];
 
 			await link({ url: `A/Clip.${extension}`, episodeName: "Clip", time: "12" });
@@ -1063,10 +1073,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 	);
 
 	test("plays the moved file as it is registered at its new path", async () => {
-		localFiles.set({
-			...emptyLocalFiles,
-			episodes: [clip("A", "mp4", "video"), clip("B", "mp4", "audio")],
-		});
+		setLocalFiles([clip("A", "mp4", "video"), clip("B", "mp4", "audio")]);
 		vaultFiles = ["B/Clip.mp4"];
 
 		await link({ url: "A/Clip.mp4", episodeName: "Clip", time: "12" });
@@ -1078,7 +1085,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 	});
 
 	test("does not take a media type from a same-titled file registered at another path", async () => {
-		localFiles.set({ ...emptyLocalFiles, episodes: [clip("X", "mp4", "video")] });
+		setLocalFiles([clip("X", "mp4", "video")]);
 		vaultFiles = ["B/Clip.mp4"];
 
 		await link({ url: "A/Clip.mp4", episodeName: "Clip", time: "12" });
@@ -1092,10 +1099,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 	test.each(["mp4", "webm"])(
 		"plays a moved .%s registered as video as video from a legacy link with '+' for its folder's space",
 		async (extension) => {
-			localFiles.set({
-				...emptyLocalFiles,
-				episodes: [clip("Old Folder", extension, "video")],
-			});
+			setLocalFiles([clip("Old Folder", extension, "video")]);
 			vaultFiles = [`New/Clip.${extension}`];
 
 			await link({ url: `Old+Folder/Clip.${extension}`, episodeName: "Clip", time: "12" });
@@ -1136,7 +1140,7 @@ describe("a link to a vault file that is no longer at its path", () => {
 			filePath: "Old Folder/A B.mp4",
 			mediaType: "video",
 		};
-		localFiles.set({ ...emptyLocalFiles, episodes: [legacyNamed] });
+		setLocalFiles([legacyNamed]);
 		vaultFiles = ["New/A+B.mp4"];
 
 		await link({ url: "Old+Folder/A+B.mp4", episodeName: "A+B", time: "12" });

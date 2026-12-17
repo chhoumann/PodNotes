@@ -1,8 +1,8 @@
 import { getFileByPath } from "../tests/mocks/vault";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SecretStorage, TFile } from "obsidian";
-import { plugin } from "./store";
-import createFeedNote from "./createFeedNote";
+import createFeedNote, { type FeedNoteHost } from "./createFeedNote";
+import { NO_DEVICE } from "../tests/mocks/services";
 import { FeedRepository } from "./services/FeedRepository";
 import { FeedUrlRepository } from "./services/FeedUrlRepository";
 import { resolveFeedUrl } from "./services/privateFeeds";
@@ -19,6 +19,12 @@ const fullFeed: PodcastFeed = {
 	link: "https://example.com",
 	description: "A description",
 	author: "Jane Doe",
+};
+
+/** The plugin a test describes, on a device without private feeds. */
+let plugin: FeedNoteHost;
+const usePlugin = (fake: object) => {
+	plugin = { device: () => NO_DEVICE, ...fake } as unknown as FeedNoteHost;
 };
 
 const EXPECTED_PATH = "PodNotes/Podcasts/My Show A Podcast.md";
@@ -65,26 +71,24 @@ function setupVault(options: {
 		},
 	};
 
-	// Attach the app onto the plugin store the test already set up (preserving its
-	// settings); the source reads its app from `get(plugin).app`.
-	plugin.update((current) => ({ ...current, app }) as never);
+	// Keep the settings the test already set up.
+	usePlugin({ ...plugin, app });
 
 	return { files, created, opened };
 }
 
 beforeEach(() => {
-	plugin.set({
+	usePlugin({
 		settings: {
 			feedNote: {
 				path: "PodNotes/Podcasts/{{podcast}}.md",
 				template: "type: podcast\npodcast: {{podcast}}\n",
 			},
 		},
-	} as never);
+	});
 });
 
 afterEach(() => {
-	plugin.set(undefined as never);
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -93,7 +97,7 @@ describe("createFeedNote", () => {
 	it("creates the note at the sanitized basename derived from the feed title", async () => {
 		const { created, opened } = setupVault({});
 
-		await createFeedNote(fullFeed);
+		await createFeedNote(plugin, fullFeed);
 
 		expect(created).toHaveLength(1);
 		expect(created[0].path).toBe(EXPECTED_PATH);
@@ -103,7 +107,7 @@ describe("createFeedNote", () => {
 	it("opens the existing note instead of creating a duplicate", async () => {
 		const { created, opened } = setupVault({ initial: [EXPECTED_PATH] });
 
-		await createFeedNote(fullFeed);
+		await createFeedNote(plugin, fullFeed);
 
 		expect(created).toHaveLength(0);
 		expect(opened).toContain(EXPECTED_PATH);
@@ -134,16 +138,16 @@ describe("createFeedNote", () => {
 				}),
 			},
 		};
-		plugin.update((current) => ({ ...current, app }) as never);
+		usePlugin({ ...plugin, app });
 
-		await expect(createFeedNote(fullFeed)).resolves.toBeUndefined();
+		await expect(createFeedNote(plugin, fullFeed)).resolves.toBeUndefined();
 		expect(opened).toContain(EXPECTED_PATH);
 	});
 
 	it("caps a very long feed title so creation can't trip ENAMETOOLONG (#22)", async () => {
 		const { created } = setupVault({});
 
-		await createFeedNote({ ...fullFeed, title: "Z".repeat(400) });
+		await createFeedNote(plugin, { ...fullFeed, title: "Z".repeat(400) });
 
 		expect(created).toHaveLength(1);
 		const basename = created[0].path.split("/").pop() ?? "";
@@ -179,31 +183,28 @@ describe("createFeedNote", () => {
 			now: Date.now,
 		});
 		feeds.setSubscriptions({ [saved.title]: saved });
-		plugin.update(
-			(current) =>
-				({
-					...current,
-					feeds,
-					settings: {
-						feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md", template: "{{url}}" },
-					},
-				}) as never,
-		);
+		usePlugin({
+			...plugin,
+			feeds,
+			settings: {
+				feedNote: { path: "PodNotes/Podcasts/{{podcast}}.md", template: "{{url}}" },
+			},
+		});
 		const { created } = setupVault({});
 
-		await createFeedNote({ ...saved });
+		await createFeedNote(plugin, { ...saved });
 
 		expect(load).toHaveBeenCalledWith(isPrivate ? privateUrl : saved.url);
 		expect(created[0].content).toBe("https://example.com/show");
 	});
 
 	it("does nothing when no feed-note path/template is configured", async () => {
-		plugin.set({
+		usePlugin({
 			settings: { feedNote: { path: "", template: "" } },
-		} as never);
+		});
 		const { created } = setupVault({});
 
-		await createFeedNote(fullFeed);
+		await createFeedNote(plugin, fullFeed);
 
 		expect(created).toHaveLength(0);
 	});
