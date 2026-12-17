@@ -89,6 +89,8 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	private projections = new Map<FeedKey, Projection>();
 	private readonly state = writable<ReadonlyMap<FeedKey, FeedState>>(new Map());
 	private hydrated = false;
+	/** A subscribed feed fetched a document the cache does not hold yet. */
+	private unsaved = false;
 
 	constructor(private readonly deps: FeedRepositoryDeps) {
 		// Earlier versions' caches can hold private feed URLs, so they go as soon as
@@ -239,7 +241,7 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 						updatedAt: this.deps.now(),
 					};
 					source.error = undefined;
-					if (this.urls.has(sourceUrl)) this.persist();
+					if (this.urls.has(sourceUrl)) this.unsaved = true;
 				},
 				(error: unknown) => {
 					// A pasted or linked URL can carry a credential, so the log leaves it out.
@@ -250,11 +252,19 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 			)
 			.finally(() => {
 				source.inflight = undefined;
+				// The cache is one serialized value, so a refresh of every feed writes it once,
+				// when the last subscribed request settles, not once per feed.
+				if (this.unsaved && !this.loadingSubscribed()) this.persist();
 				this.emit();
 			});
 		source.inflight = request;
 		this.emit();
 		return request;
+	}
+
+	private loadingSubscribed(): boolean {
+		for (const url of this.urls) if (this.sources.get(url)?.inflight) return true;
+		return false;
 	}
 
 	private statusOf(source: Source | undefined): FeedStatus {
@@ -314,6 +324,7 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	/** Writes only subscribed feeds, so a removed one leaves the cache with the next write. */
 	private persist(): void {
 		if (!this.hydrated) return;
+		this.unsaved = false;
 		const entries: Record<string, FeedDocument> = {};
 		for (const url of this.urls) {
 			const doc = this.sources.get(url)?.doc;
