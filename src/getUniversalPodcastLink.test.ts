@@ -88,6 +88,16 @@ afterEach(() => {
 });
 
 describe("getUniversalPodcastLink", () => {
+	test("does nothing while no episode is selected", async () => {
+		await expect(
+			getUniversalPodcastLink({ podcast: undefined } as unknown as IAPI),
+		).resolves.toBeUndefined();
+
+		expect(queryiTunesMock).not.toHaveBeenCalled();
+		expect(requestMock).not.toHaveBeenCalled();
+		expect(writeTextMock).not.toHaveBeenCalled();
+	});
+
 	test("uses the saved feed's collectionId and skips the iTunes re-query", async () => {
 		savedFeeds.set({
 			"Example Show": {

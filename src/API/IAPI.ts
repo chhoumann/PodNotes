@@ -1,7 +1,8 @@
 import type { Episode } from "src/types/Episode";
 
 export interface IAPI {
-	readonly podcast: Episode;
+	/** Undefined until an episode is selected. */
+	readonly podcast: Episode | undefined;
 	readonly transcript: Promise<string | null>;
 	readonly isPlaying: boolean;
 	readonly length: number;

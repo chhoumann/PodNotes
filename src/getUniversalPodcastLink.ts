@@ -61,6 +61,7 @@ async function resolveCollectionId(
 }
 
 export default async function getUniversalPodcastLink(api: IAPI) {
+	if (!api.podcast) return;
 	const { title, itunesTitle, podcastName, feedUrl } = api.podcast;
 
 	let url: string;

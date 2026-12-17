@@ -22,8 +22,8 @@ export class API implements IAPI {
 		return get(this.player.state);
 	}
 
-	public get podcast(): Episode {
-		return this.state.episode as Episode;
+	public get podcast(): Episode | undefined {
+		return this.state.episode;
 	}
 
 	public get transcript(): Promise<string | null> {
