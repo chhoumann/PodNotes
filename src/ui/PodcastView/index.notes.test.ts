@@ -51,6 +51,7 @@ async function openPodcastPage(notes: string[]) {
 	const app = {
 		...services.app,
 		vault,
+		metadataCache: { on: vault.on, offref: vault.offref },
 		workspace: Object.assign(services.app.workspace, {
 			layoutReady: true,
 			onLayoutReady: (ready: () => void) => ready(),

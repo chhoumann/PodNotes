@@ -22,7 +22,7 @@ import { Navigation } from "./Navigation";
 
 interface VaultListener {
 	name: string;
-	callback(): void;
+	callback(...args: unknown[]): void;
 }
 
 function createVault() {
@@ -31,7 +31,7 @@ function createVault() {
 	const vault = {
 		notes,
 		listeners,
-		on(name: string, callback: () => void) {
+		on(name: string, callback: (...args: unknown[]) => void) {
 			const ref = { e: vault, name, callback };
 			listeners.add(ref);
 			return ref;
@@ -39,8 +39,8 @@ function createVault() {
 		offref(ref: VaultListener) {
 			listeners.delete(ref);
 		},
-		trigger(name: string) {
-			for (const ref of listeners) if (ref.name === name) ref.callback();
+		trigger(name: string, ...args: unknown[]) {
+			for (const ref of listeners) if (ref.name === name) ref.callback(...args);
 		},
 		getFileByPath: (path: string) =>
 			notes.has(path) ? Object.assign(Object.create(TFile.prototype), { path }) : null,
@@ -65,11 +65,13 @@ function createView({ layoutReady = true }: { layoutReady?: boolean } = {}) {
 		},
 	};
 	const vault = createVault();
-	const app = { workspace, vault };
+	// Its listeners work as the vault's do.
+	const metadataCache = createVault();
+	const app = { workspace, vault, metadataCache };
 	Object.assign(view, { contentEl, app });
 	pluginStore.set({ app, settings: structuredClone(DEFAULT_SETTINGS) } as never);
 
-	return { app, contentEl, plugin, view, workspace, vault };
+	return { app, contentEl, plugin, view, workspace, vault, metadataCache };
 }
 
 function mountedServices(): ShellServices {
@@ -207,6 +209,26 @@ describe("MainView episode notes", () => {
 		change("create", () => vault.notes.add(notePath));
 
 		expect(shown).toEqual([false, true, false, true]);
+	});
+
+	it("looks again when a note's properties come to name a guid, not for other edits", async () => {
+		const { view, vault, metadataCache } = createNotesView();
+		const identified = { ...episode, guid: "ep-1", feedUrl: "https://show.test/feed.xml" };
+		const note = Object.assign(Object.create(TFile.prototype), { path: "podcasts/Renamed.md" });
+		let frontmatter: Record<string, unknown> = {};
+		Object.assign(vault, { getMarkdownFiles: () => [note] });
+		Object.assign(metadataCache, { getFileCache: () => ({ frontmatter }) });
+		await openView(view);
+		const shown: boolean[] = [];
+		mountedServices().rowHasNote.subscribe((hasNote) => shown.push(hasNote(identified)));
+
+		metadataCache.trigger("changed", note, "", { frontmatter: { tags: ["podcast"] } });
+		vi.runAllTimers();
+		frontmatter = { guid: "ep-1", feedUrl: identified.feedUrl };
+		metadataCache.trigger("changed", note, "", { frontmatter });
+		vi.runAllTimers();
+
+		expect(shown).toEqual([false, true]);
 	});
 
 	it("looks again when the note path setting changes, until the view closes", async () => {

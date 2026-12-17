@@ -2,10 +2,7 @@
 import * as obsidian from "obsidian";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as engines from "./TemplateEngine";
-import {
-	legacyReplaceIllegalFileNameCharactersInString,
-	getFeedNoteWikilink,
-} from "./TemplateEngine";
+import { legacyReplaceIllegalFileNameCharactersInString } from "./TemplateEngine";
 import type { Episode } from "./types/Episode";
 import type { PodcastFeed } from "./types/PodcastFeed";
 import { downloadedEpisodes, plugin } from "./store";
@@ -23,6 +20,7 @@ const FilePathTemplateEngine = text(engines.FilePathTemplateEngine);
 const NoteTemplateEngine = text(engines.NoteTemplateEngine);
 const TimestampTemplateEngine = text(engines.TimestampTemplateEngine);
 const TranscriptTemplateEngine = text(engines.TranscriptTemplateEngine);
+const getFeedNoteWikilink = text(engines.getFeedNoteWikilink);
 
 // The illegal-character sanitizer is private; exercise it through
 // DownloadPathTemplateEngine, which applies it to {{title}} and {{podcast}}.
@@ -216,6 +214,9 @@ describe("empty tag arguments (NT-05/CH-09)", () => {
 	});
 });
 
+const usePodcastNotePath = (path: string) =>
+	plugin.set({ settings: { feedNote: { path }, savedFeeds: {} } } as never);
+
 describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 	beforeEach(() => {
 		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
@@ -236,6 +237,15 @@ describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 		expect(engines.NoteTemplateEngine("{{xyzzy}}", demoEpisode).warnings).toEqual([
 			"Tag xyzzy is invalid.",
 		]);
+	});
+
+	it("warns about the podcast note path a {{podcastlink}} renders, only when the template has one", () => {
+		usePodcastNotePath("PodNotes/{{titel}}.md");
+
+		expect(engines.NoteTemplateEngine("{{podcastlink}}", demoEpisode).warnings).toEqual([
+			"Tag titel is invalid. Did you mean title?",
+		]);
+		expect(engines.NoteTemplateEngine("{{title}}", demoEpisode).warnings).toEqual([]);
 	});
 
 	it("never shows a notice, so rows and previews can render on every change", () => {

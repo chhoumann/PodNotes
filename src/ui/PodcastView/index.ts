@@ -92,6 +92,12 @@ export class MainView extends ItemView {
 		this.registerEvent(app.vault.on("create", vaultChanged));
 		this.registerEvent(app.vault.on("delete", vaultChanged));
 		this.registerEvent(app.vault.on("rename", vaultChanged));
+		// A note whose properties now name a guid can be a row's note.
+		this.registerEvent(
+			app.metadataCache.on("changed", (_file, _data, cache) => {
+				if (typeof cache.frontmatter?.guid === "string") vaultChanged();
+			}),
+		);
 		const settings = derived(pluginStore, ($plugin) => $plugin.settings);
 		let notePath = get(settings).note.path;
 		this.register(

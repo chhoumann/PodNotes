@@ -29,6 +29,8 @@ interface Tags {
 }
 
 type AddTagFn = (tag: Lowercase<string>, value: TagValue) => void;
+/** Adds a warning to the render in progress, as a tag that renders another template does. */
+type WarnFn = (warnings: string[]) => void;
 type ReplacerFn = (template: string) => Rendered;
 
 /**
@@ -74,15 +76,16 @@ function withoutFeedAddresses(feed: PodcastFeed): PodcastFeed {
 	return withoutPrivateFeedAddresses([feed, { feedUrl: feed.url }] as const)[0];
 }
 
-function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
+function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn, WarnFn]> {
 	const tags: Tags = {};
+	let warnings: string[] = [];
 
 	function addTag(tag: Lowercase<string>, value: TagValue): void {
 		tags[tag] = value;
 	}
 
 	function replacer(template: string): Rendered {
-		const warnings: string[] = [];
+		warnings = [];
 		const text = withoutPrivateFeedAddresses(template).replace(
 			TEMPLATE_TAG_REGEX,
 			(match: string, tagId: string, params: string) => {
@@ -123,7 +126,7 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
 		return { text, warnings };
 	}
 
-	return [replacer, addTag] as const;
+	return [replacer, addTag, (more) => warnings.push(...more)] as const;
 }
 
 /**
@@ -332,7 +335,7 @@ export function NoteTemplateEngine(
 	liveEpisode: Episode,
 	context: NoteTemplateContext = {},
 ): Rendered {
-	const [replacer, addTag] = useTemplateEngine();
+	const [replacer, addTag, warn] = useTemplateEngine();
 	const parentFeed = get(plugin)?.settings?.savedFeeds?.[liveEpisode.podcastName];
 	const [episode, chapters, feedArtwork] = withoutPrivateFeedAddresses([
 		liveEpisode,
@@ -380,7 +383,11 @@ export function NoteTemplateEngine(
 	addTag("feedartwork", sanitizePortableResourceUrl(feedArtwork ?? episode.artworkUrl ?? ""));
 	// A ready-made wikilink to the parent feed's note, pointing at the same file
 	// createFeedNote writes (derived from the feed-note path setting).
-	addTag("podcastlink", getFeedNoteWikilink(episode.podcastName));
+	addTag("podcastlink", () => {
+		const link = getFeedNoteWikilink(episode.podcastName);
+		warn(link.warnings);
+		return link.text;
+	});
 	// A clickable obsidian://podnotes deep link that reopens this episode in the
 	// player and resumes from the last played location (or the start if it has
 	// never been played). The resume point is resolved at click time, not baked
@@ -532,13 +539,13 @@ export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed):
  * `[[Name]]` is used. Falls back to the sanitized feed name when no feed-note
  * path is configured (or the plugin store is not yet ready, e.g. in unit tests).
  */
-export function getFeedNoteWikilink(feedTitle: string): string {
+export function getFeedNoteWikilink(feedTitle: string): Rendered {
 	const fallback = replaceIllegalFileNameCharactersInString(feedTitle);
 	const path = get(plugin)?.settings?.feedNote?.path?.trim();
 
-	if (!path) return `[[${fallback}]]`;
+	if (!path) return { text: `[[${fallback}]]`, warnings: [] };
 
-	const { text: rendered } = FeedFilePathTemplateEngine(path, {
+	const { text: rendered, warnings } = FeedFilePathTemplateEngine(path, {
 		title: feedTitle,
 		url: "",
 		artworkUrl: "",
@@ -550,7 +557,10 @@ export function getFeedNoteWikilink(feedTitle: string): string {
 	const linkPath = capped.replace(/\.md$/i, "").trim();
 	const basename = linkPath.split("/").pop()?.trim() || fallback;
 
-	return linkPath.includes("/") ? `[[${linkPath}|${basename}]]` : `[[${basename}]]`;
+	return {
+		text: linkPath.includes("/") ? `[[${linkPath}|${basename}]]` : `[[${basename}]]`,
+		warnings,
+	};
 }
 
 /**
