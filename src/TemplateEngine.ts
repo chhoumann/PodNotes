@@ -1,4 +1,4 @@
-import { htmlToMarkdown, Notice } from "obsidian";
+import { htmlToMarkdown } from "obsidian";
 import { plugin } from "src/store";
 import { get } from "svelte/store";
 import type { Episode } from "src/types/Episode";
@@ -29,12 +29,23 @@ interface Tags {
 }
 
 type AddTagFn = (tag: Lowercase<string>, value: TagValue) => void;
-type ReplacerFn = (template: string) => string;
+type ReplacerFn = (template: string) => Rendered;
+
+/**
+ * A rendered template and what was wrong with it. Rendering never shows anything:
+ * rows and previews render on every change, so only a user's action, such as
+ * creating a note, shows the warnings.
+ */
+export interface Rendered {
+	text: string;
+	/** One message per unknown tag, which stays in `text` as typed. */
+	warnings: string[];
+}
 
 // The optional argument group uses `.*?` (zero-or-more), so a bare trailing
 // colon ({{date:}}) is captured AS the argument group (params === ":") rather
 // than being absorbed into the tag id - which previously yielded tagId "date:",
-// an unknown tag, and a spurious "invalid tag" Notice (NT-05/CH-09).
+// an unknown tag, and a spurious "invalid tag" warning (NT-05/CH-09).
 const TEMPLATE_TAG_REGEX = /\{\{(.*?)(:\s*.*?)?\}\}/g;
 
 export interface NoteTemplateContext {
@@ -70,8 +81,9 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
 		tags[tag] = value;
 	}
 
-	function replacer(template: string): string {
-		return withoutPrivateFeedAddresses(template).replace(
+	function replacer(template: string): Rendered {
+		const warnings: string[] = [];
+		const text = withoutPrivateFeedAddresses(template).replace(
 			TEMPLATE_TAG_REGEX,
 			(match: string, tagId: string, params: string) => {
 				const tagValue = tags[tagId.toLowerCase()];
@@ -80,7 +92,7 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
 						findAllMatches: false,
 					});
 
-					new Notice(
+					warnings.push(
 						`Tag ${tagId} is invalid.${
 							similarTag === undefined ? "" : ` Did you mean ${similarTag}?`
 						}`,
@@ -108,6 +120,7 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
 				return tagValue;
 			},
 		);
+		return { text, warnings };
 	}
 
 	return [replacer, addTag] as const;
@@ -318,7 +331,7 @@ export function NoteTemplateEngine(
 	template: string,
 	liveEpisode: Episode,
 	context: NoteTemplateContext = {},
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const parentFeed = get(plugin)?.settings?.savedFeeds?.[liveEpisode.podcastName];
 	const [episode, chapters, feedArtwork] = withoutPrivateFeedAddresses([
@@ -384,7 +397,7 @@ export function NoteTemplateEngine(
 export function TimestampTemplateEngine(
 	template: string,
 	options: { segment?: PodcastSegmentTimes } = {},
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const { api, settings } = get(plugin);
 	const timestampOffset = settings.timestamp.offset ?? 0;
@@ -414,7 +427,7 @@ export function FilePathTemplateEngine(
 	template: string,
 	episode: Episode,
 	sanitizeFileName: FileNameSanitizer = replaceIllegalFileNameCharactersInString,
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 
 	addEpisodeFileNameTags(addTag, withoutPrivateFeedAddresses(episode), sanitizeFileName);
@@ -422,7 +435,7 @@ export function FilePathTemplateEngine(
 	return replacer(template);
 }
 
-export function DownloadPathTemplateEngine(template: string, episode: Episode) {
+export function DownloadPathTemplateEngine(template: string, episode: Episode): Rendered {
 	// Removing the template extension, as this is added automatically depending on
 	// file type. Anchor the strip at end-of-string: getUrlExtension returns the
 	// FIRST '.ext' followed by '?'/'#'/end, which need not be the trailing one, so
@@ -445,7 +458,7 @@ export function TranscriptTemplateEngine(
 	template: string,
 	liveEpisode: Episode,
 	liveTranscription: string,
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const [episode, transcription] = withoutPrivateFeedAddresses([
 		liveEpisode,
@@ -464,7 +477,7 @@ export function TranscriptTemplateEngine(
 	return replacer(template);
 }
 
-export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed) {
+export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const context = feedRedactionContext(liveFeed);
 	const [feed] = withoutPrivateFeedAddresses([liveFeed, context] as const);
@@ -499,7 +512,7 @@ export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed) 
 	return replacer(template);
 }
 
-export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed) {
+export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 
 	const nameTag = legalizedNameTag(withoutFeedAddresses(feed).title);
@@ -525,7 +538,7 @@ export function getFeedNoteWikilink(feedTitle: string): string {
 
 	if (!path) return `[[${fallback}]]`;
 
-	const rendered = FeedFilePathTemplateEngine(path, {
+	const { text: rendered } = FeedFilePathTemplateEngine(path, {
 		title: feedTitle,
 		url: "",
 		artworkUrl: "",

@@ -6,15 +6,19 @@ import { createPodcastNoteFileIfNotExists } from "./createPodcastNote";
 import { FeedUrlRepository } from "./services/FeedUrlRepository";
 import FeedDocumentParser from "./parser/feedDocumentParser";
 import { plugin } from "./store";
-import {
-	FeedFilePathTemplateEngine,
-	FeedNoteTemplateEngine,
-	NoteTemplateEngine,
-	TranscriptTemplateEngine,
-} from "./TemplateEngine";
+import * as engines from "./TemplateEngine";
 import type { Episode } from "./types/Episode";
 import buildEpisodeResumeLink from "./utility/buildEpisodeResumeLink";
 import { formatEpisodeTimestamp } from "./utility/formatEpisodeTimestamp";
+
+const text =
+	<A extends unknown[]>(engine: (...args: A) => engines.Rendered) =>
+	(...args: A) =>
+		engine(...args).text;
+const FeedFilePathTemplateEngine = text(engines.FeedFilePathTemplateEngine);
+const FeedNoteTemplateEngine = text(engines.FeedNoteTemplateEngine);
+const NoteTemplateEngine = text(engines.NoteTemplateEngine);
+const TranscriptTemplateEngine = text(engines.TranscriptTemplateEngine);
 
 const address = "https://private.example.com/rss?auth=NOTE_SENTINEL";
 const placeholder = "podnotes-private-feed:Paid";

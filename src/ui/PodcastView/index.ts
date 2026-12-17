@@ -7,7 +7,7 @@ import { pageKey, parsePage } from "./pages";
 import PodcastView from "./PodcastView.svelte";
 import { mount, unmount } from "svelte";
 import { derived, get, writable } from "svelte/store";
-import { findExactPodcastNote, getPodcastNote } from "src/createPodcastNote";
+import { episodeNoteFinder, getPodcastNote } from "src/createPodcastNote";
 import { createLibraryActions } from "src/services/library";
 import {
 	downloadedEpisodes,
@@ -74,7 +74,10 @@ export class MainView extends ItemView {
 
 	private services(): ShellServices {
 		const { plugin, app } = this;
-		const noteLookup = () => (episode: Episode) => findExactPodcastNote(episode) !== null;
+		const noteLookup = () => {
+			const find = episodeNoteFinder();
+			return (episode: Episode) => find(episode) !== null;
+		};
 		const rowHasNote = writable(noteLookup());
 		const notesChanged = () => rowHasNote.set(noteLookup());
 		// A view restored at startup lists its rows while the vault is still indexing.

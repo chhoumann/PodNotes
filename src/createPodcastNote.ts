@@ -1,9 +1,10 @@
 import { vaultFile } from "src/utility/vaultFile";
-import { Notice, TFile, TFolder } from "obsidian";
+import { type App, Notice, TFile, TFolder } from "obsidian";
 import {
 	FilePathTemplateEngine,
 	legacyReplaceIllegalFileNameCharactersInString,
 	NoteTemplateEngine,
+	type Rendered,
 	templateHasTag,
 } from "./TemplateEngine";
 import type { Episode } from "./types/Episode";
@@ -19,6 +20,7 @@ import { findByGuid } from "./utility/findByGuid";
 import { addFrontmatterFields } from "./utility/noteFrontmatter";
 import { vaultSafeLinkTarget } from "./services/privateFeeds";
 import { openNote } from "./ui/openNote";
+import { showTemplateWarnings } from "./ui/templateWarnings";
 
 /**
  * Resolve the on-disk path of an episode's note from the configured template.
@@ -27,29 +29,24 @@ import { openNote } from "./ui/openNote";
  * re-created on every invocation. See issue #22.
  */
 export function getPodcastNotePath(episode: Episode): string {
-	return renderPodcastNotePath(get(plugin).settings.note.path, episode);
+	return renderPodcastNotePath(get(plugin).settings.note.path, episode).text;
 }
 
 function renderPodcastNotePath(
 	template: string,
 	episode: Episode,
 	sanitizeFileName?: (value: string) => string,
-): string {
-	return enforceMaxPathLength(
-		addExtension(FilePathTemplateEngine(template, episode, sanitizeFileName), "md"),
-	);
+): Rendered {
+	const rendered = FilePathTemplateEngine(template, episode, sanitizeFileName);
+	return { ...rendered, text: enforceMaxPathLength(addExtension(rendered.text, "md")) };
 }
 
-function getPodcastNotePathCandidates(episode: Episode): string[] {
-	const template = get(plugin).settings.note.path;
+function getPodcastNotePathCandidates(template: string, episode: Episode): string[] {
 	return [
 		...new Set([
-			renderPodcastNotePath(template, episode),
-			renderPodcastNotePath(
-				template,
-				episode,
-				legacyReplaceIllegalFileNameCharactersInString,
-			),
+			renderPodcastNotePath(template, episode).text,
+			renderPodcastNotePath(template, episode, legacyReplaceIllegalFileNameCharactersInString)
+				.text,
 		]),
 	];
 }
@@ -66,12 +63,12 @@ function noteBasename(path: string): string {
 function getPodcastNoteTitleCandidates(episode: Episode): string[] {
 	return [
 		...new Set([
-			FilePathTemplateEngine("{{title}}", episode),
+			FilePathTemplateEngine("{{title}}", episode).text,
 			FilePathTemplateEngine(
 				"{{title}}",
 				episode,
 				legacyReplaceIllegalFileNameCharactersInString,
-			),
+			).text,
 		]),
 	];
 }
@@ -94,9 +91,9 @@ export async function createPodcastNoteFileIfNotExists(
 	const existingFile = getPodcastNote(episode);
 	if (existingFile) return { file: existingFile, created: false };
 
-	const pluginInstance = get(plugin);
-	const filePathDotMd = getPodcastNotePath(episode);
-	const template = pluginInstance.settings.note.template;
+	const { note } = get(plugin).settings;
+	const path = renderPodcastNotePath(note.path, episode);
+	const template = note.template;
 	const chapters = await getTemplateChapters(template, episode);
 	// Sync can write the note while the chapters load.
 	const arrivedFile = chapters && getPodcastNote(episode);
@@ -106,13 +103,15 @@ export async function createPodcastNoteFileIfNotExists(
 	const feedUrl = vaultSafeLinkTarget(episode, episode.feedUrl);
 	const identified =
 		episode.guid && feedUrl
-			? addFrontmatterFields(content, [
+			? addFrontmatterFields(content.text, [
 					["guid", episode.guid],
 					["feedUrl", feedUrl],
 				])
-			: content;
+			: content.text;
 
-	return createFileIfNotExists(filePathDotMd, identified);
+	const result = await createFileIfNotExists(path.text, identified);
+	if (result.created) showTemplateWarnings(path, content);
+	return result;
 }
 
 async function getTemplateChapters(
@@ -129,52 +128,51 @@ export function getPodcastNote(episode: Episode): TFile | null {
 
 /**
  * The note with the episode's guid, else the one at a path the template renders. It
- * skips the title-overlap scan of the notes folder, so a list can ask for every row.
+ * skips the title-overlap scan of the notes folder.
  */
 export function findExactPodcastNote(episode: Episode): TFile | null {
-	const { vault } = get(plugin).app;
+	return episodeNoteFinder()(episode);
+}
 
-	const identified = findPodcastNoteByGuid(episode);
-	if (identified) return identified;
-
-	for (const filePath of getPodcastNotePathCandidates(episode)) {
-		const file = vaultFile(vault, filePath);
-		if (file) return file;
-	}
-
-	return null;
+/**
+ * Finds the notes of a list's episodes: by guid, else at a path the note path template
+ * renders. It reads the vault's note frontmatter once, so every row can ask. Make another
+ * after a note is created, deleted or renamed.
+ */
+export function episodeNoteFinder(): (episode: Episode) => TFile | null {
+	const { app, settings } = get(plugin);
+	let byFeed: Map<unknown, IdentifiedNote[]> | undefined;
+	return (episode) => {
+		if (episode.guid && episode.feedUrl) {
+			byFeed ??= notesByFeed(app);
+			const note = findByGuid(byFeed.get(episode.feedUrl) ?? [], episode.guid);
+			if (note) return note.file;
+		}
+		for (const path of getPodcastNotePathCandidates(settings.note.path, episode)) {
+			const file = vaultFile(app.vault, path);
+			if (file) return file;
+		}
+		return null;
+	};
 }
 
 interface IdentifiedNote {
 	file: TFile;
 	guid: string;
-	feedUrl: unknown;
 }
 
-let identifiedNotes: IdentifiedNote[] | undefined;
-
-// An episode list asks for every row's note at once, so the vault is read once per
-// task, not once per episode. The next task reads it again, so it sees new notes.
-function notesWithGuid(): IdentifiedNote[] {
-	if (!identifiedNotes) {
-		const { vault, metadataCache } = get(plugin).app;
-		identifiedNotes = vault.getMarkdownFiles().flatMap((file) => {
-			const frontmatter = metadataCache.getFileCache(file)?.frontmatter;
-			return typeof frontmatter?.guid === "string"
-				? [{ file, guid: frontmatter.guid, feedUrl: frontmatter.feedUrl }]
-				: [];
-		});
-		queueMicrotask(() => (identifiedNotes = undefined));
+/** The notes with a guid in their frontmatter, by the feedUrl they name. */
+function notesByFeed({ vault, metadataCache }: App): Map<unknown, IdentifiedNote[]> {
+	const byFeed = new Map<unknown, IdentifiedNote[]>();
+	for (const file of vault.getMarkdownFiles()) {
+		const frontmatter = metadataCache.getFileCache(file)?.frontmatter;
+		if (typeof frontmatter?.guid !== "string") continue;
+		const notes = byFeed.get(frontmatter.feedUrl);
+		const note = { file, guid: frontmatter.guid };
+		if (notes) notes.push(note);
+		else byFeed.set(frontmatter.feedUrl, [note]);
 	}
-	return identifiedNotes;
-}
-
-function findPodcastNoteByGuid({ guid, feedUrl }: Episode): TFile | undefined {
-	if (!guid || !feedUrl) return undefined;
-	return findByGuid(
-		notesWithGuid().filter((note) => note.feedUrl === feedUrl),
-		guid,
-	)?.file;
+	return byFeed;
 }
 
 function findPodcastNoteByTitleOverlap(episode: Episode): TFile | null {
