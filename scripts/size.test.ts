@@ -30,7 +30,7 @@ describe("bundle budget CLI", () => {
 		const result = check("gzip.js", randomBytes(114_000));
 		expect(result.status).toBe(1);
 		expect(result.stdout).toMatch(
-			/gzip \(level 9\): \d+ bytes; budget 113021 bytes; OVER by \d+ bytes/,
+			/gzip \(level 9\): \d+ bytes; budget 113086 bytes; OVER by \d+ bytes/,
 		);
 		expect(result.stdout).toContain("budget 344205 bytes; 230205 bytes remaining");
 	});
