@@ -22,6 +22,7 @@ import {
 	DownloadPathTemplateEngine,
 	FeedFilePathTemplateEngine,
 	FilePathTemplateEngine,
+	type Rendered,
 	TimestampTemplateEngine,
 } from "../../TemplateEngine";
 import {
@@ -153,9 +154,9 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 
 	override getSettingDefinitions(): SettingDefinitionGroup[] {
 		const pathPreview =
-			(engine: (template: string, episode: Episode) => string, suffix = "") =>
+			(engine: (template: string, episode: Episode) => Rendered, suffix = "") =>
 			(value: string, setting: Setting) =>
-				setting.setDesc(engine(value, this.demoEpisode()) + suffix);
+				setting.setDesc(engine(value, this.demoEpisode()).text + suffix);
 
 		return [
 			group("Playback", [
@@ -233,7 +234,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				this.textRow("Podcast note path", {
 					...this.text((settings) => settings.feedNote, "path"),
 					preview: (value, setting) =>
-						setting.setDesc(FeedFilePathTemplateEngine(value, this.demoFeed())),
+						setting.setDesc(FeedFilePathTemplateEngine(value, this.demoFeed()).text),
 				}),
 				this.textRow("Podcast note template", {
 					...this.text((settings) => settings.feedNote, "template"),
@@ -827,7 +828,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		setting.descEl.empty();
 		void MarkdownRenderer.render(
 			this.app,
-			TimestampTemplateEngine(template),
+			TimestampTemplateEngine(template).text,
 			setting.descEl,
 			"",
 			new Component(),

@@ -1,4 +1,4 @@
-import { htmlToMarkdown, Notice } from "obsidian";
+import { htmlToMarkdown } from "obsidian";
 import { plugin } from "src/store";
 import { get } from "svelte/store";
 import type { Episode } from "src/types/Episode";
@@ -29,12 +29,25 @@ interface Tags {
 }
 
 type AddTagFn = (tag: Lowercase<string>, value: TagValue) => void;
-type ReplacerFn = (template: string) => string;
+/** Adds a warning to the render in progress, as a tag that renders another template does. */
+type WarnFn = (warnings: string[]) => void;
+type ReplacerFn = (template: string) => Rendered;
+
+/**
+ * A rendered template and what was wrong with it. Rendering never shows anything:
+ * rows and previews render on every change, so only a user's action, such as
+ * creating a note, shows the warnings.
+ */
+export interface Rendered {
+	text: string;
+	/** One message per unknown tag, which stays in `text` as typed. */
+	warnings: string[];
+}
 
 // The optional argument group uses `.*?` (zero-or-more), so a bare trailing
 // colon ({{date:}}) is captured AS the argument group (params === ":") rather
 // than being absorbed into the tag id - which previously yielded tagId "date:",
-// an unknown tag, and a spurious "invalid tag" Notice (NT-05/CH-09).
+// an unknown tag, and a spurious "invalid tag" warning (NT-05/CH-09).
 const TEMPLATE_TAG_REGEX = /\{\{(.*?)(:\s*.*?)?\}\}/g;
 
 export interface NoteTemplateContext {
@@ -63,15 +76,17 @@ function withoutFeedAddresses(feed: PodcastFeed): PodcastFeed {
 	return withoutPrivateFeedAddresses([feed, { feedUrl: feed.url }] as const)[0];
 }
 
-function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
+function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn, WarnFn]> {
 	const tags: Tags = {};
+	let warnings: string[] = [];
 
 	function addTag(tag: Lowercase<string>, value: TagValue): void {
 		tags[tag] = value;
 	}
 
-	function replacer(template: string): string {
-		return withoutPrivateFeedAddresses(template).replace(
+	function replacer(template: string): Rendered {
+		warnings = [];
+		const text = withoutPrivateFeedAddresses(template).replace(
 			TEMPLATE_TAG_REGEX,
 			(match: string, tagId: string, params: string) => {
 				const tagValue = tags[tagId.toLowerCase()];
@@ -80,7 +95,7 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
 						findAllMatches: false,
 					});
 
-					new Notice(
+					warnings.push(
 						`Tag ${tagId} is invalid.${
 							similarTag === undefined ? "" : ` Did you mean ${similarTag}?`
 						}`,
@@ -108,9 +123,10 @@ function useTemplateEngine(): Readonly<[ReplacerFn, AddTagFn]> {
 				return tagValue;
 			},
 		);
+		return { text, warnings };
 	}
 
-	return [replacer, addTag] as const;
+	return [replacer, addTag, (more) => warnings.push(...more)] as const;
 }
 
 /**
@@ -318,8 +334,8 @@ export function NoteTemplateEngine(
 	template: string,
 	liveEpisode: Episode,
 	context: NoteTemplateContext = {},
-) {
-	const [replacer, addTag] = useTemplateEngine();
+): Rendered {
+	const [replacer, addTag, warn] = useTemplateEngine();
 	const parentFeed = get(plugin)?.settings?.savedFeeds?.[liveEpisode.podcastName];
 	const [episode, chapters, feedArtwork] = withoutPrivateFeedAddresses([
 		liveEpisode,
@@ -367,7 +383,11 @@ export function NoteTemplateEngine(
 	addTag("feedartwork", sanitizePortableResourceUrl(feedArtwork ?? episode.artworkUrl ?? ""));
 	// A ready-made wikilink to the parent feed's note, pointing at the same file
 	// createFeedNote writes (derived from the feed-note path setting).
-	addTag("podcastlink", getFeedNoteWikilink(episode.podcastName));
+	addTag("podcastlink", () => {
+		const link = getFeedNoteWikilink(episode.podcastName);
+		warn(link.warnings);
+		return link.text;
+	});
 	// A clickable obsidian://podnotes deep link that reopens this episode in the
 	// player and resumes from the last played location (or the start if it has
 	// never been played). The resume point is resolved at click time, not baked
@@ -384,7 +404,7 @@ export function NoteTemplateEngine(
 export function TimestampTemplateEngine(
 	template: string,
 	options: { segment?: PodcastSegmentTimes } = {},
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const { api, settings } = get(plugin);
 	const timestampOffset = settings.timestamp.offset ?? 0;
@@ -414,7 +434,7 @@ export function FilePathTemplateEngine(
 	template: string,
 	episode: Episode,
 	sanitizeFileName: FileNameSanitizer = replaceIllegalFileNameCharactersInString,
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 
 	addEpisodeFileNameTags(addTag, withoutPrivateFeedAddresses(episode), sanitizeFileName);
@@ -422,7 +442,7 @@ export function FilePathTemplateEngine(
 	return replacer(template);
 }
 
-export function DownloadPathTemplateEngine(template: string, episode: Episode) {
+export function DownloadPathTemplateEngine(template: string, episode: Episode): Rendered {
 	// Removing the template extension, as this is added automatically depending on
 	// file type. Anchor the strip at end-of-string: getUrlExtension returns the
 	// FIRST '.ext' followed by '?'/'#'/end, which need not be the trailing one, so
@@ -445,7 +465,7 @@ export function TranscriptTemplateEngine(
 	template: string,
 	liveEpisode: Episode,
 	liveTranscription: string,
-) {
+): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const [episode, transcription] = withoutPrivateFeedAddresses([
 		liveEpisode,
@@ -464,7 +484,7 @@ export function TranscriptTemplateEngine(
 	return replacer(template);
 }
 
-export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed) {
+export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 	const context = feedRedactionContext(liveFeed);
 	const [feed] = withoutPrivateFeedAddresses([liveFeed, context] as const);
@@ -499,7 +519,7 @@ export function FeedNoteTemplateEngine(template: string, liveFeed: PodcastFeed) 
 	return replacer(template);
 }
 
-export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed) {
+export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed): Rendered {
 	const [replacer, addTag] = useTemplateEngine();
 
 	const nameTag = legalizedNameTag(withoutFeedAddresses(feed).title);
@@ -519,13 +539,13 @@ export function FeedFilePathTemplateEngine(template: string, feed: PodcastFeed) 
  * `[[Name]]` is used. Falls back to the sanitized feed name when no feed-note
  * path is configured (or the plugin store is not yet ready, e.g. in unit tests).
  */
-export function getFeedNoteWikilink(feedTitle: string): string {
+export function getFeedNoteWikilink(feedTitle: string): Rendered {
 	const fallback = replaceIllegalFileNameCharactersInString(feedTitle);
 	const path = get(plugin)?.settings?.feedNote?.path?.trim();
 
-	if (!path) return `[[${fallback}]]`;
+	if (!path) return { text: `[[${fallback}]]`, warnings: [] };
 
-	const rendered = FeedFilePathTemplateEngine(path, {
+	const { text: rendered, warnings } = FeedFilePathTemplateEngine(path, {
 		title: feedTitle,
 		url: "",
 		artworkUrl: "",
@@ -537,7 +557,10 @@ export function getFeedNoteWikilink(feedTitle: string): string {
 	const linkPath = capped.replace(/\.md$/i, "").trim();
 	const basename = linkPath.split("/").pop()?.trim() || fallback;
 
-	return linkPath.includes("/") ? `[[${linkPath}|${basename}]]` : `[[${basename}]]`;
+	return {
+		text: linkPath.includes("/") ? `[[${linkPath}|${basename}]]` : `[[${basename}]]`,
+		warnings,
+	};
 }
 
 /**

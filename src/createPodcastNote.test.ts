@@ -5,6 +5,7 @@ import { TFile, TFolder } from "obsidian";
 import { get } from "svelte/store";
 import createPodcastNote, {
 	createPodcastNoteFileIfNotExists,
+	episodeNoteFinder,
 	findExactPodcastNote,
 	getPodcastNote,
 } from "./createPodcastNote";
@@ -442,6 +443,7 @@ describe("episode notes identified by guid (#349)", () => {
 	};
 
 	afterEach(() => {
+		vi.restoreAllMocks();
 		plugin.set(undefined as never);
 	});
 
@@ -552,24 +554,44 @@ describe("episode notes identified by guid (#349)", () => {
 		expect(JSON.parse(line.slice("guid: ".length))).toBe(guid);
 	});
 
-	it("reads the vault once for a list's notes, and again once that list is drawn", async () => {
+	it("reads the vault's notes once for every row of a list", () => {
 		const { files } = vaultWith([
 			{ path: "podcasts/Old Title.md", frontmatter: { guid: "finale-1", feedUrl } },
 		]);
-		const app = get(plugin).app;
-		const read = vi.spyOn(app.vault, "getMarkdownFiles");
+		const read = vi.spyOn(get(plugin).app.vault, "getMarkdownFiles");
 		const episodes = ["finale-1", "finale-2", "finale-3"].map((guid) => ({
 			...identified,
 			guid,
 		}));
 
-		expect(episodes.map(getPodcastNote)).toEqual([files[0], null, null]);
+		expect(episodes.map(episodeNoteFinder())).toEqual([files[0], null, null]);
 		expect(read).toHaveBeenCalledTimes(1);
 
 		files.length = 0;
-		await Promise.resolve();
-		expect(getPodcastNote(identified)).toBeNull();
+		expect(episodes.map(episodeNoteFinder())).toEqual([null, null, null]);
 		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it("looks up an unidentified row without showing a notice for a bad note path", () => {
+		vaultWith([]);
+		get(plugin).settings.note.path = "podcasts/{{titel}}";
+		const notice = vi.spyOn(obsidian, "Notice");
+
+		expect(episodeNoteFinder()({ ...identified, guid: undefined })).toBeNull();
+		expect(getPodcastNote(identified)).toBeNull();
+
+		expect(notice).not.toHaveBeenCalled();
+	});
+
+	it("shows a bad note path's warning once, when it creates the note", async () => {
+		const { created } = vaultWith([], "# {{titel}}");
+		get(plugin).settings.note.path = "podcasts/{{titel}}";
+		const notice = vi.spyOn(obsidian, "Notice");
+
+		await createPodcastNote(identified);
+
+		expect(created.map(({ path }) => path)).toEqual(["podcasts/{{titel}}.md"]);
+		expect(notice.mock.calls).toEqual([["Tag titel is invalid. Did you mean title?"]]);
 	});
 
 	it("finds a retitled episode's note by its guid", async () => {

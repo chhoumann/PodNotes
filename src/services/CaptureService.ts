@@ -13,6 +13,7 @@ import { resolveEpisodeUrl, TimestampTemplateEngine } from "src/TemplateEngine";
 import { createPodcastNoteFileIfNotExists, getPodcastNotePath } from "src/createPodcastNote";
 import { withoutPrivateFeedAddresses } from "src/services/privateFeeds";
 import type { Episode } from "src/types/Episode";
+import { showTemplateWarnings } from "src/ui/templateWarnings";
 import { noticeWithUndo } from "src/ui/undoNotice";
 import { episodeTimestampLink } from "src/utility/formatEpisodeTimestamp";
 import { formatDuration } from "src/utility/formatDuration";
@@ -107,10 +108,14 @@ export class CaptureService {
 
 	timestamp(): Promise<Capture | null> {
 		const { api, settings } = this.plugin;
-		return this.capture((template) => ({
-			text: TimestampTemplateEngine(template),
-			start: Math.max(0, api.currentTime - (settings.timestamp.offset ?? 0)),
-		}));
+		return this.capture((template) => {
+			const time = TimestampTemplateEngine(template);
+			showTemplateWarnings(time);
+			return {
+				text: time.text,
+				start: Math.max(0, api.currentTime - (settings.timestamp.offset ?? 0)),
+			};
+		});
 	}
 
 	segment(seconds: number): Promise<Capture | null> {
@@ -124,8 +129,10 @@ export class CaptureService {
 				new Notice("Play more of the episode before capturing a segment");
 				return null;
 			}
+			const time = TimestampTemplateEngine(getSegmentCaptureTemplate(template), { segment });
+			showTemplateWarnings(time);
 			return {
-				text: TimestampTemplateEngine(getSegmentCaptureTemplate(template), { segment }),
+				text: time.text,
 				start: segment.startTime,
 				end: segment.endTime,
 			};

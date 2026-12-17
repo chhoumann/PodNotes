@@ -176,7 +176,7 @@ describe("timestamp links", () => {
 		plugin.update((host) => ({ ...host, api: new API() }) as never);
 		return TimestampTemplateEngine("{{linktime}} {{linksegment}}", {
 			segment: { startTime: 115, endTime: 125 },
-		});
+		}).text;
 	}
 
 	test("{{linktime}} and {{linksegment}} carry the episode's guid", () => {

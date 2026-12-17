@@ -822,7 +822,7 @@ describe("a saved transcript note", () => {
 						paragraphLength,
 					},
 				),
-			);
+			).text;
 
 		const { saved, notes, modify } = noteSavedBefore(played, noteFor("short"));
 		await openTranscript(played, 9);

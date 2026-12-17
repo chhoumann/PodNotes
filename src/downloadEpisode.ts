@@ -34,6 +34,7 @@ import {
 } from "./download/streaming";
 import { detectAudioFileExtension } from "./download/mediaSignatures";
 import { confirmDestructive } from "./ui/confirmDestructive";
+import { showTemplateWarnings } from "./ui/templateWarnings";
 import { NetworkError, requestWithTimeout } from "./utility/networkRequest";
 
 const WHOLE_FILE_DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
@@ -235,6 +236,7 @@ export default async function downloadEpisodeWithNotice(
 	episode: Episode,
 	downloadPathTemplate: string,
 ): Promise<void> {
+	showTemplateWarnings(DownloadPathTemplateEngine(downloadPathTemplate, episode));
 	const { doc, update } = createNoticeDoc(`Download "${episode.title}"`);
 	const SOME_LARGE_INT_SO_THE_BOX_DOESNT_AUTO_CLOSE = 999999999;
 	const notice = new Notice(doc, SOME_LARGE_INT_SO_THE_BOX_DOESNT_AUTO_CLOSE);
@@ -300,8 +302,7 @@ function createNoticeDoc(title: string) {
  * a stray slash can never yield an absolute-looking or double-slashed path.
  */
 export function safeDownloadBasename(downloadPathTemplate: string, episode: Episode): string {
-	const resolved = DownloadPathTemplateEngine(downloadPathTemplate, episode);
-	const segments = resolved.split("/");
+	const segments = DownloadPathTemplateEngine(downloadPathTemplate, episode).text.split("/");
 	const lastIndex = segments.length - 1;
 
 	if (segments[lastIndex].trim() === "") {

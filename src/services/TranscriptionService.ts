@@ -1,13 +1,14 @@
 import { isExternalFile, vaultFile } from "src/utility/vaultFile";
 import { Notice, TFile, type Vault } from "obsidian";
 import type PodNotes from "../main";
-import { FilePathTemplateEngine, TranscriptTemplateEngine } from "../TemplateEngine";
+import { FilePathTemplateEngine, type Rendered, TranscriptTemplateEngine } from "../TemplateEngine";
 import { enforceMaxPathLength, lastSegmentExtension } from "../utility/enforceMaxPathLength";
 import { ensureFolderExists } from "../utility/ensureFolderExists";
 import { toError } from "../utility/toError";
 import type { Episode } from "src/types/Episode";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import { openNote } from "src/ui/openNote";
+import { showTemplateWarnings } from "src/ui/templateWarnings";
 import { TimerNotice } from "src/ui/TimerNotice";
 import {
 	fetchPublishedTranscript,
@@ -33,9 +34,12 @@ type TranscriptSettings = Pick<IPodNotesSettings, "transcript">;
  * Where an episode's transcript note goes, capped so a long title can't trip ENAMETOOLONG.
  * The extension comes from the transcript path, so a custom one is kept.
  */
-function transcriptPath(settings: TranscriptSettings, episode: Episode): string {
+function transcriptPath(settings: TranscriptSettings, episode: Episode): Rendered {
 	const rendered = FilePathTemplateEngine(settings.transcript.path, episode);
-	return enforceMaxPathLength(rendered, lastSegmentExtension(rendered));
+	return {
+		...rendered,
+		text: enforceMaxPathLength(rendered.text, lastSegmentExtension(rendered.text)),
+	};
 }
 
 /** The episode's transcript note, if one is at the transcript path. */
@@ -44,7 +48,7 @@ export function transcriptNote(
 	settings: TranscriptSettings,
 	episode: Episode,
 ): TFile | null {
-	return vaultFile(vault, transcriptPath(settings, episode));
+	return vaultFile(vault, transcriptPath(settings, episode).text);
 }
 
 const MAX_CONCURRENT_TRANSCRIPTIONS = 2;
@@ -337,7 +341,8 @@ export class TranscriptionService {
 
 	private async saveTranscription(episode: Episode, transcriptBody: string): Promise<void> {
 		this.assertActive();
-		const path = transcriptPath(this.plugin.settings, episode);
+		const renderedPath = transcriptPath(this.plugin.settings, episode);
+		const path = renderedPath.text;
 		const transcriptContent = TranscriptTemplateEngine(
 			this.plugin.settings.transcript.template,
 			episode,
@@ -358,7 +363,8 @@ export class TranscriptionService {
 
 		if (!file) {
 			this.assertActive();
-			const newFile = await vault.create(path, transcriptContent);
+			const newFile = await vault.create(path, transcriptContent.text);
+			showTemplateWarnings(renderedPath, transcriptContent);
 			this.assertActive();
 			await openNote(this.plugin.app, newFile);
 		} else if (file instanceof TFile && !isExternalFile(file)) {

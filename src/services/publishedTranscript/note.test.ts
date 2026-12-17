@@ -50,7 +50,7 @@ function savedNote(
 			paragraphLength,
 		},
 	);
-	const note = TranscriptTemplateEngine(DEFAULT_SETTINGS.transcript.template, played, body);
+	const note = TranscriptTemplateEngine(DEFAULT_SETTINGS.transcript.template, played, body).text;
 	return `---\ntags: [podcast]\nreviewed: 12:34\n---\n${note}`;
 }
 

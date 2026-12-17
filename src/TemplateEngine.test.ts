@@ -1,21 +1,26 @@
 // @vitest-environment jsdom
 import * as obsidian from "obsidian";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-	DownloadPathTemplateEngine,
-	FeedFilePathTemplateEngine,
-	FeedNoteTemplateEngine,
-	FilePathTemplateEngine,
-	legacyReplaceIllegalFileNameCharactersInString,
-	NoteTemplateEngine,
-	TimestampTemplateEngine,
-	TranscriptTemplateEngine,
-	getFeedNoteWikilink,
-} from "./TemplateEngine";
+import * as engines from "./TemplateEngine";
+import { legacyReplaceIllegalFileNameCharactersInString } from "./TemplateEngine";
 import type { Episode } from "./types/Episode";
 import type { PodcastFeed } from "./types/PodcastFeed";
 import { downloadedEpisodes, plugin } from "./store";
 import { DEFAULT_SETTINGS } from "./constants";
+
+// Most tests read only the text; the unknown-tag tests read the warnings.
+const text =
+	<A extends unknown[]>(engine: (...args: A) => engines.Rendered) =>
+	(...args: A) =>
+		engine(...args).text;
+const DownloadPathTemplateEngine = text(engines.DownloadPathTemplateEngine);
+const FeedFilePathTemplateEngine = text(engines.FeedFilePathTemplateEngine);
+const FeedNoteTemplateEngine = text(engines.FeedNoteTemplateEngine);
+const FilePathTemplateEngine = text(engines.FilePathTemplateEngine);
+const NoteTemplateEngine = text(engines.NoteTemplateEngine);
+const TimestampTemplateEngine = text(engines.TimestampTemplateEngine);
+const TranscriptTemplateEngine = text(engines.TranscriptTemplateEngine);
+const getFeedNoteWikilink = text(engines.getFeedNoteWikilink);
 
 // The illegal-character sanitizer is private; exercise it through
 // DownloadPathTemplateEngine, which applies it to {{title}} and {{podcast}}.
@@ -209,6 +214,9 @@ describe("empty tag arguments (NT-05/CH-09)", () => {
 	});
 });
 
+const usePodcastNotePath = (path: string) =>
+	plugin.set({ settings: { feedNote: { path }, savedFeeds: {} } } as never);
+
 describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 	beforeEach(() => {
 		plugin.set({ settings: { feedNote: { path: "" }, savedFeeds: {} } } as never);
@@ -219,17 +227,38 @@ describe("unknown tags (suggestions match fuse.js 7.5.0)", () => {
 	});
 
 	it("leaves a misspelled tag as typed and suggests the closest tag", () => {
-		const notice = vi.spyOn(obsidian, "Notice");
-
-		expect(NoteTemplateEngine("{{podcst}}", demoEpisode)).toBe("{{podcst}}");
-		expect(notice.mock.calls).toEqual([["Tag podcst is invalid. Did you mean podcast?"]]);
+		expect(engines.NoteTemplateEngine("{{podcst}}", demoEpisode)).toEqual({
+			text: "{{podcst}}",
+			warnings: ["Tag podcst is invalid. Did you mean podcast?"],
+		});
 	});
 
 	it("suggests nothing when no tag is close", () => {
+		expect(engines.NoteTemplateEngine("{{xyzzy}}", demoEpisode).warnings).toEqual([
+			"Tag xyzzy is invalid.",
+		]);
+	});
+
+	it("warns about the podcast note path a {{podcastlink}} renders, only when the template has one", () => {
+		usePodcastNotePath("PodNotes/{{titel}}.md");
+
+		expect(engines.NoteTemplateEngine("{{podcastlink}}", demoEpisode).warnings).toEqual([
+			"Tag titel is invalid. Did you mean title?",
+		]);
+		expect(engines.NoteTemplateEngine("{{title}}", demoEpisode).warnings).toEqual([]);
+	});
+
+	it("never shows a notice, so rows and previews can render on every change", () => {
 		const notice = vi.spyOn(obsidian, "Notice");
 
-		expect(NoteTemplateEngine("{{xyzzy}}", demoEpisode)).toBe("{{xyzzy}}");
-		expect(notice.mock.calls).toEqual([["Tag xyzzy is invalid."]]);
+		engines.NoteTemplateEngine("{{podcst}}", demoEpisode);
+		engines.FilePathTemplateEngine("{{titel}}", demoEpisode);
+		engines.DownloadPathTemplateEngine("{{titel}}", demoEpisode);
+		engines.TranscriptTemplateEngine("{{titel}}", demoEpisode, "");
+		engines.FeedFilePathTemplateEngine("{{titel}}", { title: "Pod", url: "", artworkUrl: "" });
+		engines.FeedNoteTemplateEngine("{{titel}}", { title: "Pod", url: "", artworkUrl: "" });
+
+		expect(notice).not.toHaveBeenCalled();
 	});
 });
 
