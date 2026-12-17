@@ -54,13 +54,13 @@ class TextPromptModal extends Modal {
 					});
 				});
 			})
-			.addSetting((setting) =>
+			.addSetting((setting) => {
 				setting
 					.addButton((button) =>
 						button.setButtonText("Cancel").onClick(() => this.close()),
 					)
-					.addButton((button) => button.setButtonText(cta).setCta().onClick(accept)),
-			);
+					.addButton((button) => button.setButtonText(cta).setCta().onClick(accept));
+			});
 		input?.focus();
 	}
 

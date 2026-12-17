@@ -12,7 +12,7 @@ main.js raw: 307131 bytes; budget 330000 bytes; 22869 bytes remaining
 main.js gzip (level 9): 97161 bytes; budget 100000 bytes; 2839 bytes remaining
 ```
 
-The gzip budget is now 113,959 bytes, and the raw budget 347,480. On 2026-10-14 it rose from 100,000 for
+The gzip budget is now 113,967 bytes, and the raw budget 347,492. On 2026-10-14 it rose from 100,000 for
 the full player's Transcript panel, which the owner approved at about 1.9 KB
 and which measured 2,576 bytes. The coordinator set 103,000 to keep the
 panel's Find and Follow chip and to leave room for fixes in flight. The
@@ -236,13 +236,14 @@ main.js gzip (level 9): 113815 bytes; budget 113815 bytes; 0 bytes remaining
 The same day both rose for the Obsidian Community directory review fixes:
 owning and unloading the timestamp preview `Component`, replacing the deprecated
 `window.event` check in `showMenu` with a capture-phase `keydown` listener,
-using `createEl("audio")` in transcription splitting, normalizing abort reasons to `Error`, and guarding parsed chapters JSON. Against
-`master` at `dca19d35` (346,986 raw and 113,815 gzip bytes), it adds 494 raw and
-144 gzip bytes. With it:
+using `createEl("audio")` in transcription splitting, normalizing abort reasons to `Error`, avoiding implicit thenable returns in void
+callbacks, and guarding parsed chapters JSON. Against `master` at `dca19d35`
+(346,986 raw and 113,815 gzip bytes), it adds 506 raw and 152 gzip bytes. With
+it:
 
 ```text
-main.js raw: 347480 bytes; budget 347480 bytes; 0 bytes remaining
-main.js gzip (level 9): 113959 bytes; budget 113959 bytes; 0 bytes remaining
+main.js raw: 347492 bytes; budget 347492 bytes; 0 bytes remaining
+main.js gzip (level 9): 113967 bytes; budget 113967 bytes; 0 bytes remaining
 ```
 
 Gzip uses Node's `gzipSync` at level 9, without a filename or timestamp.

@@ -148,10 +148,11 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				engine: (template: string, episode: Episode, device: Device) => Rendered,
 				suffix = "",
 			) =>
-			(value: string, setting: Setting) =>
+			(value: string, setting: Setting) => {
 				setting.setDesc(
 					engine(value, this.demoEpisode(), this.plugin.device()).text + suffix,
 				);
+			};
 
 		return [
 			group("Playback", [
@@ -164,9 +165,9 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 					render: (setting) => {
 						let stop = () => {};
 						setting.addToggle((toggle) => {
-							stop = this.follow(setting, ({ autoQueue }) =>
-								toggle.setValue(autoQueue),
-							);
+							stop = this.follow(setting, ({ autoQueue }) => {
+								toggle.setValue(autoQueue);
+							});
 							toggle.onChange((on) => this.plugin.setAutoQueue(on));
 						});
 						return stop;
@@ -228,11 +229,12 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				}),
 				this.textRow("Podcast note path", {
 					...this.text((settings) => settings.feedNote, "path"),
-					preview: (value, setting) =>
+					preview: (value, setting) => {
 						setting.setDesc(
 							FeedFilePathTemplateEngine(value, this.demoFeed(), this.plugin.device())
 								.text,
-						),
+						);
+					},
 				}),
 				this.textRow("Podcast note template", {
 					...this.text((settings) => settings.feedNote, "template"),
@@ -690,21 +692,22 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		return {
 			name: `${label} API key`,
 			render: (setting) => {
-				const describe = () =>
+				const describe = () => {
 					setting.setDesc(
 						this.plugin.credentials.status(this.plugin.settings, kind) === "missing"
 							? "The selected secret is not available on this device. Select an existing secret or create one."
 							: "",
 					);
+				};
 				describe();
 				setting.addComponent((element) => {
 					const secret = new SecretComponent(this.app, element).setValue(
 						this.plugin.settings[key],
 					);
 					element.querySelector("button")?.classList.add(NAMED_BY_ROW);
-					secret.onChange((value) =>
-						this.handleSecretSelection(key, value, secret, describe),
-					);
+					secret.onChange((value) => {
+						void this.handleSecretSelection(key, value, secret, describe);
+					});
 					return secret;
 				});
 			},
