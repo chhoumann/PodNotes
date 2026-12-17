@@ -8,5 +8,3 @@ minimumReleaseAgeExclude:
   - obsidian-e2e@0.17.0
   - obsidian-policy@0.2.0
   - svelte-policy@0.2.0
-
-engineStrict: true

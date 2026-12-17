@@ -49,7 +49,7 @@ export function formatSeconds(totalSeconds: number, format: string): string {
 	// `\\(.)` consumes an escaped literal first (emitting the escaped char as-is),
 	// otherwise the longest matching token is replaced. Everything else (`:`, `-`,
 	// spaces, unescaped non-token letters) passes through untouched.
-	return format.replace(/\\(.)|HH|hh|mm|ss|H|h|m|s|A|a/g, (match, escaped) =>
+	return format.replace(/\\(.)|HH|hh|mm|ss|H|h|m|s|A|a/g, (match, escaped: string | undefined) =>
 		escaped !== undefined ? escaped : tokens[match],
 	);
 }

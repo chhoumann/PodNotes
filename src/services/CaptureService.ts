@@ -260,10 +260,12 @@ export class CaptureService {
 		const name = file?.basename;
 		noticeWithUndo(
 			created ? `Created ${name}` : name ? `Timestamp added to ${name}` : "Timestamp added",
-			async () => {
-				if (!(await undo())) {
-					new Notice("The note isn't as the capture left it, so the timestamp stays");
-				}
+			() => {
+				void Promise.resolve(undo()).then((reverted) => {
+					if (!reverted) {
+						new Notice("The note isn't as the capture left it, so the timestamp stays");
+					}
+				});
 			},
 		);
 	}
@@ -356,7 +358,9 @@ function tableCellWriter(editor: Editor): ((escaped: string) => void) | null {
 	const cell = field(field(field(editor, "editorComponent"), "tableCell"), "editor");
 	const replaceSelection = field(cell, "replaceSelection");
 	return typeof replaceSelection === "function"
-		? (escaped) => replaceSelection.call(cell, escaped.replace(/\\\|/g, "|"))
+		? (escaped) => {
+				replaceSelection.call(cell, escaped.replace(/\\\|/g, "|"));
+			}
 		: null;
 }
 

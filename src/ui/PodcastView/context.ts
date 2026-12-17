@@ -51,7 +51,7 @@ export interface ShellServices {
 	/** Into the note being written, else into the episode note. Null when nothing was captured. */
 	captureTimestamp(): Promise<Capture | null>;
 	/** This device's private feed addresses and local copies, as notes and links need them now. */
-	device(): Device;
+	device(this: void): Device;
 	/** Subscribes to the podcasts an OPML file lists. */
 	importOPML(opml: string): Promise<void>;
 	/** Asks for a media file in the vault and plays it. */
@@ -63,7 +63,7 @@ export interface ShellServices {
 	/** "Transcribe current episode from audio", the paid transcription. */
 	transcribeFromAudio(): void;
 	/** Whether playback queues the episode the user switches from, and plays the queue on. */
-	setAutoQueue(enabled: boolean): void;
+	setAutoQueue(this: void, enabled: boolean): void;
 	readonly notes: {
 		/** Opens the episode's note. */
 		open(episode: Episode): void;
@@ -84,7 +84,7 @@ export interface ShellServices {
 		remove(episode: Episode): void;
 	};
 	/** Whether the episode has a note: a vault lookup, so a caller decides when to ask again. */
-	hasNote(episode: Episode): boolean;
+	hasNote(this: void, episode: Episode): boolean;
 	/**
 	 * Whether a row shows its episode's note: found by guid or at its template path only,
 	 * so every row can ask. A new lookup each time a note is created, deleted or renamed, and

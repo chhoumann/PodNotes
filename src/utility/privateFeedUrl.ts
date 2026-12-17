@@ -308,11 +308,12 @@ function replaceStrings<T>(value: T, replace: (value: string) => string): T {
 	if (typeof value === "string") return replace(value) as T;
 	if (!isPlainObjectOrArray(value)) return value;
 	if (Array.isArray(value)) {
+		const items: unknown[] = value;
 		let copy: unknown[] | undefined;
-		for (let i = 0; i < value.length; i++) {
-			const replaced = replaceStrings(value[i], replace);
-			if (replaced !== value[i]) {
-				copy ??= value.slice();
+		for (let i = 0; i < items.length; i++) {
+			const replaced = replaceStrings(items[i], replace);
+			if (replaced !== items[i]) {
+				copy ??= items.slice();
 				copy[i] = replaced;
 			}
 		}
@@ -333,7 +334,7 @@ function replaceStrings<T>(value: T, replace: (value: string) => string): T {
 		if (replacedKey !== key || replaced !== entry) {
 			if (!copy) {
 				copy = { ...value };
-				Object.setPrototypeOf(copy, Object.getPrototypeOf(value));
+				Object.setPrototypeOf(copy, Object.getPrototypeOf(value) as object | null);
 			}
 			if (replacedKey !== key) delete copy[key];
 			Object.defineProperty(copy, replacedKey, {

@@ -193,7 +193,11 @@ function wait(delayMs: number, signal: AbortSignal): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const onAbort = () => {
 			window.clearTimeout(timeout);
-			reject(signal.reason);
+			reject(
+				signal.reason instanceof Error
+					? signal.reason
+					: new Error(String(signal.reason ?? "Aborted")),
+			);
 		};
 		const timeout = window.setTimeout(() => {
 			signal.removeEventListener("abort", onAbort);

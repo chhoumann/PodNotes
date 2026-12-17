@@ -79,7 +79,7 @@ interface TextField {
 	kind?: "number" | "area" | "template";
 	min?: number;
 	max?: number;
-	preview?(value: string, setting: Setting): void;
+	preview?(this: void, value: string, setting: Setting): void;
 }
 
 const TYPING_SAVE_DELAY_MS = 500;
@@ -134,6 +134,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 	private settingsControlDisabledStates = new Map<SettingsControl, boolean>();
 	private readonly drafts = new Set<() => void>();
 	private readonly follows = new Set<() => void>();
+	private timestampPreviewComponent?: Component;
 	private includeApiKeys = false;
 
 	constructor(app: App, plugin: PodNotes) {
@@ -368,6 +369,8 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 	override hide(): void {
 		this.completeDrafts();
 		for (const stop of this.follows) stop();
+		this.timestampPreviewComponent?.unload();
+		this.timestampPreviewComponent = undefined;
 		super.hide();
 	}
 
@@ -818,11 +821,16 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 	}
 
 	private previewTimestamp(template: string, setting: Setting): void {
+		this.timestampPreviewComponent?.unload();
+		this.timestampPreviewComponent = undefined;
 		if (!this.plugin.api.podcast) {
 			setting.setDesc("Play an episode to preview the timestamp.");
 			return;
 		}
 		setting.descEl.empty();
+		const component = new Component();
+		component.load();
+		this.timestampPreviewComponent = component;
 		void MarkdownRenderer.render(
 			this.app,
 			TimestampTemplateEngine(template, {
@@ -832,7 +840,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 			}).text,
 			setting.descEl,
 			"",
-			new Component(),
+			component,
 		);
 	}
 

@@ -87,7 +87,7 @@ export interface Provider {
 	readonly timeoutMs: number;
 	transcribe(input: PartInput, send: Send): Promise<PartTranscript>;
 	/** What a failed answer means here, when the status alone does not say. `body` is the answer's JSON. */
-	failure?(status: number, body: unknown): FailureKind | undefined;
+	failure?(this: void, status: number, body: unknown): FailureKind | undefined;
 	/** Reads which models the provider still serves. Rejects when it cannot tell. */
 	catalog?(): Promise<Listing>;
 	/**

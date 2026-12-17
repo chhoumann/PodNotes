@@ -684,6 +684,42 @@ describe("text fields", () => {
 		expect(preview()).toBe("00:01:32");
 	});
 
+	test("unloads the timestamp preview component when the preview updates and when Settings closes", () => {
+		const { plugin, tab, field } = open();
+		const rendered: obsidian.Component[] = [];
+		const renderSpy = vi
+			.spyOn(obsidian.MarkdownRenderer, "render")
+			.mockImplementation(async (_app, markdown, el, _path, component) => {
+				rendered.push(component);
+				el.textContent = markdown;
+			});
+		onTestFinished(() => renderSpy.mockRestore());
+
+		plugin.player.restore({
+			title: "Episode",
+			podcastName: "Show",
+			streamUrl: "https://example.com/audio.mp3",
+			url: "",
+			description: "",
+			content: "",
+		});
+		plugin.player.seek(95);
+		tab.update();
+		enter(field("Timestamp template"), "{{time}}");
+		expect(rendered.length).toBeGreaterThanOrEqual(1);
+		const first = rendered.at(-1)!;
+		const unloadFirst = vi.spyOn(first, "unload");
+
+		enter(field("Timestamp template"), "{{time}}s");
+		expect(unloadFirst).toHaveBeenCalledTimes(1);
+		const second = rendered.at(-1)!;
+		expect(second).not.toBe(first);
+		const unloadSecond = vi.spyOn(second, "unload");
+
+		close(tab);
+		expect(unloadSecond).toHaveBeenCalledTimes(1);
+	});
+
 	test("each keystroke applies at once; the save waits for 500 ms without one and tells an open view", async () => {
 		fakeTypingTime();
 		const { plugin, field, writes, disk } = open();
