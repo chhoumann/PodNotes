@@ -336,6 +336,7 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		// While the player and the store bindings still save what a rename changes.
 		this.closeRenames?.();
 		this.isUnloaded = true;
+		this.feeds?.dispose();
 		// The refusal ends with this instance; the next one reads the file itself.
 		this.refusalNotice?.hide();
 		this.capture?.dispose();

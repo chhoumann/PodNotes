@@ -358,6 +358,23 @@ describe("FeedRepository", () => {
 		expect(Object.keys(t.cached()).sort()).toEqual(feeds.slice(0, 4).map(({ url }) => url));
 	});
 
+	test("an unloaded repository caches what it fetched, and writes nothing a request settles after", async () => {
+		const t = setup();
+		t.repo.setSubscriptions({ Alpha: alpha, Beta: beta });
+		const loading = t.repo.ensureAll({ online: true });
+		t.requests[0].respond.resolve(doc("Alpha", [item(1)]));
+		await Promise.resolve();
+
+		t.repo.dispose();
+		expect(Object.keys(t.cached())).toEqual([alpha.url]);
+		const reloaded = JSON.stringify({ [beta.url]: "a reloaded PodNotes wrote this" });
+		t.storage.saveLocalStorage(CACHE_KEY, reloaded);
+		t.requests[1].respond.resolve(doc("Beta", [item(2)]));
+		await loading;
+
+		expect(t.storage.loadLocalStorage(CACHE_KEY)).toBe(reloaded);
+	});
+
 	test("a cache that cannot be saved is dropped and the feed still loads", async () => {
 		vi.spyOn(console, "warn").mockImplementation(() => {});
 		const t = setup();

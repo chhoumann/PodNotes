@@ -91,6 +91,7 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	private hydrated = false;
 	/** A subscribed feed fetched a document the cache does not hold yet. */
 	private unsaved = false;
+	private disposed = false;
 
 	constructor(private readonly deps: FeedRepositoryDeps) {
 		// Earlier versions' caches can hold private feed URLs, so they go as soon as
@@ -322,8 +323,17 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	}
 
 	/** Writes only subscribed feeds, so a removed one leaves the cache with the next write. */
+	/**
+	 * Writes the documents not cached yet and then stops writing, so a request that
+	 * settles after the plugin unloads never replaces the cache a reloaded one wrote.
+	 */
+	dispose(): void {
+		if (this.unsaved) this.persist();
+		this.disposed = true;
+	}
+
 	private persist(): void {
-		if (!this.hydrated) return;
+		if (!this.hydrated || this.disposed) return;
 		this.unsaved = false;
 		const entries: Record<string, FeedDocument> = {};
 		for (const url of this.urls) {
