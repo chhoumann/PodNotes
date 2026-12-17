@@ -1,8 +1,5 @@
 import { Menu, Notice } from "obsidian";
 import { get } from "svelte/store";
-import createFeedNote, { getFeedNote, openFeedNote } from "src/createFeedNote";
-import createPodcastNote, { openPodcastNote } from "src/createPodcastNote";
-import downloadEpisodeWithNotice, { removeDownloadedEpisode } from "src/downloadEpisode";
 import { downloadedCopy } from "src/player/source";
 import type { FeedKey } from "src/services/FeedRepository";
 import { publicFeedUrl } from "src/services/privateFeeds";
@@ -105,16 +102,16 @@ export function rateMenu({ player }: ShellServices): MenuEntry[] {
 /** Open note, or Create note from the template, which opens it. */
 export function noteEntry(
 	episode: Episode,
-	{ hasNote, settings }: ShellServices,
+	{ hasNote, settings, notes }: ShellServices,
 ): { readonly title: string; readonly icon: IconType; onClick(): void } {
 	return hasNote(episode)
-		? { title: "Open note", icon: "file-text", onClick: () => openPodcastNote(episode) }
+		? { title: "Open note", icon: "file-text", onClick: () => notes.open(episode) }
 		: {
 				title: "Create note",
 				icon: "file-plus",
 				onClick: () => {
 					const { path, template } = get(settings).note;
-					if (path && template) void createPodcastNote(episode);
+					if (path && template) notes.create(episode);
 					else new Notice("Please set a note path and template in the settings.");
 				},
 			};
@@ -171,7 +168,7 @@ export function episodeMenu(
 	services: ShellServices,
 	{ place, at, resolved = true, playedKey }: EpisodeMenuOptions,
 ): MenuEntry[] {
-	const { library, actions, player, settings } = services;
+	const { library, actions, player, downloads, device } = services;
 	const item = (title: string, icon: IconType, onClick: () => void): MenuEntry => ({
 		title,
 		icon,
@@ -191,9 +188,10 @@ export function episodeMenu(
 	);
 	const downloaded = downloadedCopy(get(library.downloadedEpisodes), episode) !== undefined;
 	// An episode opened by a private feed's own address would put that secret in the link.
-	const link = isCredentialBearingUrl(episodeLinkTarget(episode) ?? "")
+	const here = device();
+	const link = isCredentialBearingUrl(episodeLinkTarget(episode, here) ?? "")
 		? ""
-		: buildEpisodeResumeLink(episode);
+		: buildEpisodeResumeLink(episode, here);
 	const entries: MenuEntry[] = [];
 
 	if (place !== "player") {
@@ -211,24 +209,12 @@ export function episodeMenu(
 	if (isLocalFile(episode)) {
 		if (downloaded) {
 			// Removing a local file forgets it and never trashes it.
-			entries.push(
-				item(
-					"Remove from Local files",
-					"trash",
-					() => void removeDownloadedEpisode(episode),
-				),
-			);
+			entries.push(item("Remove from Local files", "trash", () => downloads.remove(episode)));
 		}
 	} else if (downloaded) {
-		entries.push(item("Remove download", "trash", () => void removeDownloadedEpisode(episode)));
+		entries.push(item("Remove download", "trash", () => downloads.remove(episode)));
 	} else {
-		entries.push(
-			item("Download", "download", () => {
-				downloadEpisodeWithNotice(episode, get(settings).download.path).catch((error) =>
-					console.error("PodNotes: download failed", error),
-				);
-			}),
-		);
+		entries.push(item("Download", "download", () => downloads.add(episode)));
 	}
 	entries.push(
 		item(favorite ? "Remove from Favorites" : "Add to Favorites", "heart", () =>
@@ -272,10 +258,10 @@ export function episodeMenu(
 }
 
 export function podcastMenu(key: FeedKey, services: ShellServices): MenuEntry[] {
-	const { library, feeds, actions, navigation, online } = services;
+	const { library, feeds, actions, navigation, online, feedNotes } = services;
 	const feed = get(library.savedFeeds)[key];
 	if (!feed) return [];
-	const note = getFeedNote(feed);
+	const note = feedNotes.find(feed);
 	const error = get(feeds).get(key)?.error;
 	const isPublic = publicFeedUrl(feed) !== undefined;
 	// An address is checked by loading its feed.
@@ -287,11 +273,11 @@ export function podcastMenu(key: FeedKey, services: ShellServices): MenuEntry[] 
 	});
 	return [
 		note
-			? { title: "Open podcast note", icon: "file-text", onClick: () => openFeedNote(feed) }
+			? { title: "Open podcast note", icon: "file-text", onClick: () => feedNotes.open(feed) }
 			: {
 					title: "Create podcast note",
 					icon: "file-plus",
-					onClick: () => void createFeedNote(feed),
+					onClick: () => feedNotes.create(feed),
 				},
 		...(isPublic
 			? [

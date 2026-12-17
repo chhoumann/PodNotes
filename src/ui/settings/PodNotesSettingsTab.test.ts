@@ -13,7 +13,6 @@ import { decodePodNotesData } from "src/persistence/podNotesData";
 import { PlayerController } from "src/player/PlayerController";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
 import { catalogs } from "src/services/transcription";
-import { episodeListLimit, plugin as pluginStore } from "src/store";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import { PodNotesSettingsTab } from "./PodNotesSettingsTab";
 import { attachDataFileWriter, dataFileText } from "../../../tests/mocks/dataFileWriter";
@@ -42,7 +41,6 @@ afterEach(() => {
 	catalogs.set(new Map());
 	vi.useRealTimers();
 	vi.restoreAllMocks();
-	pluginStore.set(undefined as never);
 });
 
 /** The typing pause runs on fake time. Saves settle on real time. */
@@ -58,7 +56,6 @@ function open(saved: Partial<IPodNotesSettings> = {}) {
 	const plugin = Object.create(PodNotes.prototype) as PodNotes;
 	Object.assign(plugin, {
 		settings,
-		api: new API(),
 		feeds: readable(new Map()),
 		credentials: {
 			storeValues: vi.fn(() => ({})),
@@ -90,7 +87,7 @@ function open(saved: Partial<IPodNotesSettings> = {}) {
 	});
 	attachDataFileWriter(plugin);
 	plugin.player = new PlayerController(new FakeDocument().asPlayerDocument(), plugin);
-	pluginStore.set(plugin);
+	plugin.api = new API(plugin);
 	const tab = new PodNotesSettingsTab(plugin.app as never, plugin);
 	tab.display();
 	document.body.append(tab.containerEl);
@@ -691,7 +688,7 @@ describe("text fields", () => {
 		fakeTypingTime();
 		const { plugin, field, writes, disk } = open();
 		const paths: string[] = [];
-		const stop = derived(pluginStore, ($plugin) => $plugin.settings.note.path).subscribe(
+		const stop = derived(plugin.library.settings, ($settings) => $settings.note.path).subscribe(
 			(path) => paths.push(path),
 		);
 		const path = field("Episode note path");
@@ -990,7 +987,9 @@ describe("text fields", () => {
 
 		enter(limit, "1");
 		enter(limit, "12");
-		expect([get(episodeListLimit), plugin.settings.episodeListLimit]).toEqual([12, 12]);
+		expect([get(plugin.library.episodeListLimit), plugin.settings.episodeListLimit]).toEqual([
+			12, 12,
+		]);
 		expect(await writes()).toBe(0);
 
 		vi.advanceTimersByTime(500);

@@ -5,6 +5,7 @@ import { FeedRepository } from "src/services/FeedRepository";
 import type { Episode } from "src/types/Episode";
 import { NetworkError } from "src/utility/networkRequest";
 import { MemoryStorage, stubLegacyStorage } from "../../../tests/mocks/feeds";
+import { NO_DEVICE } from "../../../tests/mocks/services";
 import { transcriptFixture } from "../../../tests/mocks/transcriptFixtures";
 import { cachedTranscript, lineAt, loadTranscript } from "./transcript";
 
@@ -80,7 +81,7 @@ describe("loadTranscript", () => {
 		const { feeds } = repository([item]);
 		fetchTextMock.mockResolvedValue(transcriptFixture("buzzcast.json"));
 
-		const shown = await loadTranscript(feeds, played, signal);
+		const shown = await loadTranscript(feeds, played, signal, NO_DEVICE);
 		const transcript = shown?.transcript;
 
 		expect(shown?.source).toBe("feed");
@@ -108,7 +109,7 @@ describe("loadTranscript", () => {
 		const { feeds } = repository([item]);
 		fetchTextMock.mockResolvedValue("First paragraph.\n\nSecond paragraph.");
 
-		await expect(loadTranscript(feeds, played, signal)).resolves.toEqual({
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).resolves.toEqual({
 			source: "feed",
 			transcript: {
 				kind: "untimed",
@@ -122,7 +123,7 @@ describe("loadTranscript", () => {
 		const { feeds, load } = repository([item]);
 
 		expect(cachedTranscript(played)).toBeUndefined();
-		await expect(loadTranscript(feeds, played, signal)).resolves.toBeNull();
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).resolves.toBeNull();
 
 		expect(cachedTranscript(played)).toBeNull();
 		expect(load).toHaveBeenCalledOnce();
@@ -135,9 +136,9 @@ describe("loadTranscript", () => {
 		const { feeds } = repository([first.item, second.item]);
 		fetchTextMock.mockResolvedValue(vtt("Only line."));
 
-		const loaded = await loadTranscript(feeds, first.played, signal);
+		const loaded = await loadTranscript(feeds, first.played, signal, NO_DEVICE);
 		expect(cachedTranscript(first.played)).toBe(loaded?.transcript);
-		await loadTranscript(feeds, second.played, signal);
+		await loadTranscript(feeds, second.played, signal, NO_DEVICE);
 
 		expect(cachedTranscript(first.played)).toBeUndefined();
 		expect(cachedTranscript(second.played)).toBeNull();
@@ -149,12 +150,12 @@ describe("loadTranscript", () => {
 		fetchTextMock.mockRejectedValueOnce(new NetworkError("unexpected-status", 500));
 		fetchTextMock.mockResolvedValueOnce(vtt("Back again."));
 
-		await expect(loadTranscript(feeds, played, signal)).rejects.toThrow(
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).rejects.toThrow(
 			"The published transcript could not be fetched",
 		);
 		expect(cachedTranscript(played)).toBeUndefined();
 
-		await expect(loadTranscript(feeds, played, signal)).resolves.toEqual({
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).resolves.toEqual({
 			source: "feed",
 			transcript: {
 				kind: "timed",
@@ -171,12 +172,12 @@ describe("loadTranscript", () => {
 		clock.now += SEVEN_HOURS;
 		load.mockRejectedValueOnce(new Error("offline"));
 
-		await expect(loadTranscript(feeds, played, signal)).rejects.toThrow();
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).rejects.toThrow();
 		expect(cachedTranscript(played)).toBeUndefined();
 
 		load.mockResolvedValueOnce({ feed: { title: "Show" }, episodes: [item] });
 		fetchTextMock.mockResolvedValue(vtt("Found once the feed loads."));
-		await expect(loadTranscript(feeds, played, signal)).resolves.toMatchObject({
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).resolves.toMatchObject({
 			transcript: { kind: "timed" },
 		});
 	});
@@ -188,7 +189,7 @@ describe("loadTranscript", () => {
 		clock.now += SEVEN_HOURS;
 		load.mockRejectedValueOnce(new Error("offline"));
 
-		await expect(loadTranscript(feeds, played, signal)).resolves.toBeNull();
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).resolves.toBeNull();
 	});
 
 	test.each([
@@ -206,7 +207,12 @@ describe("loadTranscript", () => {
 			const { feeds } = repository([item], secret);
 			fetchTextMock.mockResolvedValue(body(secret));
 
-			const shown = await loadTranscript(feeds, { ...played, feedUrl: secret }, signal);
+			const shown = await loadTranscript(
+				feeds,
+				{ ...played, feedUrl: secret },
+				signal,
+				NO_DEVICE,
+			);
 
 			expect(JSON.stringify(shown)).toContain("Your feed: podnotes-private-feed:Show");
 			expect(JSON.stringify(shown)).not.toContain("SENTINEL");
@@ -221,7 +227,7 @@ describe("loadTranscript", () => {
 		const { feeds } = repository([item]);
 		fetchTextMock.mockResolvedValue(vtt(`<v Host ${captions}>Read along at ${captions}`));
 
-		const shown = await loadTranscript(feeds, played, signal);
+		const shown = await loadTranscript(feeds, played, signal, NO_DEVICE);
 
 		expect(fetchTextMock).toHaveBeenCalledWith(captions, expect.anything());
 		expect(shown?.transcript).toEqual({
@@ -242,11 +248,11 @@ describe("loadTranscript", () => {
 		const { feeds, load } = repository([item]);
 		load.mockRejectedValueOnce(new Error("offline"));
 
-		await expect(loadTranscript(feeds, played, signal)).rejects.toThrow();
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).rejects.toThrow();
 		expect(cachedTranscript(played)).toBeUndefined();
 
 		fetchTextMock.mockResolvedValue(vtt("Found once the feed loads."));
-		await expect(loadTranscript(feeds, played, signal)).resolves.toMatchObject({
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE)).resolves.toMatchObject({
 			transcript: { kind: "timed" },
 		});
 	});
@@ -273,7 +279,7 @@ describe("loadTranscript with a saved transcript note", () => {
 		fetchTextMock.mockResolvedValue(vtt("From the feed."));
 		const { cachedRead, note } = saved();
 
-		const shown = await loadTranscript(feeds, played, signal, note);
+		const shown = await loadTranscript(feeds, played, signal, NO_DEVICE, note);
 
 		expect(shown).toMatchObject({ source: "feed", transcript: { kind: "timed" } });
 		expect(cachedRead).not.toHaveBeenCalled();
@@ -284,9 +290,11 @@ describe("loadTranscript with a saved transcript note", () => {
 		const { feeds } = repository([item]);
 		const { cachedRead, note } = saved();
 
-		await expect(loadTranscript(feeds, played, signal, note)).resolves.toEqual(fromNote);
+		await expect(loadTranscript(feeds, played, signal, NO_DEVICE, note)).resolves.toEqual(
+			fromNote,
+		);
 		cachedRead.mockResolvedValue(NOTE.replace("From the note.", "Edited."));
-		const edited = await loadTranscript(feeds, played, signal, note);
+		const edited = await loadTranscript(feeds, played, signal, NO_DEVICE, note);
 
 		expect(edited?.transcript.lines).toEqual([
 			{ start: 3.5, speaker: "Host", text: "Edited." },
@@ -300,12 +308,12 @@ describe("loadTranscript with a saved transcript note", () => {
 		const { feeds } = repository([item]);
 		fetchTextMock.mockRejectedValue(new NetworkError("unexpected-status", 500));
 
-		await expect(loadTranscript(feeds, played, signal, saved().note)).resolves.toEqual(
-			fromNote,
-		);
-		await expect(loadTranscript(feeds, played, signal, saved("# Empty").note)).rejects.toThrow(
-			"The published transcript could not be fetched",
-		);
+		await expect(
+			loadTranscript(feeds, played, signal, NO_DEVICE, saved().note),
+		).resolves.toEqual(fromNote);
+		await expect(
+			loadTranscript(feeds, played, signal, NO_DEVICE, saved("# Empty").note),
+		).rejects.toThrow("The published transcript could not be fetched");
 	});
 
 	test("an untimed note is its paragraphs, and an empty note is no transcript", async () => {
@@ -313,11 +321,13 @@ describe("loadTranscript with a saved transcript note", () => {
 		const { feeds } = repository([item]);
 
 		await expect(
-			loadTranscript(feeds, played, signal, saved("One.\n\nTwo.").note),
+			loadTranscript(feeds, played, signal, NO_DEVICE, saved("One.\n\nTwo.").note),
 		).resolves.toEqual({
 			source: "note",
 			transcript: { kind: "untimed", lines: [{ text: "One." }, { text: "Two." }] },
 		});
-		await expect(loadTranscript(feeds, played, signal, saved("").note)).resolves.toBeNull();
+		await expect(
+			loadTranscript(feeds, played, signal, NO_DEVICE, saved("").note),
+		).resolves.toBeNull();
 	});
 });

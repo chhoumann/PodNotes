@@ -5,7 +5,7 @@ import type { PodcastFeed } from "./types/PodcastFeed";
 
 // Mock the heavy collaborators so the tests exercise only opml.ts's own
 // parse/validate/serialize logic: the feed repository would otherwise make real
-// network requests for every imported feed, and savedFeeds pulls in the whole store.
+// network requests for every imported feed.
 const savedFeeds = writable<Record<string, PodcastFeed>>({});
 const defaultChannelAt = async ({ url }: { url: string }) => ({
 	title: `Feed for ${url}`,
@@ -21,32 +21,20 @@ const noticeMessages = vi.hoisted(() => [] as string[]);
 
 const feedUrlSecrets = vi.hoisted(() => new Map<string, string>());
 
-vi.mock("./store", () => ({
-	get savedFeeds() {
-		return savedFeeds;
+// opml resolves/interns private feed URLs through the plugin's repository;
+// a Map-backed stand-in keeps those paths inert for public-feed fixtures.
+const feedUrls = {
+	resolve: (id: string) => feedUrlSecrets.get(id) ?? null,
+	store: (url: string) => {
+		feedUrlSecrets.set("podnotes-feed-url", url);
+		return "podnotes-feed-url";
 	},
-	// opml resolves/interns private feed URLs through the plugin's repository;
-	// a Map-backed stand-in keeps those paths inert for public-feed fixtures.
-	plugin: {
-		subscribe: (run: (value: unknown) => void) => {
-			run({
-				feeds: { channelAt },
-				feedUrls: {
-					resolve: (id: string) => feedUrlSecrets.get(id) ?? null,
-					store: (url: string) => {
-						feedUrlSecrets.set("podnotes-feed-url", url);
-						return "podnotes-feed-url";
-					},
-					attach: (id: string, url: string) => {
-						feedUrlSecrets.set(id, url);
-					},
-					delete: (id: string) => feedUrlSecrets.delete(id),
-				},
-			});
-			return () => {};
-		},
+	attach: (id: string, url: string) => {
+		feedUrlSecrets.set(id, url);
 	},
-}));
+	delete: (id: string) => feedUrlSecrets.delete(id),
+};
+const plugin = { feeds: { channelAt }, feedUrls, library: { savedFeeds } } as never;
 
 vi.mock("obsidian", () => ({
 	Notice: class {
@@ -84,7 +72,7 @@ function makeApp(): {
 describe("exportOPML (IE-02)", () => {
 	it("uses a well-formed XML declaration (utf-8, not utf=8)", async () => {
 		const { app, created } = makeApp();
-		await exportOPML(app as never, [], "out.opml");
+		await exportOPML(app as never, feedUrls as never, [], "out.opml");
 
 		expect(created[0]?.data).toContain('encoding="utf-8"');
 		expect(created[0]?.data).not.toContain("utf=8");
@@ -100,7 +88,7 @@ describe("exportOPML (IE-02)", () => {
 			},
 		];
 
-		await exportOPML(app as never, feeds, "out.opml");
+		await exportOPML(app as never, feedUrls as never, feeds, "out.opml");
 		const doc = created[0]?.data ?? "";
 
 		// Raw special characters must not survive into attribute values.
@@ -120,8 +108,8 @@ describe("exportOPML (IE-02)", () => {
 			},
 		];
 
-		await exportOPML(app as never, feeds, "out.opml");
-		await importOPML(created[0]?.data ?? "");
+		await exportOPML(app as never, feedUrls as never, feeds, "out.opml");
+		await importOPML(plugin, created[0]?.data ?? "");
 
 		// The escaped attributes parse back to the original raw values.
 		expect(channelAt).toHaveBeenCalledTimes(1);
@@ -133,7 +121,7 @@ describe("importOPML (IE-01)", () => {
 	it("throws on invalid XML (parsererror is detected)", async () => {
 		const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
 
-		await importOPML("<opml><body><outline text='oops'></body></opml>");
+		await importOPML(plugin, "<opml><body><outline text='oops'></body></opml>");
 
 		// importOPML catches and logs rather than rethrowing; assert it surfaced
 		// the invalid-XML error and never reached the feed fetch.
@@ -154,7 +142,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="Show A" type="rss" xmlUrl="https://a.test/feed" />' +
 			"</outline></body></opml>";
 
-		await importOPML(validOpml);
+		await importOPML(plugin, validOpml);
 
 		expect(channelAt).toHaveBeenCalledTimes(1);
 		expect(channelAt).toHaveBeenCalledWith({ url: "https://a.test/feed" });
@@ -170,7 +158,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="Camel" xmlUrl="https://camel.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		const urls = channelAt.mock.calls.map(([feed]) => feed.url).sort();
 		expect(urls).toEqual([
@@ -189,7 +177,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="Good" xmlUrl="https://good.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		expect(channelAt).toHaveBeenCalledTimes(1);
 		expect(channelAt).toHaveBeenCalledWith({ url: "https://good.test/feed" });
@@ -209,7 +197,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="Dup" xmlUrl="https://dup.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		expect(channelAt).not.toHaveBeenCalled();
 		expect(Object.keys(get(savedFeeds))).toEqual(["Existing"]);
@@ -228,6 +216,7 @@ describe("importOPML (IE-01)", () => {
 		savedFeeds.set({ Private: saved });
 
 		await importOPML(
+			plugin,
 			`<opml><body><outline text="Private" xmlUrl="${privateUrl}" /></body></opml>`,
 		);
 
@@ -248,6 +237,7 @@ describe("importOPML (IE-01)", () => {
 		savedFeeds.set({ Private: saved });
 
 		await importOPML(
+			plugin,
 			'<opml><body><outline text="Private" xmlUrl="https://PRIVATE.TEST/feed?auth=s3cret" /></body></opml>',
 		);
 
@@ -273,6 +263,7 @@ describe("importOPML (IE-01)", () => {
 		}));
 
 		await importOPML(
+			plugin,
 			`<opml><body><outline text="Private" xmlUrl="${privateUrl}" /></body></opml>`,
 		);
 
@@ -300,6 +291,7 @@ describe("importOPML (IE-01)", () => {
 		});
 
 		await importOPML(
+			plugin,
 			`<opml><body><outline text="Private" xmlUrl="${privateUrl}" /></body></opml>`,
 		);
 
@@ -323,6 +315,7 @@ describe("importOPML (IE-01)", () => {
 		}));
 
 		await importOPML(
+			plugin,
 			'<opml><body><outline text="Private" xmlUrl="https://public.test/feed" /></body></opml>',
 		);
 
@@ -347,7 +340,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="Dup" xmlUrl="https://dup.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		// Nothing to fetch, so the 0/0 progress division must not surface as NaN.
 		expect(channelAt).not.toHaveBeenCalled();
@@ -370,7 +363,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="B" xmlUrl="https://b.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		expect(channelAt).toHaveBeenCalledTimes(2);
 		expect(Object.keys(get(savedFeeds))).toEqual(["Same Title"]);
@@ -403,7 +396,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="New" xmlUrl="https://new.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		expect(channelAt).toHaveBeenCalledTimes(1);
 		expect(Object.keys(get(savedFeeds))).toEqual(["Same Title"]);
@@ -435,7 +428,7 @@ describe("importOPML (IE-01)", () => {
 			'<outline text="B" xmlUrl="https://b.test/feed" />' +
 			"</body></opml>";
 
-		await importOPML(opml);
+		await importOPML(plugin, opml);
 
 		// Only the two new URLs are fetched; one is saved, the other title-dropped.
 		expect(channelAt).toHaveBeenCalledTimes(2);

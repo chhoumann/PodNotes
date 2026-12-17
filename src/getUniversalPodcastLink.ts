@@ -1,8 +1,7 @@
 import { Notice } from "obsidian";
-import { get } from "svelte/store";
 import type { IAPI } from "./API/IAPI";
 import { queryiTunesPodcasts } from "./iTunesAPIConsumer";
-import { savedFeeds } from "./store";
+import type { PodcastFeed } from "./types/PodcastFeed";
 import { NetworkError, fetchJsonWithTimeout } from "./utility/networkRequest";
 
 const POD_LINK_REQUEST_TIMEOUT_MS = 15_000;
@@ -28,6 +27,7 @@ const normalizeFeedUrl = (url: string | undefined): string =>
  * iTunes lookup that normalizes the feed URL before comparing.
  */
 async function resolveCollectionId(
+	saved: Record<string, PodcastFeed>,
 	podcastName: string,
 	feedUrl: string | undefined,
 ): Promise<string | undefined> {
@@ -38,7 +38,6 @@ async function resolveCollectionId(
 	// episode's URL (titles repeat and feeds get rehosted, Codex review #213), then
 	// the name alone. `own` is only compared with saved entries, so a podcast called
 	// "toString" never picks up Object.prototype.
-	const saved = get(savedFeeds);
 	const own = saved[podcastName];
 	const feeds = Object.values(saved);
 	const targetUrl = normalizeFeedUrl(feedUrl);
@@ -60,13 +59,16 @@ async function resolveCollectionId(
 	return match?.collectionId;
 }
 
-export default async function getUniversalPodcastLink(api: IAPI) {
+export default async function getUniversalPodcastLink(
+	api: IAPI,
+	savedFeeds: Record<string, PodcastFeed>,
+) {
 	if (!api.podcast) return;
 	const { title, itunesTitle, podcastName, feedUrl } = api.podcast;
 
 	let url: string;
 	try {
-		const collectionId = await resolveCollectionId(podcastName, feedUrl);
+		const collectionId = await resolveCollectionId(savedFeeds, podcastName, feedUrl);
 		if (!collectionId) {
 			new Notice(
 				`Could not find "${podcastName}" on Apple Podcasts to build a universal link.`,

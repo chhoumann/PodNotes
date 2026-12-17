@@ -9,8 +9,7 @@ import { decodePodNotesData, PODNOTES_DATA_SCHEMA_VERSION } from "src/persistenc
 import PodNotes from "src/main";
 import { PlayerController } from "src/player/PlayerController";
 import { CredentialRepository } from "src/services/CredentialRepository";
-import { episodeListLimit, hidePlayedEpisodes, savedFeeds } from "src/store";
-import { bindStoresToSettings } from "src/store/persistence";
+import { LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import { PodNotesSettingsTab } from "./PodNotesSettingsTab";
 import {
@@ -20,8 +19,9 @@ import {
 } from "../../../tests/mocks/dataFileWriter";
 import { FakeDocument } from "../../../tests/mocks/fakeMedia";
 
-/** The player the import rehydrates, driving a fake media element. */
+/** The library the import sets and the player it rehydrates, which drives a fake media element. */
 function withPlayer(plugin: PodNotes): PodNotes {
+	plugin.library ??= new LibraryStore(plugin);
 	plugin.player = new PlayerController(new FakeDocument().asPlayerDocument(), plugin);
 	return plugin;
 }
@@ -135,7 +135,7 @@ describe("PodNotesSettingsTab settings import", () => {
 		).applyImportedSettings({ defaultVolume: 0.3, hidePlayedEpisodes: true });
 
 		expect(setVolume).toHaveBeenCalledWith(0.3);
-		expect(get(hidePlayedEpisodes)).toBe(false);
+		expect(get(plugin.library.hidePlayedEpisodes)).toBe(false);
 		expect(plugin.settings).toEqual(DEFAULT_SETTINGS);
 		expect(disk).toEqual(DEFAULT_SETTINGS);
 	});
@@ -384,6 +384,7 @@ describe("PodNotesSettingsTab settings import", () => {
 		const plugin = {
 			settings: structuredClone(DEFAULT_SETTINGS),
 			credentials: new CredentialRepository(storage),
+			saveSettings: vi.fn().mockResolvedValue(undefined),
 			saveSettingsStrict: vi.fn().mockResolvedValue(undefined),
 		} as unknown as PodNotes;
 		const tab = new PodNotesSettingsTab({} as App, withPlayer(plugin));
@@ -422,6 +423,7 @@ describe("PodNotesSettingsTab settings import", () => {
 					id === "shared-a" ? "podnotes-openai-api-key-2" : "podnotes-openai-api-key-3",
 				),
 			},
+			saveSettings: vi.fn().mockResolvedValue(undefined),
 			saveSettingsStrict: vi.fn(() => {
 				const snapshot = plugin.settings.openAISecretId;
 				saveCall++;
@@ -483,6 +485,7 @@ describe("PodNotesSettingsTab settings import", () => {
 					id === "shared-a" ? "podnotes-openai-api-key-2" : "podnotes-openai-api-key-3",
 				),
 			},
+			saveSettings: vi.fn().mockResolvedValue(undefined),
 			saveSettingsStrict: vi.fn(() => {
 				const snapshot = plugin.settings.openAISecretId;
 				saveCall++;
@@ -678,9 +681,7 @@ describe("PodNotesSettingsTab settings import", () => {
 			saveData,
 		});
 		attachDataFileWriter(plugin);
-		hidePlayedEpisodes.set(false);
-		episodeListLimit.set(DEFAULT_SETTINGS.episodeListLimit);
-		const unsubscribe = bindStoresToSettings(plugin);
+		const { hidePlayedEpisodes, episodeListLimit } = plugin.library;
 		Object.assign(plugin, { isReady: true });
 		const tab = new PodNotesSettingsTab({} as App, withPlayer(plugin));
 		vi.spyOn(tab, "update").mockImplementation(() => {});
@@ -723,9 +724,7 @@ describe("PodNotesSettingsTab settings import", () => {
 			expect(plugin.settings.currentEpisode).toMatchObject({ title: selected.title });
 			expect(disk.currentEpisode).toMatchObject({ title: selected.title });
 		} finally {
-			unsubscribe();
-			hidePlayedEpisodes.set(false);
-			episodeListLimit.set(DEFAULT_SETTINGS.episodeListLimit);
+			plugin.library.dispose();
 		}
 	});
 
@@ -765,8 +764,7 @@ describe("PodNotesSettingsTab settings import", () => {
 			});
 			const clock = manualClock();
 			attachDataFileWriter(plugin, clock);
-			savedFeeds.set(plugin.settings.savedFeeds);
-			const unbind = bindStoresToSettings(plugin);
+			const unbind = () => plugin.library.dispose();
 			disk.savedFeeds = { Before: feed("Before"), Remote: feed("Remote") };
 			const tab = new PodNotesSettingsTab({} as App, withPlayer(plugin));
 			vi.spyOn(tab, "update").mockImplementation(() => {});
@@ -839,7 +837,7 @@ describe("PodNotesSettingsTab settings import", () => {
 				expect(clock.pending()).toBe(1);
 
 				readable = true;
-				savedFeeds.update((feeds) => ({ ...feeds, Later: feed("Later") }));
+				plugin.library.savedFeeds.update((feeds) => ({ ...feeds, Later: feed("Later") }));
 				const armed = clock.pending();
 				clock.advance(10_000);
 				clock.runAll();
@@ -925,6 +923,7 @@ describe("PodNotesSettingsTab settings import", () => {
 			},
 			credentials: { exportValues },
 			manifest: { version: "2.17.3" },
+			saveSettings: vi.fn().mockResolvedValue(undefined),
 		} as unknown as PodNotes;
 		const tab = new PodNotesSettingsTab(app, withPlayer(plugin));
 

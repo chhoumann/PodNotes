@@ -6,11 +6,16 @@ import { API } from "./API";
 import { TimestampTemplateEngine } from "src/TemplateEngine";
 import { DEFAULT_SETTINGS } from "src/constants";
 import { PlayerController } from "src/player/PlayerController";
-import { downloadedEpisodes, playedEpisodes, plugin, queue } from "src/store";
+import type { LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import type { LocalEpisode } from "src/types/LocalEpisode";
 import { FakeDocument } from "../../tests/mocks/fakeMedia";
+import { createTestLibrary, NO_DEVICE } from "../../tests/mocks/services";
+
+let library: LibraryStore;
+let downloadedEpisodes: LibraryStore["downloadedEpisodes"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
 
 const feedEpisode: Episode = {
 	title: "Feed Episode",
@@ -37,12 +42,17 @@ function setup(settings: Partial<IPodNotesSettings> = {}, vault: Partial<Vault> 
 	const host = {
 		settings: { ...structuredClone(DEFAULT_SETTINGS), defaultPlaybackRate: 1.8, ...settings },
 		app: { vault: vault as Vault },
+		library,
 		checkpoint: (update: () => void) => update(),
 		saveSettings: vi.fn(() => Promise.resolve()),
 	};
 	const player = new PlayerController(doc.asPlayerDocument(), host);
-	plugin.set({ ...host, player } as never);
-	return { api: new API(), player, media: () => doc.media };
+	const device = () => ({
+		...NO_DEVICE,
+		downloaded: (episode: Episode) => library.downloadedEpisodes.getEpisode(episode),
+	});
+	const api = new API({ ...host, player, device } as never);
+	return { api, player, media: () => doc.media };
 }
 
 /** Plays the feed episode from `time`, with its metadata loaded. */
@@ -55,9 +65,8 @@ function playingAt(time: number, duration = 3600, settings: Partial<IPodNotesSet
 }
 
 beforeEach(() => {
-	downloadedEpisodes.set({});
-	playedEpisodes.set({});
-	queue.set({ ...structuredClone(DEFAULT_SETTINGS.queue), episodes: [] });
+	({ library } = createTestLibrary());
+	({ downloadedEpisodes, playedEpisodes } = library);
 });
 
 describe("API.getPodcastSegmentFormatted", () => {
@@ -171,10 +180,12 @@ describe("timestamp links", () => {
 	const feedLink = "episodeName=Feed%20Episode&url=https%3A%2F%2Fpod.example.com%2Ffeed.xml";
 
 	function capture(episode: Episode): string {
-		const { player } = setup();
+		const { api, player } = setup();
 		player.restore(episode);
-		plugin.update((host) => ({ ...host, api: new API() }) as never);
 		return TimestampTemplateEngine("{{linktime}} {{linksegment}}", {
+			device: NO_DEVICE,
+			api,
+			offset: 0,
 			segment: { startTime: 115, endTime: 125 },
 		}).text;
 	}

@@ -1,8 +1,8 @@
 import type { Episode } from "src/types/Episode";
 import { formatEpisodeTimestamp } from "src/utility/formatEpisodeTimestamp";
 import type { IAPI } from "./IAPI";
-import { plugin } from "src/store";
 import { get } from "svelte/store";
+import type PodNotes from "src/main";
 import { formatPodcastSegment, normalizePodcastSegmentTimes } from "src/utility/podcastSegment";
 import {
 	adjustPlaybackRate,
@@ -13,9 +13,13 @@ import { transcriptNote } from "src/services/TranscriptionService";
 import { normalizeSkipLength } from "src/utility/skipLength";
 import { isPlaying } from "src/player/PlayerController";
 
+export type APIHost = Pick<PodNotes, "app" | "settings" | "player" | "device">;
+
 export class API implements IAPI {
+	constructor(private readonly plugin: APIHost) {}
+
 	private get player() {
-		return get(plugin).player;
+		return this.plugin.player;
 	}
 
 	private get state() {
@@ -79,6 +83,7 @@ export class API implements IAPI {
 			Math.max(0, this.currentTime - offsetSeconds),
 			format,
 			linkify,
+			this.plugin.device(),
 		);
 	}
 
@@ -100,6 +105,7 @@ export class API implements IAPI {
 			segment.startTime,
 			format,
 			linkify,
+			this.plugin.device(),
 			segment.endTime,
 		);
 	}
@@ -109,8 +115,8 @@ export class API implements IAPI {
 			return null;
 		}
 
-		const { app, settings } = get(plugin);
-		const file = transcriptNote(app.vault, settings, episode);
+		const { app, settings } = this.plugin;
+		const file = transcriptNote(app.vault, settings, episode, this.plugin.device());
 		return file ? await app.vault.read(file) : null;
 	}
 
@@ -127,14 +133,14 @@ export class API implements IAPI {
 	}
 
 	skipBackward(): void {
-		const skipBackLen = normalizeSkipLength(get(plugin).settings.skipBackwardLength);
+		const skipBackLen = normalizeSkipLength(this.plugin.settings.skipBackwardLength);
 		// Never seek before the start. A cleared settings field (NaN/null) falls
 		// back to the default rather than corrupting currentTime (PB-02).
 		this.currentTime = Math.max(0, this.currentTime - skipBackLen);
 	}
 
 	skipForward(): void {
-		const skipForwardLen = normalizeSkipLength(get(plugin).settings.skipForwardLength);
+		const skipForwardLen = normalizeSkipLength(this.plugin.settings.skipForwardLength);
 		const target = this.currentTime + skipForwardLen;
 		const dur = this.length;
 		// An over-skip lands 0.25s short of the end, so a playing episode finishes and
@@ -159,6 +165,6 @@ export class API implements IAPI {
 	}
 
 	private get defaultPlaybackRate(): number {
-		return normalizePlaybackRate(get(plugin).settings.defaultPlaybackRate);
+		return normalizePlaybackRate(this.plugin.settings.defaultPlaybackRate);
 	}
 }

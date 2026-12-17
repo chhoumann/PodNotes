@@ -173,6 +173,7 @@ export function createMockPlugin(
 		api: {
 			podcast,
 		},
+		device: () => ({ privateAddresses: new Map(), downloaded: () => undefined }),
 		app: {
 			vault: {
 				getFileByPath: vi.fn(existing),

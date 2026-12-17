@@ -3,12 +3,13 @@ import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { DEFAULT_SETTINGS } from "src/constants";
-import { downloadedEpisodes, playedEpisodes, playlists, queue } from "src/store";
+import type { LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import { getEpisodeKey } from "src/utility/episodeKey";
 import { privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { FakeDocument, FakeParent, type FakeMedia } from "../../tests/mocks/fakeMedia";
+import { createTestLibrary, type TestLibraryHost } from "../../tests/mocks/services";
 import {
 	isPlaying,
 	PlayerController,
@@ -33,13 +34,22 @@ const VIDEO = episode("V", { streamUrl: "https://cdn.example.com/V.mp4", mediaTy
 
 let now = 0;
 const subscriptions: Array<() => void> = [];
+// A library per test, which the test may seed before it sets the player up.
+let library: LibraryStore;
+let libraryHost: TestLibraryHost;
+let downloadedEpisodes: LibraryStore["downloadedEpisodes"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let playlists: LibraryStore["playlists"];
+let queue: LibraryStore["queue"];
 
 function setup(settings: Partial<IPodNotesSettings> = {}) {
 	const doc = new FakeDocument();
 	let inCheckpoint = false;
+	// One settings object, as the plugin's: the player and the library write into it.
 	const host = {
-		settings: { ...structuredClone(DEFAULT_SETTINGS), ...settings },
+		settings: Object.assign(libraryHost.settings, settings),
 		app: { vault: { getFileByPath: () => null } as unknown as Vault },
+		library,
 		checkpoint: vi.fn((update: () => void) => {
 			inCheckpoint = true;
 			try {
@@ -48,9 +58,11 @@ function setup(settings: Partial<IPodNotesSettings> = {}) {
 				inCheckpoint = false;
 			}
 		}),
-		saveSettings: vi.fn(() => Promise.resolve()),
+		saveSettings: libraryHost.saveSettings,
 	};
 	const player = new PlayerController(doc.asPlayerDocument(), host);
+	// Count only the saves after setup: the library's first write and the test's seeds came before.
+	libraryHost.saveSettings.mockClear();
 	/** Every progress write for `ep`, and whether it went through a checkpoint. */
 	const writes = (ep: Episode) => {
 		const seen: Array<{ time: number; finished: boolean; checkpoint: boolean }> = [];
@@ -646,10 +658,8 @@ describe("synced progress handoff", () => {
 beforeEach(() => {
 	now = 0;
 	vi.spyOn(Date, "now").mockImplementation(() => now);
-	playedEpisodes.set({});
-	playlists.set({});
-	downloadedEpisodes.set({});
-	queue.set({ ...structuredClone(DEFAULT_SETTINGS.queue), episodes: [] });
+	({ library, host: libraryHost } = createTestLibrary());
+	({ downloadedEpisodes, playedEpisodes, playlists, queue } = library);
 });
 
 afterEach(() => {
@@ -725,6 +735,8 @@ describe("restore", () => {
 		player.restore(A);
 
 		saved(A, 2400, 3600);
+		// The synced progress saves through the library, not the player.
+		host.saveSettings.mockClear();
 		player.restore(A);
 		expect(state()).toMatchObject({ status: "restored", episode: A, currentTime: 2400 });
 		expect(media().src).toBe("");

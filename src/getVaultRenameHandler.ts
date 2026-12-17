@@ -2,9 +2,7 @@ import { isExternalFile } from "./utility/vaultFile";
 import { TFile, type EventRef, type TAbstractFile } from "obsidian";
 import { get } from "svelte/store";
 import type PodNotes from "./main";
-import { downloadedEpisodes, favorites, playlists, queue } from "./store";
 import { mapRecord } from "./persistence/codecUtils";
-import { writePlayerSettings } from "./store/persistence";
 import type DownloadedEpisode from "./types/DownloadedEpisode";
 import type { Episode } from "./types/Episode";
 import type { Playlist } from "./types/Playlist";
@@ -54,6 +52,7 @@ export default function getVaultRenameHandler(plugin: PodNotes): {
 }
 
 function followRenames(plugin: PodNotes, renamed: Map<string, TFile>): void {
+	const { downloadedEpisodes, queue, favorites, playlists } = plugin.library;
 	const downloads = get(downloadedEpisodes);
 	// A local snapshot without a path plays the file registered under its title (see selectSource).
 	const registered = new Map<string, TFile>();
@@ -103,6 +102,6 @@ function followRenames(plugin: PodNotes, renamed: Map<string, TFile>): void {
 	if (inQueue) queue.set(movedPlaylist(queued));
 	if (inFavorites) favorites.set(movedPlaylist(favorited));
 	if (inPlaylists) playlists.set(mapRecord(lists, movedPlaylist));
-	if (isCurrent) writePlayerSettings(plugin, { currentEpisode: moved(current) });
+	if (isCurrent) plugin.library.writePlayerSettings({ currentEpisode: moved(current) });
 	for (const [from, file] of renamed) plugin.player.relocate(from, file.path, moved);
 }

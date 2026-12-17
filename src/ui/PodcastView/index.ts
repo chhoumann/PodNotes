@@ -1,33 +1,29 @@
 import { debounce, ItemView, Scope } from "obsidian";
 import type { ViewStateResult, WorkspaceLeaf } from "obsidian";
-import type { IPodNotes } from "../../types/IPodNotes";
+import type PodNotes from "src/main";
 import { VIEW_TYPE } from "../../constants";
 import type { ShellServices } from "./context";
 import { pageKey, parsePage } from "./pages";
 import PodcastView from "./PodcastView.svelte";
 import { mount, unmount } from "svelte";
-import { derived, get, writable } from "svelte/store";
-import { episodeNoteFinder, getPodcastNote } from "src/createPodcastNote";
+import { get, writable } from "svelte/store";
+import createFeedNote, { getFeedNote, openFeedNote } from "src/createFeedNote";
+import createPodcastNote, {
+	episodeNoteFinder,
+	getPodcastNote,
+	openPodcastNote,
+} from "src/createPodcastNote";
+import downloadEpisodeWithNotice, { removeDownloadedEpisode } from "src/downloadEpisode";
 import { createLibraryActions } from "src/services/library";
-import {
-	downloadedEpisodes,
-	episodeListLimit,
-	favorites,
-	hidePlayedEpisodes,
-	localFiles,
-	playedEpisodes,
-	playlists,
-	plugin as pluginStore,
-	queue,
-	savedFeeds,
-} from "src/store";
+import { pickVaultMedia } from "../pickVaultMedia";
+import { importOPML } from "src/opml";
 import type { Episode } from "src/types/Episode";
 import { PodcastSearch } from "./podcastSearch";
 
 export class MainView extends ItemView {
 	constructor(
 		leaf: WorkspaceLeaf,
-		private plugin: IPodNotes,
+		private plugin: PodNotes,
 	) {
 		super(leaf);
 	}
@@ -75,7 +71,7 @@ export class MainView extends ItemView {
 	private services(): ShellServices {
 		const { plugin, app } = this;
 		const noteLookup = () => {
-			const find = episodeNoteFinder();
+			const find = episodeNoteFinder(plugin);
 			return (episode: Episode) => find(episode) !== null;
 		};
 		const rowHasNote = writable(noteLookup());
@@ -98,7 +94,8 @@ export class MainView extends ItemView {
 				if (typeof cache.frontmatter?.guid === "string") vaultChanged();
 			}),
 		);
-		const settings = derived(pluginStore, ($plugin) => $plugin.settings);
+		const { library } = plugin;
+		const { settings } = library;
 		let notePath = get(settings).note.path;
 		this.register(
 			settings.subscribe(({ note }) => {
@@ -116,19 +113,10 @@ export class MainView extends ItemView {
 			feeds: plugin.feeds,
 			navigation: plugin.navigation,
 			scope,
-			library: {
-				savedFeeds,
-				queue,
-				favorites,
-				playlists,
-				localFiles,
-				playedEpisodes,
-				downloadedEpisodes,
-				episodeListLimit,
-				hidePlayedEpisodes,
-			},
+			library,
 			actions: createLibraryActions({
 				app,
+				library,
 				feeds: plugin.feeds,
 				feedUrls: plugin.feedUrls,
 				online: plugin.online,
@@ -138,12 +126,33 @@ export class MainView extends ItemView {
 			settings,
 			captureTimestamp: () => plugin.capture.timestamp(),
 			openSettings: () => plugin.openSettingsTab(),
+			pickVaultMedia: () => pickVaultMedia(plugin),
+			importOPML: (opml) => importOPML(plugin, opml),
+			device: () => plugin.device(),
 			saveTranscriptNote: () =>
 				void plugin.getTranscriptionService().transcribeCurrentEpisode({ paid: false }),
 			transcribeFromAudio: () =>
 				plugin.getTranscriptionService().transcribeCurrentEpisodeFromAudio(),
 			setAutoQueue: (enabled) => plugin.setAutoQueue(enabled),
-			hasNote: (episode) => getPodcastNote(episode) !== null,
+			hasNote: (episode) => getPodcastNote(plugin, episode) !== null,
+			notes: {
+				open: (episode) => openPodcastNote(plugin, episode),
+				create: (episode) => void createPodcastNote(plugin, episode),
+			},
+			feedNotes: {
+				find: (feed) => getFeedNote(plugin, feed),
+				open: (feed) => openFeedNote(plugin, feed),
+				create: (feed) => void createFeedNote(plugin, feed),
+			},
+			downloads: {
+				add: (episode) =>
+					void downloadEpisodeWithNotice(
+						plugin,
+						episode,
+						plugin.settings.download.path,
+					).catch((error) => console.error("PodNotes: download failed", error)),
+				remove: (episode) => void removeDownloadedEpisode(plugin, episode),
+			},
 			rowHasNote,
 		};
 	}

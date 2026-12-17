@@ -10,7 +10,11 @@ import {
 } from "obsidian";
 import { findQuickAdd, MISSING_CHOICE } from "src/quickAdd";
 import { resolveEpisodeUrl, TimestampTemplateEngine } from "src/TemplateEngine";
-import { createPodcastNoteFileIfNotExists, getPodcastNotePath } from "src/createPodcastNote";
+import {
+	createPodcastNoteFileIfNotExists,
+	getPodcastNotePath,
+	type NoteHost,
+} from "src/createPodcastNote";
 import { withoutPrivateFeedAddresses } from "src/services/privateFeeds";
 import type { Episode } from "src/types/Episode";
 import { showTemplateWarnings } from "src/ui/templateWarnings";
@@ -49,9 +53,11 @@ export type QuickAddVariables = Record<
 >;
 
 export function quickAddVariables(
+	plugin: NoteHost,
 	episode: Episode,
 	{ text, start, end }: Rendered,
 ): QuickAddVariables {
+	const device = plugin.device();
 	const variables: QuickAddVariables = {
 		timestamp: text,
 		time:
@@ -59,14 +65,14 @@ export function quickAddVariables(
 				? formatDuration(start)
 				: `${formatDuration(start)}-${formatDuration(end)}`,
 		seconds: String(Math.floor(start)),
-		link: episodeTimestampLink(episode, start, end),
+		link: episodeTimestampLink(episode, device, start, end),
 		episode: episode.title,
 		podcast: episode.podcastName,
-		url: resolveEpisodeUrl(withoutPrivateFeedAddresses(episode)),
-		episodeNote: getPodcastNotePath(episode),
+		url: resolveEpisodeUrl(withoutPrivateFeedAddresses(episode, device)),
+		episodeNote: getPodcastNotePath(plugin, episode),
 	};
 	// The episode names its feed's address, so redaction finds it even when no saved feed does.
-	return withoutPrivateFeedAddresses([variables, episode] as const)[0];
+	return withoutPrivateFeedAddresses([variables, episode] as const, device)[0];
 }
 
 /** A note's text as a capture found it and as it left it, and the caret it found in its editor. */
@@ -109,7 +115,7 @@ export class CaptureService {
 	timestamp(): Promise<Capture | null> {
 		const { api, settings } = this.plugin;
 		return this.capture((template) => {
-			const time = TimestampTemplateEngine(template);
+			const time = TimestampTemplateEngine(template, this.timestampContext());
 			showTemplateWarnings(time);
 			return {
 				text: time.text,
@@ -129,7 +135,10 @@ export class CaptureService {
 				new Notice("Play more of the episode before capturing a segment");
 				return null;
 			}
-			const time = TimestampTemplateEngine(getSegmentCaptureTemplate(template), { segment });
+			const time = TimestampTemplateEngine(getSegmentCaptureTemplate(template), {
+				...this.timestampContext(),
+				segment,
+			});
 			showTemplateWarnings(time);
 			return {
 				text: time.text,
@@ -137,6 +146,11 @@ export class CaptureService {
 				end: segment.endTime,
 			};
 		});
+	}
+
+	private timestampContext() {
+		const { api, settings } = this.plugin;
+		return { device: this.plugin.device(), api, offset: settings.timestamp.offset ?? 0 };
 	}
 
 	private async capture(render: (template: string) => Rendered | null): Promise<Capture | null> {
@@ -154,7 +168,7 @@ export class CaptureService {
 		if (rendered === null) return null;
 		const choiceId = settings.timestamp.quickAddChoiceId;
 		if (choiceId) {
-			await this.runQuickAdd(choiceId, quickAddVariables(episode, rendered));
+			await this.runQuickAdd(choiceId, quickAddVariables(this.plugin, episode, rendered));
 			return null;
 		}
 		const { text } = rendered;
@@ -201,7 +215,7 @@ export class CaptureService {
 			return null;
 		}
 		try {
-			const { file, created } = await createPodcastNoteFileIfNotExists(episode);
+			const { file, created } = await createPodcastNoteFileIfNotExists(this.plugin, episode);
 			const appended = text.endsWith("\n") ? text : `${text}\n`;
 			let before = "";
 			const after = await this.plugin.app.vault.process(file, (content) => {

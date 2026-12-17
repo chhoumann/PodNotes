@@ -6,7 +6,6 @@ import { DEFAULT_SETTINGS } from "./constants";
 import PodNotes from "./main";
 import { encodePodNotesData } from "./persistence/podNotesData";
 import { createLibraryActions } from "./services/library";
-import { savedFeeds } from "./store";
 import { privateFeedPlaceholder } from "./utility/privateFeedUrl";
 import { dataFileText } from "../tests/mocks/dataFileWriter";
 
@@ -29,7 +28,6 @@ beforeEach(() => {
 afterEach(() => {
 	loaded?.onunload();
 	loaded = undefined;
-	savedFeeds.set({});
 	vi.restoreAllMocks();
 });
 
@@ -87,6 +85,7 @@ test("an Undo of Remove podcast still offered when PodNotes unloads is hidden, a
 	// The actions as the view's services hold them.
 	const actions = createLibraryActions({
 		app: plugin.app,
+		library: plugin.library,
 		feeds: plugin.feeds,
 		feedUrls: plugin.feedUrls,
 		online: plugin.online,
@@ -96,14 +95,14 @@ test("an Undo of Remove podcast still offered when PodNotes unloads is hidden, a
 		([message]) => (message as DocumentFragment).textContent === "Removed Private ShowUndo",
 	);
 	const [message] = notice.mock.calls[shown];
-	expect(get(savedFeeds)).toEqual({});
+	expect(get(plugin.library.savedFeeds)).toEqual({});
 	expect(secrets.getSecret(REFERENCE)).toBe("");
 
 	plugin.onunload();
 	loaded = undefined;
 	(message as DocumentFragment).querySelector("button")?.click();
 
-	expect(get(savedFeeds)).toEqual({});
+	expect(get(plugin.library.savedFeeds)).toEqual({});
 	expect(secrets.getSecret(REFERENCE)).toBe("");
 	expect((notice.mock.instances[shown] as unknown as { hidden: boolean }).hidden).toBe(true);
 });

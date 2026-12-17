@@ -1,7 +1,8 @@
 import { isExternalFile, vaultFile } from "src/utility/vaultFile";
 import { normalizePath, Notice, TFile } from "obsidian";
 import { get } from "svelte/store";
-import { downloadedEpisodes, plugin } from "./store";
+import type PodNotes from "./main";
+import type { Device } from "./services/privateFeeds";
 import type DownloadedEpisode from "./types/DownloadedEpisode";
 import {
 	DownloadPathTemplateEngine,
@@ -84,14 +85,21 @@ function parentFolderPath(filePath: string): string {
 	return filePath.split("/").slice(0, -1).join("/");
 }
 
+/** What downloads read and write: the vault, the registry of local copies, and this device. */
+export type DownloadHost = Pick<PodNotes, "app" | "library" | "device">;
+
 // One destination family can have only one live download. The lock is acquired
 // before any request or allocation and released only after the underlying work
 // and cleanup settle. Different episodes never share another download's result.
 const downloadsInFlight = new Set<string>();
 const removalsInFlight = new Set<string>();
 
-function normalizedDestinationFamily(downloadPathTemplate: string, episode: Episode): string {
-	return normalizePath(safeDownloadBasename(downloadPathTemplate, episode));
+function normalizedDestinationFamily(
+	downloadPathTemplate: string,
+	episode: Episode,
+	device: Device,
+): string {
+	return normalizePath(safeDownloadBasename(downloadPathTemplate, episode, device));
 }
 
 function downloadAlreadyInProgressError(): Error {
@@ -111,6 +119,7 @@ function resolveDownloadTarget(
 	downloadPathTemplate: string,
 	headerBytes: ArrayBuffer,
 	contentType: string,
+	device: Device,
 ): { extension: string; filePath: string } {
 	const extension = inferFileExtensionFromDownload(episode, headerBytes, contentType) ?? "mp3";
 	if (!downloadAppearsPlayable(contentType, extension, episode.mediaType)) {
@@ -118,14 +127,16 @@ function resolveDownloadTarget(
 	}
 	return {
 		extension,
-		filePath: safeDownloadFilePath(downloadPathTemplate, episode, extension),
+		filePath: safeDownloadFilePath(downloadPathTemplate, episode, extension, device),
 	};
 }
 
 function ownRegistrationAt(
+	host: DownloadHost,
 	episode: Episode,
 	normalizedPath: string,
 ): DownloadedEpisode | undefined {
+	const { downloadedEpisodes } = host.library;
 	const registered = downloadedEpisodes.getEpisode(episode);
 	if (!registered || normalizePath(registered.filePath) !== normalizedPath) return undefined;
 
@@ -143,14 +154,18 @@ function ownRegistrationAt(
 	return owns ? registered : undefined;
 }
 
-function reuseOwnRegistration(episode: Episode, filePath: string): "reused" | "free" | "foreign" {
+function reuseOwnRegistration(
+	host: DownloadHost,
+	episode: Episode,
+	filePath: string,
+): "reused" | "free" | "foreign" {
 	// A pending trash can still be indexed, but cannot satisfy a new download.
 	const path = normalizePath(filePath);
 	if (removalsInFlight.has(path)) throw new Error("File is being removed.");
-	if (!vaultFile(get(plugin).app.vault, filePath)) return "free";
-	const own = ownRegistrationAt(episode, path);
+	if (!vaultFile(host.app.vault, filePath)) return "free";
+	const own = ownRegistrationAt(host, episode, path);
 	if (!own) return "foreign";
-	downloadedEpisodes.addEpisode(episode, filePath, own.size, {
+	host.library.downloadedEpisodes.addEpisode(episode, filePath, own.size, {
 		downloadedByPodNotes: own.downloadedByPodNotes,
 	});
 	return "reused";
@@ -159,19 +174,28 @@ function reuseOwnRegistration(episode: Episode, filePath: string): "reused" | "f
 // Download an episode to a vault file with bounded memory using the binary append
 // API guaranteed by the plugin's minimum Obsidian version. Returns the on-disk path.
 async function startDownloadEpisodeToDisk(
+	host: DownloadHost,
 	episode: Episode,
 	downloadPathTemplate: string,
 	onProgress?: (written: number, total: number | null) => void,
 ): Promise<string> {
+	const device = host.device();
+	const { adapter } = host.app.vault;
 	// Fast path: if this episode is already on disk under the extension its URL
 	// implies, skip the (potentially multi-MB) Range probe entirely. The probe is
 	// only needed to discover the extension when the URL lacks one, or to confirm
 	// the final path when the URL's extension is wrong — both still handled below.
 	const urlExtension = getUrlExtension(episode.streamUrl);
 	if (urlExtension) {
-		const provisionalPath = safeDownloadFilePath(downloadPathTemplate, episode, urlExtension);
+		const provisionalPath = safeDownloadFilePath(
+			downloadPathTemplate,
+			episode,
+			urlExtension,
+			device,
+		);
 		// A foreign occupant is not a collision yet - the sniffed final path may differ.
-		if (reuseOwnRegistration(episode, provisionalPath) === "reused") return provisionalPath;
+		if (reuseOwnRegistration(host, episode, provisionalPath) === "reused")
+			return provisionalPath;
 	}
 
 	let probe;
@@ -185,12 +209,13 @@ async function startDownloadEpisodeToDisk(
 		downloadPathTemplate,
 		probe.firstChunk,
 		probe.contentType,
+		device,
 	);
-	const reuse = reuseOwnRegistration(episode, filePath);
+	const reuse = reuseOwnRegistration(host, episode, filePath);
 	if (reuse === "reused") return filePath;
 	if (reuse === "foreign") throw downloadDestinationCollisionError(filePath);
 
-	await ensureFolderExists(parentFolderPath(filePath));
+	await ensureFolderExists(parentFolderPath(filePath), host.app.vault);
 
 	// Stream to a sibling temp the vault watchers never see, then move the finished
 	// file into place as one rename - so watcher plugins don't get a per-chunk
@@ -200,43 +225,57 @@ async function startDownloadEpisodeToDisk(
 	try {
 		// When another destination is active, keep every partial. A later solo
 		// download will sweep any orphan once no live writer could own it.
-		await sweepStalePartials(parentFolderPath(filePath), () => downloadsInFlight.size > 1);
+		await sweepStalePartials(
+			adapter,
+			parentFolderPath(filePath),
+			() => downloadsInFlight.size > 1,
+		);
 
-		const total = await writeStreamedFile(episode.streamUrl, tmpPath, probe, onProgress);
+		const total = await writeStreamedFile(
+			adapter,
+			episode.streamUrl,
+			tmpPath,
+			probe,
+			onProgress,
+		);
 		if (probe.totalSize !== null && total !== probe.totalSize) {
 			throw new Error(`Incomplete download: got ${total} of ${probe.totalSize} bytes.`);
 		}
 
-		await moveIntoPlace(tmpPath, filePath);
+		await moveIntoPlace(adapter, tmpPath, filePath);
 		moved = true;
 
-		downloadedEpisodes.addEpisode(episode, filePath, total, { downloadedByPodNotes: true });
+		host.library.downloadedEpisodes.addEpisode(episode, filePath, total, {
+			downloadedByPodNotes: true,
+		});
 		return filePath;
 	} finally {
-		if (!moved) await removeDownloadFile(tmpPath, true);
+		if (!moved) await removeDownloadFile(host, tmpPath, true);
 	}
 }
 
 async function downloadEpisodeToDisk(
+	host: DownloadHost,
 	episode: Episode,
 	downloadPathTemplate: string,
 	onProgress?: (written: number, total: number | null) => void,
 ): Promise<string> {
-	const destination = normalizedDestinationFamily(downloadPathTemplate, episode);
+	const destination = normalizedDestinationFamily(downloadPathTemplate, episode, host.device());
 	if (downloadsInFlight.has(destination)) throw downloadAlreadyInProgressError();
 	downloadsInFlight.add(destination);
 	try {
-		return await startDownloadEpisodeToDisk(episode, downloadPathTemplate, onProgress);
+		return await startDownloadEpisodeToDisk(host, episode, downloadPathTemplate, onProgress);
 	} finally {
 		downloadsInFlight.delete(destination);
 	}
 }
 
 export default async function downloadEpisodeWithNotice(
+	host: DownloadHost,
 	episode: Episode,
 	downloadPathTemplate: string,
 ): Promise<void> {
-	showTemplateWarnings(DownloadPathTemplateEngine(downloadPathTemplate, episode));
+	showTemplateWarnings(DownloadPathTemplateEngine(downloadPathTemplate, episode, host.device()));
 	const { doc, update } = createNoticeDoc(`Download "${episode.title}"`);
 	const SOME_LARGE_INT_SO_THE_BOX_DOESNT_AUTO_CLOSE = 999999999;
 	const notice = new Notice(doc, SOME_LARGE_INT_SO_THE_BOX_DOESNT_AUTO_CLOSE);
@@ -254,11 +293,18 @@ export default async function downloadEpisodeWithNotice(
 	try {
 		update((bodyEl) => bodyEl.createEl("p", { text: "Starting download..." }));
 
-		const work = downloadEpisodeToDisk(episode, downloadPathTemplate, (written, total) => {
-			const mb = (written / (1024 * 1024)).toFixed(1);
-			const pct = total && total > 0 ? ` ${Math.round((written / total) * 100)}%` : "";
-			update((bodyEl) => bodyEl.createEl("p", { text: `Downloading...${pct} (${mb} MB)` }));
-		});
+		const work = downloadEpisodeToDisk(
+			host,
+			episode,
+			downloadPathTemplate,
+			(written, total) => {
+				const mb = (written / (1024 * 1024)).toFixed(1);
+				const pct = total && total > 0 ? ` ${Math.round((written / total) * 100)}%` : "";
+				update((bodyEl) =>
+					bodyEl.createEl("p", { text: `Downloading...${pct} (${mb} MB)` }),
+				);
+			},
+		);
 		await work;
 
 		showSuccess();
@@ -301,8 +347,14 @@ function createNoticeDoc(title: string) {
  * title is empty or all-illegal). Leading/interior empty segments are dropped so
  * a stray slash can never yield an absolute-looking or double-slashed path.
  */
-export function safeDownloadBasename(downloadPathTemplate: string, episode: Episode): string {
-	const segments = DownloadPathTemplateEngine(downloadPathTemplate, episode).text.split("/");
+export function safeDownloadBasename(
+	downloadPathTemplate: string,
+	episode: Episode,
+	device: Device,
+): string {
+	const segments = DownloadPathTemplateEngine(downloadPathTemplate, episode, device).text.split(
+		"/",
+	);
 	const lastIndex = segments.length - 1;
 
 	if (segments[lastIndex].trim() === "") {
@@ -323,17 +375,19 @@ export function safeDownloadFilePath(
 	downloadPathTemplate: string,
 	episode: Episode,
 	extension: string,
+	device: Device,
 ): string {
-	const basename = safeDownloadBasename(downloadPathTemplate, episode);
+	const basename = safeDownloadBasename(downloadPathTemplate, episode, device);
 	return enforceMaxPathLength(`${basename}.${extension}`, `.${extension}`);
 }
 
-export async function removeDownloadedEpisode(episode: Episode): Promise<void> {
+export async function removeDownloadedEpisode(host: DownloadHost, episode: Episode): Promise<void> {
+	const { downloadedEpisodes } = host.library;
 	const registered = downloadedEpisodes.getEpisode(episode);
 	if (!registered) return;
 	if (!isLocalFile(registered)) {
 		const { filePath, downloadedByPodNotes } = registered;
-		if (!(await removeDownloadFile(filePath, downloadedByPodNotes))) return;
+		if (!(await removeDownloadFile(host, filePath, downloadedByPodNotes))) return;
 	}
 
 	// Another download may have taken the same podcast and title while trashing.
@@ -341,9 +395,12 @@ export async function removeDownloadedEpisode(episode: Episode): Promise<void> {
 		downloadedEpisodes.removeEpisode(episode);
 }
 
-async function removeDownloadFile(filePath: string, owned = false): Promise<boolean> {
+async function removeDownloadFile(
+	{ app }: DownloadHost,
+	filePath: string,
+	owned = false,
+): Promise<boolean> {
 	if (!filePath) return true;
-	const { app } = get(plugin);
 	const path = normalizePath(filePath);
 	if (removalsInFlight.has(path)) return false;
 	removalsInFlight.add(path);
@@ -378,9 +435,14 @@ async function removeDownloadFile(filePath: string, owned = false): Promise<bool
 	}
 }
 
-function resolveLocalEpisodeFile(episode: LocalEpisode): TFile | null {
-	const { app } = get(plugin);
-	for (const path of [episode.filePath, downloadedEpisodes.getEpisode(episode)?.filePath]) {
+function resolveLocalEpisodeFile(
+	{ app, library }: DownloadHost,
+	episode: LocalEpisode,
+): TFile | null {
+	for (const path of [
+		episode.filePath,
+		library.downloadedEpisodes.getEpisode(episode)?.filePath,
+	]) {
 		if (!path) continue;
 		const file = vaultFile(app.vault, path);
 		if (file) return file;
@@ -554,9 +616,10 @@ function normalizeAudioExtension(
  *    written to the vault, so the audio can never collide with another episode.
  */
 export async function getEpisodeAudioBuffer(
+	host: DownloadHost,
 	episode: Episode,
 ): Promise<{ buffer: ArrayBuffer; extension: string }> {
-	const { app } = get(plugin);
+	const { app } = host;
 	const episodeMediaType = getEpisodeMediaType(episode);
 	if (episodeMediaType !== "audio") {
 		throw new Error("Transcription supports audio episodes only.");
@@ -564,14 +627,14 @@ export async function getEpisodeAudioBuffer(
 	const audioContainerHint = getAudioContainerHint(episode);
 
 	if (isLocalFile(episode)) {
-		const file = resolveLocalEpisodeFile(episode);
+		const file = resolveLocalEpisodeFile(host, episode);
 		if (!file) {
 			throw new Error(
 				`Unable to locate the local audio file for "${episode.title}". Try playing the file again.`,
 			);
 		}
 
-		return readVaultAudio(file);
+		return readVaultAudio(app, file);
 	}
 
 	// Reuse a previously downloaded file only when the registry entry is the SAME
@@ -581,7 +644,7 @@ export async function getEpisodeAudioBuffer(
 	// origin+path so a rotated signed-CDN query token (?token=...) still hits the
 	// cache; a genuinely different episode has a different path and falls through
 	// to a fresh fetch — correct, just not cached.
-	const registered = downloadedEpisodes.getEpisode(episode);
+	const registered = host.library.downloadedEpisodes.getEpisode(episode);
 	if (registered?.filePath && isSameMediaSource(registered.streamUrl, episode.streamUrl)) {
 		const registeredMediaType = getEpisodeMediaTypeWithContainerHint(
 			registered,
@@ -592,7 +655,7 @@ export async function getEpisodeAudioBuffer(
 		}
 
 		const file = vaultFile(app.vault, registered.filePath);
-		if (file) return readVaultAudio(file);
+		if (file) return readVaultAudio(app, file);
 	}
 
 	try {
@@ -619,8 +682,10 @@ function getAudioContainerHint(episode: Episode): EpisodeMediaType | undefined {
 	return isAudioContainerExtension(getUrlExtension(episode.streamUrl)) ? "audio" : undefined;
 }
 
-async function readVaultAudio(file: TFile): Promise<{ buffer: ArrayBuffer; extension: string }> {
-	const { app } = get(plugin);
+async function readVaultAudio(
+	app: DownloadHost["app"],
+	file: TFile,
+): Promise<{ buffer: ArrayBuffer; extension: string }> {
 	const fileExtension = file.extension || getUrlExtension(file.path) || "";
 	const mediaType = isAudioContainerExtension(fileExtension)
 		? "audio"

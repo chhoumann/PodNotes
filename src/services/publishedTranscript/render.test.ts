@@ -8,9 +8,15 @@ import {
 	formatSpeakerLabel,
 	groupCues,
 	MAX_PARAGRAPH_LENGTH,
-	renderTranscriptBody,
+	renderTranscriptBody as renderBody,
 	timestampStyle,
 } from "./render";
+import { NO_DEVICE } from "../../../tests/mocks/services";
+
+const renderTranscriptBody = (
+	transcript: Parameters<typeof renderBody>[0],
+	options: Omit<Parameters<typeof renderBody>[1], "device">,
+) => renderBody(transcript, { ...options, device: NO_DEVICE });
 
 const episode: Episode = {
 	title: "Pilot",

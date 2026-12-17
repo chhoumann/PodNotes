@@ -328,7 +328,8 @@ describe("Local files", () => {
 			filePath: "PodNotes/Field Notes/Reading slowly.mp3",
 		};
 		renderPage({ kind: "local" }, [show], ({ library }) => {
-			library.localFiles.update((list) => ({ ...list, episodes: [file, download] }));
+			library.downloadedEpisodes.addEpisode(file, file.filePath, 1);
+			library.downloadedEpisodes.addEpisode(download, download.filePath, 1);
 			library.playedEpisodes.set({
 				"local file::Interview with grandma.m4a": {
 					title: file.title,
@@ -352,7 +353,8 @@ describe("Local files", () => {
 		const podcast = row("Reading slowly");
 		expect(podcast.querySelector(".pn-filetile")).toBeNull();
 		expect(podcast.querySelector("img")).toHaveAttribute("src", "https://art.test/reading.jpg");
-		expect(parts(podcast)).toEqual(["Field Notes", "48 min"]);
+		expect(parts(podcast)).toEqual(["Field Notes", "48 min", ""]);
+		expect(podcast.querySelector('[data-icon="arrow-down-to-line"]')).not.toBeNull();
 	});
 });
 
@@ -407,7 +409,11 @@ describe("offline", () => {
 
 	test("Local files never group, since every file plays", async () => {
 		renderPage({ kind: "local" }, [show], (services) => {
-			services.library.localFiles.update((list) => ({ ...list, episodes: [streamed] }));
+			services.library.downloadedEpisodes.addEpisode(
+				streamed,
+				"PodNotes/Show/Streamed.mp3",
+				1,
+			);
 			services.online.set(false);
 		});
 		await tick();

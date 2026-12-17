@@ -5,16 +5,14 @@ import { tick } from "svelte";
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
-import { queue } from "src/store";
+import { type LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
-import {
-	createTestServices,
-	pluginLibrary,
-	type TestServices,
-} from "../../../tests/mocks/services";
+import { createTestServices, type TestServices } from "../../../tests/mocks/services";
 import WithServices from "../../../tests/mocks/WithServices.svelte";
 import type { Keymap as FakeKeymap } from "../../../tests/mocks/obsidian";
 import QueueList from "./QueueList.svelte";
+
+let queue: LibraryStore["queue"];
 
 function episode(title: string, podcastName = "Field Notes"): Episode {
 	return {
@@ -33,7 +31,8 @@ let services: TestServices;
 let dispose = () => {};
 
 beforeEach(() => {
-	({ services, dispose } = createTestServices({ library: pluginLibrary }));
+	({ services, dispose } = createTestServices());
+	({ queue } = services.library);
 });
 
 afterEach(() => {

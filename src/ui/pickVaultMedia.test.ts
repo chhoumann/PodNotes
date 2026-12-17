@@ -12,10 +12,11 @@ function openOver(paths: string[]) {
 	const app = Object.assign(new App(), {
 		vault: { getFiles: () => paths.map((path) => Object.assign(new TFile(), { path })) },
 	});
+	const plugin = { app } as never;
 	const open = vi.spyOn(FuzzySuggestModal.prototype, "open").mockImplementation(() => {});
-	pickVaultMedia(app as never);
+	pickVaultMedia(plugin);
 	const modal = open.mock.contexts[0] as unknown as FuzzySuggestModal<TFile>;
-	return { app, modal };
+	return { plugin, modal };
 }
 
 test("lists the vault's audio and video files, by path", () => {
@@ -28,14 +29,14 @@ test("lists the vault's audio and video files, by path", () => {
 });
 
 test("plays the chosen file as audio or video", () => {
-	const { app, modal } = openOver(["Talks/a.mp3", "Clips/b.mp4"]);
+	const { plugin, modal } = openOver(["Talks/a.mp3", "Clips/b.mp4"]);
 	const [audio, video] = modal.getItems();
 
 	modal.onChooseItem(audio, new MouseEvent("click"));
 	modal.onChooseItem(video, new MouseEvent("click"));
 
 	expect(vi.mocked(playLocalFile).mock.calls).toEqual([
-		[app, audio, "audio"],
-		[app, video, "video"],
+		[plugin, audio, "audio"],
+		[plugin, video, "video"],
 	]);
 });

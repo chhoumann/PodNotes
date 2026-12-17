@@ -1,3 +1,4 @@
+import type { Device } from "src/services/privateFeeds";
 import type { TFile, Vault } from "obsidian";
 import { get } from "svelte/store";
 import type { FeedRepository } from "src/services/FeedRepository";
@@ -60,12 +61,14 @@ export async function loadTranscript(
 	feeds: FeedRepository,
 	episode: Episode,
 	signal: AbortSignal,
+	device: Device,
 	note?: SavedNote,
 ): Promise<ShownTranscript | null> {
 	let feed: Transcript | null;
 	try {
 		const known = cachedTranscript(episode);
-		feed = known === undefined ? await loadFeedTranscript(feeds, episode, signal) : known;
+		feed =
+			known === undefined ? await loadFeedTranscript(feeds, episode, signal, device) : known;
 	} catch (error) {
 		const saved = note && (await readNote(note));
 		if (saved) return { source: "note", transcript: saved };
@@ -94,13 +97,15 @@ async function loadFeedTranscript(
 	feeds: FeedRepository,
 	episode: Episode,
 	signal: AbortSignal,
+	device: Device,
 ): Promise<Transcript | null> {
 	const key = episode.podcastName;
 	const source = await findPublishedTranscript(feeds, episode);
 	const feedFailedBeforeTheEpisode =
 		!source && !feeds.episodeMetadata(key, episode) && get(feeds).get(key)?.error;
 	if (feedFailedBeforeTheEpisode) throw new Error("The feed did not load.");
-	const parsed = source && (await fetchPublishedTranscript(feeds, episode, source, signal));
+	const parsed =
+		source && (await fetchPublishedTranscript(feeds, episode, source, signal, device));
 	const transcript: Transcript | null = !parsed
 		? null
 		: parsed.kind === "timed"

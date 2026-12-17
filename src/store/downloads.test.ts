@@ -2,7 +2,9 @@ import { get } from "svelte/store";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import type { Episode } from "src/types/Episode";
-import { downloadedEpisodes } from "./downloads";
+import { downloadsStore } from "./downloads";
+
+let downloadedEpisodes = downloadsStore();
 
 function makeEpisode(overrides: Partial<Episode> = {}): Episode {
 	return {
@@ -20,7 +22,7 @@ function makeEpisode(overrides: Partial<Episode> = {}): Episode {
 
 describe("downloadedEpisodes.addEpisode basename collision (#LF-06)", () => {
 	beforeEach(() => {
-		downloadedEpisodes.set({});
+		downloadedEpisodes = downloadsStore();
 	});
 
 	it("returns the replaced path when an existing same-key entry has a different filePath", () => {

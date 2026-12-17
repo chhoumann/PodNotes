@@ -1,6 +1,6 @@
 import type { TranscriptLink } from "src/parser/feedDocumentParser";
 import type { FeedKey, FeedRepository } from "src/services/FeedRepository";
-import { withoutPrivateFeedAddresses } from "src/services/privateFeeds";
+import { type Device, withoutPrivateFeedAddresses } from "src/services/privateFeeds";
 import type { Episode } from "src/types/Episode";
 import { NetworkError, fetchTextWithTimeout } from "src/utility/networkRequest";
 import {
@@ -74,6 +74,7 @@ export async function fetchPublishedTranscript(
 	episode: Episode,
 	source: PublishedTranscript,
 	signal: AbortSignal,
+	device: Device,
 ): Promise<ParsedTranscript> {
 	const url = feeds.itemUrl(source.key, source.reference);
 	if (!url) {
@@ -99,7 +100,7 @@ export async function fetchPublishedTranscript(
 	if (!parsed) {
 		throw new PublishedTranscriptError("The published transcript could not be read.");
 	}
-	const [, transcript] = withoutPrivateFeedAddresses([episode, parsed] as const);
+	const [, transcript] = withoutPrivateFeedAddresses([episode, parsed] as const, device);
 	return isCredentialBearingUrl(url)
 		? redactPrivateFeedAddresses(
 				transcript,

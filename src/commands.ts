@@ -1,6 +1,5 @@
 import { Notice } from "obsidian";
 import { get } from "svelte/store";
-import { savedFeeds } from "src/store";
 import createPodcastNote from "src/createPodcastNote";
 import createFeedNote from "src/createFeedNote";
 import { PickerModal, orderFeedsByCurrent } from "src/ui/PickerModal";
@@ -117,8 +116,8 @@ export function registerCommands(plugin: PodNotes): void {
 			// Settle the promise so a failed download surfaces in its own Notice
 			// without leaving an unhandled rejection (DL-01). The notice itself is
 			// the user-facing error; the log aids diagnosis.
-			void downloadEpisodeWithNotice(episode, plugin.settings.download.path).catch((error) =>
-				console.error("PodNotes: download failed", error),
+			void downloadEpisodeWithNotice(plugin, episode, plugin.settings.download.path).catch(
+				(error) => console.error("PodNotes: download failed", error),
 			);
 		},
 	});
@@ -177,13 +176,13 @@ export function registerCommands(plugin: PodNotes): void {
 		checkCallback: (checking) => {
 			const { path, template } = plugin.settings.note;
 			const episode = plugin.api.podcast;
-			const feeds = Object.entries(get(savedFeeds));
+			const feeds = Object.entries(get(plugin.library.savedFeeds));
 			if (checking) {
 				return !!path && !!template && (!!episode || feeds.length > 0);
 			}
 
 			if (episode) {
-				void createPodcastNote(episode);
+				void createPodcastNote(plugin, episode);
 				return;
 			}
 
@@ -204,7 +203,7 @@ export function registerCommands(plugin: PodNotes): void {
 		name: "Create podcast feed note",
 		icon: "file-plus",
 		checkCallback: (checking) => {
-			const feeds = Object.values(get(savedFeeds));
+			const feeds = Object.values(get(plugin.library.savedFeeds));
 			const canCreate =
 				feeds.length > 0 &&
 				!!plugin.settings.feedNote.path &&
@@ -226,7 +225,7 @@ export function registerCommands(plugin: PodNotes): void {
 				(feed) => feed.title,
 				"Select a podcast to create or open its note",
 				(feed) => {
-					void createFeedNote(feed);
+					void createFeedNote(plugin, feed);
 				},
 			).open();
 		},
@@ -241,7 +240,7 @@ export function registerCommands(plugin: PodNotes): void {
 				return !!plugin.api.podcast;
 			}
 
-			void getUniversalPodcastLink(plugin.api);
+			void getUniversalPodcastLink(plugin.api, get(plugin.library.savedFeeds));
 		},
 	});
 
@@ -357,7 +356,7 @@ async function pickEpisodeForNote(plugin: PodNotes, key: string, title: string):
 		(episode) => episode.title,
 		"Select an episode",
 		(episode) => {
-			void createPodcastNote(episode);
+			void createPodcastNote(plugin, episode);
 		},
 	).open();
 }

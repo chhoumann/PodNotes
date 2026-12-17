@@ -4,26 +4,14 @@ import { get } from "svelte/store";
 import { fireEvent, screen } from "@testing-library/svelte";
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
-import {
-	downloadedEpisodes,
-	favorites,
-	playedEpisodes,
-	playlists,
-	plugin,
-	queue,
-	savedFeeds,
-} from "src/store";
+import { type LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { Playlist } from "src/types/Playlist";
 import { FeedRepository } from "src/services/FeedRepository";
 import { isPrivateFeedPlaceholder, privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { feedDocument, MemoryStorage } from "../../../tests/mocks/feeds";
 import type { Menu as FakeMenu } from "../../../tests/mocks/obsidian";
-import {
-	createTestServices,
-	pluginLibrary,
-	type TestServices,
-} from "../../../tests/mocks/services";
+import { createTestServices, type TestServices } from "../../../tests/mocks/services";
 import {
 	anchorOf,
 	episodeMenu,
@@ -37,6 +25,13 @@ import {
 	type MenuAnchor,
 	type MenuEntry,
 } from "./menus";
+
+let downloadedEpisodes: LibraryStore["downloadedEpisodes"];
+let favorites: LibraryStore["favorites"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let playlists: LibraryStore["playlists"];
+let queue: LibraryStore["queue"];
+let savedFeeds: LibraryStore["savedFeeds"];
 
 const episode: Episode = {
 	title: "Episode",
@@ -61,7 +56,9 @@ const playlist = (name: string, episodes: Episode[] = []): Playlist => ({
 });
 
 beforeEach(() => {
-	({ services, dispose } = createTestServices({ library: pluginLibrary }));
+	({ services, dispose } = createTestServices());
+	({ downloadedEpisodes, favorites, playedEpisodes, playlists, queue, savedFeeds } =
+		services.library);
 	queue.set(structuredClone(DEFAULT_SETTINGS.queue));
 	favorites.set(structuredClone(DEFAULT_SETTINGS.favorites));
 	playlists.set({});
@@ -72,7 +69,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	dispose();
-	plugin.set(undefined as never);
 	vi.restoreAllMocks();
 });
 
@@ -274,13 +270,7 @@ describe("an episode's menu", () => {
 
 	test("Create note says what is missing when no note template is set", () => {
 		const notice = vi.spyOn(obsidian, "Notice");
-		plugin.update(
-			(current) =>
-				({
-					...current,
-					settings: { ...DEFAULT_SETTINGS, note: { path: "", template: "" } },
-				}) as never,
-		);
+		Object.assign(get(services.library.settings).note, { path: "", template: "" });
 
 		choose(menu(), "Create note");
 
@@ -363,8 +353,6 @@ describe("a podcast's menu", () => {
 
 	beforeEach(() => {
 		savedFeeds.set({ Show: feed, Other: { ...feed, title: "Other", url: "https://o.test/" } });
-		Object.assign(services.app, { vault: { getFileByPath: () => null } });
-		plugin.update((current) => ({ ...current, app: services.app }) as never);
 	});
 
 	test("offers the podcast note, its public address and removal", () => {
@@ -434,9 +422,9 @@ describe("a podcast's menu, by how its feed loaded", () => {
 			storage: new MemoryStorage(),
 			now: Date.now,
 		});
-		({ services, dispose } = createTestServices({ library: pluginLibrary, feeds }));
-		Object.assign(services.app, { vault: { getFileByPath: () => null } });
-		plugin.update((current) => ({ ...current, app: services.app }) as never);
+		({ services, dispose } = createTestServices({ feeds }));
+		({ downloadedEpisodes, favorites, playedEpisodes, playlists, queue, savedFeeds } =
+			services.library);
 		savedFeeds.set({
 			Up: { title: "Up", url: "https://up.test/feed.xml", artworkUrl: "" },
 			Down: { title: "Down", url: "https://down.test/feed.xml", artworkUrl: "" },

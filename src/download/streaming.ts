@@ -1,5 +1,4 @@
-import { get } from "svelte/store";
-import { plugin } from "../store";
+import type { DataAdapter } from "obsidian";
 import { assertFetchableUrl } from "../utility/assertFetchableUrl";
 import { enforceMaxPathLength } from "../utility/enforceMaxPathLength";
 import { NetworkError, requestWithTimeout } from "../utility/networkRequest";
@@ -51,10 +50,6 @@ export interface RangeProbe {
 	contentType: string;
 	supportsRange: boolean;
 	totalSize: number | null;
-}
-
-function downloadAdapter() {
-	return get(plugin).app.vault.adapter;
 }
 
 function readHeader(headers: Record<string, string> | undefined, name: string): string | undefined {
@@ -140,6 +135,7 @@ export async function probeAndFetchFirstChunk(
 // `destPath` is the temp path (see partialPathFor); the caller moves the result
 // into the final vault path once it is complete and size-verified.
 export async function writeStreamedFile(
+	adapter: DataAdapter,
 	url: string,
 	destPath: string,
 	probe: RangeProbe,
@@ -148,7 +144,6 @@ export async function writeStreamedFile(
 	maxSize: number = MAX_DOWNLOAD_SIZE,
 ): Promise<number> {
 	assertFetchableUrl(url);
-	const adapter = downloadAdapter();
 
 	if (probe.firstChunk.byteLength > maxSize) {
 		throw tooLargeError(maxSize);
@@ -247,8 +242,12 @@ export function isPartialPath(path: string): boolean {
 // file, an in-place metadata move that buffers zero bytes — preserving #113's
 // memory win. (We never finalize by reading the temp back into memory and
 // re-writing it: that whole-file buffer is exactly the #113 OOM this path avoids.)
-export async function moveIntoPlace(tmpPath: string, filePath: string): Promise<void> {
-	await downloadAdapter().rename(tmpPath, filePath);
+export async function moveIntoPlace(
+	adapter: DataAdapter,
+	tmpPath: string,
+	filePath: string,
+): Promise<void> {
+	await adapter.rename(tmpPath, filePath);
 }
 
 // Remove temp partials orphaned in `folder` by a previous download that was hard-
@@ -258,10 +257,10 @@ export async function moveIntoPlace(tmpPath: string, filePath: string): Promise<
 // are unique per attempt, so a live temp would otherwise look like an orphan).
 // Best-effort: a listing failure must never block a download.
 export async function sweepStalePartials(
+	adapter: DataAdapter,
 	folder: string,
 	isActive: (path: string) => boolean,
 ): Promise<void> {
-	const adapter = downloadAdapter();
 	try {
 		const listing = await adapter.list(folder);
 		for (const entry of listing.files) {

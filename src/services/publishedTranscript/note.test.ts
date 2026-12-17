@@ -6,7 +6,13 @@ import { TRANSCRIPT_PARAGRAPH_LIMITS, type TranscriptParagraphLength } from "src
 import { lineAt } from "src/ui/PodcastView/transcript";
 import { parseTranscriptNote } from "./note";
 import { type NonEmpty, type TranscriptCue } from "./parse";
-import { groupCues, renderTranscriptBody, timestampStyle } from "./render";
+import { groupCues, renderTranscriptBody as render, timestampStyle } from "./render";
+import { NO_DEVICE } from "../../../tests/mocks/services";
+
+const renderTranscriptBody = (
+	transcript: Parameters<typeof render>[0],
+	options: Omit<Parameters<typeof render>[1], "device">,
+) => render(transcript, { ...options, device: NO_DEVICE });
 
 const episode: Episode = {
 	title: "Pilot",
@@ -50,7 +56,12 @@ function savedNote(
 			paragraphLength,
 		},
 	);
-	const note = TranscriptTemplateEngine(DEFAULT_SETTINGS.transcript.template, played, body).text;
+	const note = TranscriptTemplateEngine(
+		DEFAULT_SETTINGS.transcript.template,
+		played,
+		body,
+		NO_DEVICE,
+	).text;
 	return `---\ntags: [podcast]\nreviewed: 12:34\n---\n${note}`;
 }
 

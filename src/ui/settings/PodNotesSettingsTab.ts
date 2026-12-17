@@ -25,17 +25,7 @@ import {
 	type Rendered,
 	TimestampTemplateEngine,
 } from "../../TemplateEngine";
-import {
-	episodeListLimit,
-	favorites,
-	hidePlayedEpisodes,
-	playedEpisodes,
-	playlists,
-	plugin,
-	queue,
-	sanitizeEpisodeListLimit,
-	savedFeeds,
-} from "src/store/index";
+import { sanitizeEpisodeListLimit } from "src/store";
 import { DEFAULT_SETTINGS, MAX_EPISODE_LIST_LIMIT } from "src/constants";
 import type { Episode } from "src/types/Episode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
@@ -47,7 +37,7 @@ import { exportOPML, importOPML } from "src/opml";
 import { jsonValuesEqual, threeWayMergeSettings } from "src/persistence/merge";
 import { isOption } from "src/persistence/codecUtils";
 import { decodePodNotesData, PODNOTES_DATA_SCHEMA_VERSION } from "src/persistence/podNotesData";
-import { privateFeedAddresses, protectPrivateFeeds } from "src/services/privateFeeds";
+import { type Device, privateFeedAddresses, protectPrivateFeeds } from "src/services/privateFeeds";
 import {
 	catalogs,
 	offeredModels,
@@ -68,7 +58,6 @@ import {
 	type CredentialSettingsKey,
 	type CredentialValues,
 } from "src/types/Credentials";
-import { trackImportChanges } from "src/store/persistence";
 import { PLAYBACK_RATES } from "src/utility/playbackRate";
 
 type SettingsControl =
@@ -154,9 +143,14 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 
 	override getSettingDefinitions(): SettingDefinitionGroup[] {
 		const pathPreview =
-			(engine: (template: string, episode: Episode) => Rendered, suffix = "") =>
+			(
+				engine: (template: string, episode: Episode, device: Device) => Rendered,
+				suffix = "",
+			) =>
 			(value: string, setting: Setting) =>
-				setting.setDesc(engine(value, this.demoEpisode()).text + suffix);
+				setting.setDesc(
+					engine(value, this.demoEpisode(), this.plugin.device()).text + suffix,
+				);
 
 		return [
 			group("Playback", [
@@ -234,7 +228,10 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				this.textRow("Podcast note path", {
 					...this.text((settings) => settings.feedNote, "path"),
 					preview: (value, setting) =>
-						setting.setDesc(FeedFilePathTemplateEngine(value, this.demoFeed()).text),
+						setting.setDesc(
+							FeedFilePathTemplateEngine(value, this.demoFeed(), this.plugin.device())
+								.text,
+						),
 				}),
 				this.textRow("Podcast note template", {
 					...this.text((settings) => settings.feedNote, "template"),
@@ -317,14 +314,14 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 			]),
 			group("Library", [
 				this.importRow("Import OPML", () =>
-					pickFile(".opml", importOPML, {
+					pickFile(".opml", (opml) => importOPML(this.plugin, opml), {
 						tooLargeMessage: "That file is too large to be an OPML file.",
 					}),
 				),
 				this.exportRow("Export OPML", "PodNotes_Export.opml", (fileName) => {
-					const feeds = Object.values(get(savedFeeds));
+					const feeds = Object.values(get(this.plugin.library.savedFeeds));
 					if (feeds.length === 0) new Notice("No podcasts to export.");
-					else void exportOPML(this.app, feeds, fileName);
+					else void exportOPML(this.app, this.plugin.feedUrls, feeds, fileName);
 				}),
 				this.textRow("Latest episodes per podcast", {
 					kind: "number",
@@ -336,7 +333,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 						if (value.trim() === "" || !Number.isFinite(Number(value))) return;
 						const limit = sanitizeEpisodeListLimit(value);
 						this.plugin.settings.episodeListLimit = limit;
-						episodeListLimit.set(limit);
+						this.plugin.library.episodeListLimit.set(limit);
 					},
 				}),
 			]),
@@ -375,7 +372,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 	}
 
 	private changed(): void {
-		plugin.set(this.plugin);
+		this.plugin.library.settingsChanged();
 		void this.plugin.saveSettings();
 	}
 
@@ -424,7 +421,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 	private follow(
 		setting: Setting,
 		show: (settings: IPodNotesSettings) => void,
-		store: Readable<unknown> = plugin,
+		store: Readable<unknown> = this.plugin.library.settings,
 	): () => void {
 		const { win } = setting.settingEl;
 		const unsubscribe = store.subscribe(() => show(this.plugin.settings));
@@ -828,7 +825,11 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		setting.descEl.empty();
 		void MarkdownRenderer.render(
 			this.app,
-			TimestampTemplateEngine(template).text,
+			TimestampTemplateEngine(template, {
+				device: this.plugin.device(),
+				api: this.plugin.api,
+				offset: this.plugin.settings.timestamp.offset ?? 0,
+			}).text,
 			setting.descEl,
 			"",
 			new Component(),
@@ -854,7 +855,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 
 	private demoFeed(): PodcastFeed {
 		return (
-			Object.values(get(savedFeeds))[0] ?? {
+			Object.values(get(this.plugin.library.savedFeeds))[0] ?? {
 				title: "Demo Podcast",
 				url: "https://example.com/feed.xml",
 				artworkUrl: "https://example.com/artwork.jpg",
@@ -985,7 +986,10 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 		}
 		const progress = merged.playedEpisodes;
 		const candidate = structuredClone(merged);
-		const stopTracking = trackImportChanges(previous, () => this.plugin.publishingSettings);
+		const stopTracking = this.plugin.library.trackImportChanges(
+			previous,
+			() => this.plugin.publishingSettings,
+		);
 		let applying = false;
 		this.plugin.settings = merged;
 		try {
@@ -996,7 +1000,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 			}
 			applying = true;
 			// Keep positions the player saved while the first write was pending.
-			this.applyToStores({ ...progress, ...get(playedEpisodes) });
+			this.applyToStores({ ...progress, ...get(this.plugin.library.playedEpisodes) });
 			// Store setters can canonicalize or deduplicate their slices.
 			await this.plugin.saveSettingsStrict();
 		} catch (error) {
@@ -1032,19 +1036,13 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 			console.error("PodNotes: failed to persist imported settings", error);
 			return false;
 		}
-		plugin.set(this.plugin);
+		this.plugin.library.settingsChanged();
 		return true;
 	}
 
 	private applyToStores(progress: IPodNotesSettings["playedEpisodes"]): void {
 		const { settings, player } = this.plugin;
-		savedFeeds.set(settings.savedFeeds);
-		playlists.set(settings.playlists);
-		favorites.set(settings.favorites);
-		queue.set(settings.queue);
-		playedEpisodes.set(progress);
-		hidePlayedEpisodes.set(settings.hidePlayedEpisodes);
-		episodeListLimit.set(settings.episodeListLimit);
+		this.plugin.library.load(settings, progress);
 		if (get(player.state).volume !== settings.defaultVolume)
 			player.setVolume(settings.defaultVolume);
 	}
@@ -1080,7 +1078,7 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				control.disabled = wasDisabled;
 			}
 			this.settingsControlDisabledStates.clear();
-			plugin.set(this.plugin);
+			this.plugin.library.settingsChanged();
 		};
 	}
 

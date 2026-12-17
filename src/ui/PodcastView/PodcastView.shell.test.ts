@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
 import type { ParsedFeedEpisodes } from "src/parser/feedDocumentParser";
 import { FeedRepository } from "src/services/FeedRepository";
-import { favorites, localFiles, playedEpisodes, playlists, queue, savedFeeds } from "src/store";
+import type { LibraryStore } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { LocalEpisode } from "src/types/LocalEpisode";
 import type { Playlist } from "src/types/Playlist";
@@ -15,13 +15,7 @@ import {
 	installResizeObserver,
 	type FakeResizeObservers,
 } from "../../../tests/mocks/resizeObserver";
-import {
-	activateLeaf,
-	createTestServices,
-	pluginLibrary,
-	type TestLibrary,
-	type TestServices,
-} from "../../../tests/mocks/services";
+import { activateLeaf, createTestServices, type TestServices } from "../../../tests/mocks/services";
 import type { FakeDocument } from "../../../tests/mocks/fakeMedia";
 import { feedDocument, MemoryStorage } from "../../../tests/mocks/feeds";
 import type { Keymap as FakeKeymap } from "../../../tests/mocks/obsidian";
@@ -58,12 +52,6 @@ beforeEach(() => {
 afterEach(() => {
 	widths.uninstall();
 	dispose();
-	savedFeeds.set({});
-	localFiles.set(structuredClone(DEFAULT_SETTINGS.localFiles));
-	queue.set(structuredClone(DEFAULT_SETTINGS.queue));
-	favorites.set(structuredClone(DEFAULT_SETTINGS.favorites));
-	playlists.set({});
-	playedEpisodes.set({});
 	vi.restoreAllMocks();
 });
 
@@ -176,7 +164,7 @@ describe("library", () => {
 		const { library } = services;
 		library.queue.update((list) => ({ ...list, episodes: [episode, walk] }));
 		library.playlists.set({ Walks: playlist("Walks", [walk]) });
-		library.localFiles.update((list) => ({ ...list, episodes: [walk] }));
+		library.downloadedEpisodes.addEpisode(walk, "Walks/walk.mp3", 1);
 		library.playedEpisodes.set({
 			[`${feed.title}::${walk.title}`]: {
 				title: walk.title,
@@ -217,31 +205,6 @@ describe("library", () => {
 		await fireEvent.click(button("Refresh all feeds"));
 
 		expect(loads.at(-1)).toEqual([[feed.title], "network"]);
-	});
-
-	test("is not the plugin's stores", async () => {
-		const other = { ...feed, title: "Other Podcast" };
-		savedFeeds.set({ [other.title]: other });
-		queue.add(walk);
-		playlists.set({ Runs: playlist("Runs", [walk]) });
-		localFiles.set({ ...structuredClone(DEFAULT_SETTINGS.localFiles), episodes: [walk] });
-		playedEpisodes.markAsPlayed(walk);
-		renderView(820);
-		await tick();
-
-		expect(screen.getByRole("button", { name: feed.title })).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: other.title })).toBeNull();
-		expect([/^Queue/, /^Playlists/, /^Local files/, /^Played/].map(flair)).toEqual([
-			undefined,
-			"1",
-			undefined,
-			undefined,
-		]);
-		await fireEvent.click(button(/^Queue/));
-		expect(screen.queryByText(walk.title)).toBeNull();
-		await fireEvent.click(button(/^Playlists/));
-		expect(button(/^Favorites/)).toBeInTheDocument();
-		expect(screen.queryByRole("button", { name: /^Runs/ })).toBeNull();
 	});
 });
 
@@ -286,9 +249,9 @@ describe("list pages", () => {
 
 	test("a playlist of the user's deletes from its head and leaves for Playlists; Favorites has no menu", async () => {
 		dispose();
-		({ services, doc, dispose } = createTestServices({ library: pluginLibrary }));
-		savedFeeds.set({ [feed.title]: feed });
-		playlists.set({
+		({ services, doc, dispose } = createTestServices());
+		services.library.savedFeeds.set({ [feed.title]: feed });
+		services.library.playlists.set({
 			Walks: { ...structuredClone(DEFAULT_SETTINGS.favorites), name: "Walks", episodes: [] },
 		});
 		services.navigation.replace({ kind: "playlist", name: "Favorites" });
@@ -304,28 +267,18 @@ describe("list pages", () => {
 		await tick();
 
 		expect(services.navigation.current.page).toEqual({ kind: "playlists" });
-		expect(get(playlists)).toEqual({});
+		expect(get(services.library.playlists)).toEqual({});
 		expect(button(/^Favorites/)).toBeInTheDocument();
 	});
 
 	test("Local files' head adds a vault file through the media picker", async () => {
-		const open = vi
-			.spyOn(obsidian.FuzzySuggestModal.prototype, "open")
-			.mockImplementation(() => {});
-		Object.assign(services.app, {
-			vault: {
-				getFiles: () => [Object.assign(new obsidian.TFile(), { path: "Talks/a.mp3" })],
-			},
-		});
 		services.navigation.replace({ kind: "local" });
 		renderView(320);
 		await tick();
 
 		await fireEvent.click(button("Add a vault file"));
 
-		const picker = open.mock
-			.contexts[0] as unknown as obsidian.FuzzySuggestModal<obsidian.TFile>;
-		expect(picker.getItems().map((file) => picker.getItemText(file))).toEqual(["Talks/a.mp3"]);
+		expect(services.pickVaultMedia).toHaveBeenCalledOnce();
 	});
 
 	test("Latest's head refreshes every podcast", async () => {
@@ -511,26 +464,27 @@ describe("first run", () => {
 
 	const withEpisode = (list: Playlist) => ({ ...list, episodes: [episode] });
 	test.each([
-		["a queued episode", (library: TestLibrary) => library.queue.update(withEpisode)],
-		["a favorite", (library: TestLibrary) => library.favorites.update(withEpisode)],
+		["a queued episode", (library: LibraryStore) => library.queue.update(withEpisode)],
+		["a favorite", (library: LibraryStore) => library.favorites.update(withEpisode)],
 		[
 			"a local file",
-			(library: TestLibrary) =>
-				library.localFiles.update((list) => ({
-					...list,
-					episodes: [{ ...episode, podcastName: "local file" }],
-				})),
+			(library: LibraryStore) =>
+				library.downloadedEpisodes.addEpisode(
+					{ ...episode, podcastName: "local file" },
+					"Media/episode.mp3",
+					1,
+				),
 		],
 		[
 			"a custom playlist",
-			(library: TestLibrary) =>
+			(library: LibraryStore) =>
 				library.playlists.set({
 					Walks: { ...structuredClone(DEFAULT_SETTINGS.favorites), name: "Walks" },
 				}),
 		],
 		[
 			"a finished episode",
-			(library: TestLibrary) =>
+			(library: LibraryStore) =>
 				library.playedEpisodes.set({
 					[`${feed.title}::${episode.title}`]: {
 						title: episode.title,

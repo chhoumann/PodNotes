@@ -1,15 +1,7 @@
 import { Notice, type App } from "obsidian";
 import { get, type Readable } from "svelte/store";
 import { PLAYED_SETTINGS } from "src/constants";
-import {
-	favorites,
-	localFiles,
-	playedEpisodes,
-	playlists,
-	queue,
-	savedFeeds,
-	type QueuePlacement,
-} from "src/store";
+import type { LibraryStore, QueuePlacement } from "src/store";
 import type { Episode } from "src/types/Episode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import { askText } from "src/ui/TextPrompt";
@@ -109,15 +101,18 @@ function withMember(episodes: Episode[], episode: Episode, member: boolean): Epi
 
 export function createLibraryActions({
 	app,
+	library,
 	feeds,
 	feedUrls,
 	online,
 }: {
 	app: App;
+	library: LibraryStore;
 	feeds: FeedRepository;
 	feedUrls: FeedUrlRepository;
 	online: Readable<boolean>;
 }): LibraryActions {
+	const { savedFeeds, queue, favorites, playlists, playedEpisodes, localFiles } = library;
 	const savedKey = (saved: Record<FeedKey, PodcastFeed>, url: string) =>
 		findSavedFeed(saved, url, feedUrls);
 

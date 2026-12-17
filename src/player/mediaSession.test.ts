@@ -4,11 +4,17 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { API } from "src/API/API";
 import { DEFAULT_SETTINGS } from "src/constants";
-import { downloadedEpisodes, playedEpisodes, plugin, queue } from "src/store";
+import type { LibraryStore } from "src/store";
 import type { Chapter } from "src/types/Chapter";
 import type { Episode } from "src/types/Episode";
 import { getEpisodeKey } from "src/utility/episodeKey";
 import { FakeDocument, type FakeMedia } from "../../tests/mocks/fakeMedia";
+import { createTestLibrary, NO_DEVICE } from "../../tests/mocks/services";
+
+// A library per test, which the test may seed before it sets the player up.
+let library: LibraryStore;
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let queue: LibraryStore["queue"];
 import { bindMediaSession, chapterStart } from "./mediaSession";
 import { PlayerController } from "./PlayerController";
 
@@ -91,12 +97,12 @@ function setup({
 	const host = {
 		settings: structuredClone(DEFAULT_SETTINGS),
 		app: { vault: { getFileByPath: () => null } as unknown as Vault },
+		library,
 		checkpoint: (update: () => void) => update(),
 		saveSettings: vi.fn(() => Promise.resolve()),
 	};
 	const player = new PlayerController(doc.asPlayerDocument(), host);
-	plugin.set({ ...host, player } as never);
-	const api = new API();
+	const api = new API({ ...host, player, device: () => NO_DEVICE } as never);
 	const capture = vi.fn();
 	const unbind = bindMediaSession(player, {
 		mediaSession: (mediaSession ?? undefined) as unknown as MediaSession | undefined,
@@ -139,9 +145,8 @@ const unbinds: Array<() => void> = [];
 
 beforeEach(() => {
 	FakeMetadata.built = 0;
-	playedEpisodes.set({});
-	downloadedEpisodes.set({});
-	queue.set({ ...structuredClone(DEFAULT_SETTINGS.queue), episodes: [] });
+	({ library } = createTestLibrary());
+	({ playedEpisodes, queue } = library);
 });
 
 afterEach(() => {

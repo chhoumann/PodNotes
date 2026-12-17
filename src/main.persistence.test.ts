@@ -13,9 +13,8 @@ import * as persistenceMerge from "./persistence/merge";
 import { encodePodNotesData } from "./persistence/podNotesData";
 import * as podNotesData from "./persistence/podNotesData";
 import { PlayerController } from "./player/PlayerController";
-import { downloadedEpisodes, localFiles, playedEpisodes, plugin as pluginStore } from "./store";
-import { bindStoresToSettings } from "./store/persistence";
 import { CredentialRepository } from "./services/CredentialRepository";
+import { FeedUrlRepository } from "./services/FeedUrlRepository";
 import {
 	needsPrivateFeedAddress,
 	resolveFeedUrl,
@@ -1035,9 +1034,11 @@ describe("PodNotes persistence integration", () => {
 		const episode = fromFeed("PRIV2 Episode", "priv2-episode");
 
 		await plugin.loadSettings();
+		// As onload does: the writer, then the library from the loaded settings.
+		plugin.library = undefined as never;
 		attachDataFileWriter(plugin);
-		(plugin as unknown as { setCollectionStores(): void }).setCollectionStores();
-		onTestFinished(bindStoresToSettings(plugin));
+		onTestFinished(() => plugin.library.dispose());
+		const { playedEpisodes } = plugin.library;
 
 		expect(playedEpisodes.get(episode)).toEqual(
 			released.playedEpisodes["PRIV2 Both::PRIV2 Episode"],
@@ -1630,8 +1631,8 @@ describe("PodNotes persistence integration", () => {
 					finished: false,
 				},
 			};
+			plugin.library.load(plugin.settings);
 			attachDataFileWriter(plugin);
-			(plugin as unknown as { setCollectionStores(): void }).setCollectionStores();
 			const doc = new FakeDocument();
 			plugin.player = new PlayerController(doc.asPlayerDocument(), plugin);
 			plugin.player.restore(plugin.settings.currentEpisode);
@@ -1693,9 +1694,9 @@ describe("PodNotes persistence integration", () => {
 			Object.assign(plugin.app.vault.adapter, {
 				read: vi.fn(async () => dataFileText(disk)),
 			});
+			plugin.library = undefined as never;
 			attachDataFileWriter(plugin);
-			(plugin as unknown as { setCollectionStores(): void }).setCollectionStores();
-			onTestFinished(bindStoresToSettings(plugin));
+			onTestFinished(() => plugin.library.dispose());
 			const doc = new FakeDocument();
 			plugin.player = new PlayerController(doc.asPlayerDocument(), plugin);
 			onTestFinished(() => plugin.player.dispose());
@@ -1864,13 +1865,8 @@ describe("PodNotes persistence integration", () => {
 		const plugin = makePlugin();
 		plugin.settings.downloadedEpisodes = { Pod: [download("U", "P0", 1)] };
 		plugin.settings.localFiles.episodes = [download("U", "P0", 1)];
+		plugin.library.load(plugin.settings);
 		attachDataFileWriter(plugin);
-		localFiles.set(plugin.settings.localFiles);
-		downloadedEpisodes.set(plugin.settings.downloadedEpisodes);
-		const unbind = bindStoresToSettings(plugin);
-		const unmirror = downloadedEpisodes.subscribe((downloaded) =>
-			localFiles.syncWithDownloaded(downloaded),
-		);
 		try {
 			// Another device replaced the download; its Local Files entry did not follow.
 			const synced = JSON.parse(JSON.stringify(encodePodNotesData(plugin.settings)));
@@ -1881,19 +1877,12 @@ describe("PodNotes persistence integration", () => {
 
 			expect(plugin.settings.localFiles.episodes).toEqual([download("V", "P2", 3)]);
 		} finally {
-			unbind();
-			unmirror();
+			plugin.library.dispose();
 		}
 	});
 
 	it("keeps fields this version does not know on Local Files when a synced download arrives", async () => {
 		const plugin = makePlugin();
-		localFiles.set(plugin.settings.localFiles);
-		downloadedEpisodes.set(plugin.settings.downloadedEpisodes);
-		const unbind = bindStoresToSettings(plugin);
-		const unmirror = downloadedEpisodes.subscribe((downloaded) =>
-			localFiles.syncWithDownloaded(downloaded),
-		);
 		try {
 			const download = {
 				title: "Ep",
@@ -1915,8 +1904,7 @@ describe("PodNotes persistence integration", () => {
 			expect(plugin.settings.localFiles).toMatchObject({ futureField: "kept" });
 			expect(plugin.settings.localFiles.episodes).toHaveLength(1);
 		} finally {
-			unbind();
-			unmirror();
+			plugin.library.dispose();
 		}
 	});
 
@@ -2597,8 +2585,11 @@ describe("the auto-queue preference", () => {
 		const saveData = vi.fn().mockResolvedValue(undefined);
 		const plugin = makePlugin(saveData);
 		const seen: boolean[] = [];
-		pluginStore.set(undefined as never);
-		const stop = pluginStore.subscribe((host) => host && seen.push(host.settings.autoQueue));
+		let initial = true;
+		const stop = plugin.library.settings.subscribe(({ autoQueue }) => {
+			if (!initial) seen.push(autoQueue);
+			initial = false;
+		});
 
 		plugin.setAutoQueue(false);
 		plugin.setAutoQueue(false);
@@ -2609,5 +2600,38 @@ describe("the auto-queue preference", () => {
 		expect(
 			saveData.mock.calls.map(([data]) => (data as { autoQueue: boolean }).autoQueue),
 		).toEqual([false]);
+	});
+});
+
+describe("the device notes and links are written for", () => {
+	it("names each saved private feed's address here by its placeholder, and finds the registered local copies", () => {
+		const plugin = makePlugin();
+		const feedUrls = new FeedUrlRepository(memorySecretStorage().storage);
+		const address = "https://patron.example.com/feed.xml?auth=DEVICE_SENTINEL";
+		plugin.feedUrls = feedUrls;
+		plugin.library.savedFeeds.set({
+			Paid: {
+				title: "Paid",
+				url: privateFeedUrls.privateFeedPlaceholder("Paid"),
+				urlSecretId: feedUrls.store(address),
+				artworkUrl: "",
+			},
+		});
+		const kept: Episode = {
+			title: "Kept",
+			podcastName: "Paid",
+			streamUrl: "https://patron.example.com/kept.mp3",
+			url: "",
+			description: "",
+			content: "",
+		};
+		plugin.library.downloadedEpisodes.addEpisode(kept, "Paid/Kept.mp3", 1);
+
+		const device = plugin.device();
+
+		expect([...device.privateAddresses]).toEqual([
+			[address, privateFeedUrls.privateFeedPlaceholder("Paid")],
+		]);
+		expect(device.downloaded(kept)?.filePath).toBe("Paid/Kept.mp3");
 	});
 });

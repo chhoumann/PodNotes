@@ -4,12 +4,13 @@ import * as obsidian from "obsidian";
 import { get, writable } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DEFAULT_SETTINGS } from "src/constants";
-import { playlists, queue, savedFeeds } from "src/store";
+import type { LibraryStore } from "src/store";
 import type { Playlist } from "src/types/Playlist";
 import type { Episode } from "src/types/Episode";
 import { fetchTextWithTimeout } from "src/utility/networkRequest";
 import { isPrivateFeedPlaceholder, privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { deferred, MemoryStorage } from "../../tests/mocks/feeds";
+import { createTestLibrary } from "../../tests/mocks/services";
 import { FeedRepository, loadFeed } from "./FeedRepository";
 import { FeedUrlRepository } from "./FeedUrlRepository";
 import { createLibraryActions } from "./library";
@@ -24,6 +25,10 @@ const fetchTextMock = vi.mocked(fetchTextWithTimeout);
 const PRIVATE_URL = "https://www.patreon.com/rss/show?auth=se-cret";
 
 const online = writable(true);
+let library: LibraryStore;
+let playlists: LibraryStore["playlists"];
+let queue: LibraryStore["queue"];
+let savedFeeds: LibraryStore["savedFeeds"];
 
 function actionsOn(secrets: obsidian.SecretStorage) {
 	const feedUrls = new FeedUrlRepository(secrets);
@@ -34,7 +39,13 @@ function actionsOn(secrets: obsidian.SecretStorage) {
 		now: Date.now,
 	});
 	return {
-		actions: createLibraryActions({ app: new obsidian.App(), feeds, feedUrls, online }),
+		actions: createLibraryActions({
+			app: new obsidian.App(),
+			library,
+			feeds,
+			feedUrls,
+			online,
+		}),
 		feedUrls,
 	};
 }
@@ -63,15 +74,13 @@ async function enterAddress(setting: Promise<void>, address: string) {
 
 beforeEach(() => {
 	online.set(true);
-	savedFeeds.set({});
+	({ library } = createTestLibrary());
+	({ playlists, queue, savedFeeds } = library);
 	fetchTextMock.mockReset();
 	fetchTextMock.mockResolvedValue("<rss><channel><title>Private Show</title></channel></rss>");
 });
 
 afterEach(() => {
-	savedFeeds.set({});
-	queue.set(structuredClone(DEFAULT_SETTINGS.queue));
-	playlists.set({});
 	vi.restoreAllMocks();
 });
 

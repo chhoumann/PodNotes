@@ -1,7 +1,9 @@
 import { vaultFile } from "src/utility/vaultFile";
 import { Notice, type ObsidianProtocolData, type TFile } from "obsidian";
 import { get } from "svelte/store";
-import { localFiles, plugin, savedFeeds } from "./store";
+import type PodNotes from "./main";
+import { findLocalEpisode } from "./store";
+import type { Playlist } from "./types/Playlist";
 import type { Episode } from "./types/Episode";
 import type { LocalEpisode } from "./types/LocalEpisode";
 import { isFetchableUrl } from "./utility/assertFetchableUrl";
@@ -50,18 +52,16 @@ function findEpisodeByCandidates(
 	return findUniqueTitleMatch(nameCandidates, episodes, (episode) => episode.title, 1);
 }
 
-function findLocalEpisodeByCandidates(nameCandidates: string[]): Episode | undefined {
+function findLocalEpisodeByCandidates(
+	localFiles: Playlist,
+	nameCandidates: string[],
+): Episode | undefined {
 	for (const name of nameCandidates) {
-		const episode = localFiles.getLocalEpisode(name);
+		const episode = findLocalEpisode(localFiles, name);
 		if (episode) return episode;
 	}
 
-	return findUniqueTitleMatch(
-		nameCandidates,
-		get(localFiles).episodes,
-		(episode) => episode.title,
-		1,
-	);
+	return findUniqueTitleMatch(nameCandidates, localFiles.episodes, (episode) => episode.title, 1);
 }
 
 function filesNamedLike(
@@ -90,7 +90,14 @@ function parseSeconds(value: string): number {
 // link acts after loading only if no newer link that fetched or played has arrived since.
 let latestRequest = 0;
 
+/** What a link reads and plays with. */
+export type URIHost = Pick<
+	PodNotes,
+	"app" | "feedUrls" | "feeds" | "player" | "library" | "device"
+>;
+
 export default async function podNotesURIHandler(
+	plugin: URIHost,
 	{ url: linkUrl, episodeName, guid, time, endTime, end, to }: PodNotesProtocolData,
 	revealPlayer?: RevealPodNotesPlayer,
 ) {
@@ -125,7 +132,8 @@ export default async function podNotesURIHandler(
 	if (requestedEndTime === null) return;
 
 	const nameCandidates = candidateValues(episodeName);
-	const { app, feedUrls, feeds, player } = get(plugin);
+	const { app, feedUrls, feeds, player } = plugin;
+	const { savedFeeds, localFiles } = plugin.library;
 	const playOptions = hasExplicitTime ? { time: requestedTime, endTime: requestedEndTime } : {};
 	const loaded = get(player.state).episode;
 	// A link carrying a saved private feed's secret URL opens as the feed's placeholder
@@ -139,7 +147,7 @@ export default async function podNotesURIHandler(
 		.find((file) => file !== null);
 	// A link to the loaded episode names its feed, or its file for a local file, so a
 	// same-titled episode of another show is not taken for it.
-	const loadedLinkTarget = loaded && episodeLinkTarget(loaded);
+	const loadedLinkTarget = loaded && episodeLinkTarget(loaded, plugin.device());
 	// Membership (not ordered selection) is correct here: there is only one loaded episode, and
 	// keeping the legacy candidate lets a legacy '+'-as-space link to the loaded episode resume
 	// without a feed round-trip. The only cost is a rare false-positive - a current-format link to
@@ -176,7 +184,7 @@ export default async function podNotesURIHandler(
 	const isPlaceholderLink = isPrivateFeedPlaceholder(url);
 	if (!isPlaceholderLink && localFile) {
 		// The file the link names plays, registered or not, and as it is registered at its path.
-		const named = findLocalEpisodeByCandidates(nameCandidates);
+		const named = findLocalEpisodeByCandidates(get(localFiles), nameCandidates);
 		episode =
 			get(localFiles).episodes.find(
 				(candidate) => (candidate as LocalEpisode).filePath === localFile.path,

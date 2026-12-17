@@ -1,3 +1,4 @@
+import type { Device } from "src/services/privateFeeds";
 import { DEFAULT_SETTINGS } from "src/constants";
 import { isOption } from "src/persistence/codecUtils";
 import type { Episode } from "src/types/Episode";
@@ -123,6 +124,7 @@ export function renderTranscriptBody(
 	transcript: ParsedTranscript,
 	options: {
 		episode: Episode;
+		device: Device;
 		speakerTemplate: string;
 		timestamp: TimestampStyle;
 		paragraphLength?: TranscriptParagraphLength;
@@ -163,6 +165,7 @@ export function renderTranscriptBody(
 				start,
 				timestamp.format,
 				timestamp.linkify,
+				options.device,
 			);
 			return `${time} ${speaker ? label(speaker) : ""}${text}`;
 		})

@@ -1,4 +1,4 @@
-import { getEpisodeAudioBuffer } from "src/downloadEpisode";
+import { type DownloadHost, getEpisodeAudioBuffer } from "src/downloadEpisode";
 import type { FeedRepository } from "src/services/FeedRepository";
 import type { ParsedTranscript } from "src/services/publishedTranscript/parse";
 import type { Episode } from "src/types/Episode";
@@ -15,8 +15,11 @@ export interface TranscriptionJob {
 	/** Empty only for a `server` with no key selected. */
 	readonly apiKey: string;
 	readonly episode: Episode;
-	/** Read to tell whether the provider may be given the episode's address. */
-	readonly feeds: Pick<FeedRepository, "load" | "subscribe">;
+	/**
+	 * Its feeds tell whether the provider may be given the episode's address, and its
+	 * downloads hold a copy to upload instead.
+	 */
+	readonly plugin: DownloadHost & { feeds: Pick<FeedRepository, "load" | "subscribe"> };
 	readonly signal: AbortSignal;
 	readonly onProgress: (message: string) => void;
 }
@@ -77,7 +80,7 @@ export async function transcribe(job: TranscriptionJob): Promise<Transcript> {
 	// An address goes in one request, so an episode the feed says is longer than the model
 	// takes in one is uploaded in parts.
 	const fits = (episode.duration ?? 0) <= (model.maxSeconds ?? Infinity);
-	const url = model.url && fits ? await publicAudioUrl(episode, job.feeds) : undefined;
+	const url = model.url && fits ? await publicAudioUrl(episode, job.plugin.feeds) : undefined;
 	if (url) {
 		onProgress(progress);
 		try {
@@ -92,7 +95,7 @@ export async function transcribe(job: TranscriptionJob): Promise<Transcript> {
 		// An aborted job downloads and decodes nothing more. The sender refuses its requests.
 		if (signal.aborted) throw signal.reason;
 		onProgress("Fetching episode audio...");
-		const audio = await getEpisodeAudioBuffer(episode);
+		const audio = await getEpisodeAudioBuffer(job.plugin, episode);
 		if (signal.aborted) throw signal.reason;
 		const files = await splitAudio(
 			audio,

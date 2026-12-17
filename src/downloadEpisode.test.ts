@@ -5,16 +5,31 @@ import { fireEvent, screen } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import { Notice, requestUrl, TFile } from "obsidian";
 import downloadEpisodeWithNotice, {
+	type DownloadHost,
 	getEpisodeAudioBuffer,
 	removeDownloadedEpisode,
 	safeDownloadBasename,
 	safeDownloadFilePath,
 } from "./downloadEpisode";
-import { downloadedEpisodes, plugin } from "./store";
-import type PodNotes from "./main";
+import { downloadsStore } from "./store/downloads";
+import { NO_DEVICE } from "../tests/mocks/services";
 import type DownloadedEpisode from "./types/DownloadedEpisode";
 import type { Episode } from "./types/Episode";
 import type { LocalEpisode } from "./types/LocalEpisode";
+
+const downloadedEpisodes = downloadsStore();
+/** The plugin a test describes: its vault, and the downloads registry the tests read. */
+let plugin: DownloadHost;
+function usePlugin(app: unknown): void {
+	plugin = {
+		app,
+		library: { downloadedEpisodes },
+		device: () => ({
+			...NO_DEVICE,
+			downloaded: (episode: Episode) => downloadedEpisodes.getEpisode(episode),
+		}),
+	} as unknown as DownloadHost;
+}
 
 vi.mock("obsidian", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("obsidian")>();
@@ -116,11 +131,10 @@ function setupVault() {
 		},
 		fileManager: { trashFile },
 	};
-	// The download code (and ensureFolderExists's default) read app from the
-	// plugin store; the global `app` is set to the same mock too so any other
-	// shared-harness reader stays valid.
+	// The global `app` is set to the same mock too so any other shared-harness
+	// reader stays valid.
 	(globalThis as { app?: unknown }).app = app;
-	plugin.set({ app } as unknown as PodNotes);
+	usePlugin(app);
 
 	return {
 		present,
@@ -172,7 +186,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	(globalThis as { app?: unknown }).app = undefined;
-	plugin.set(undefined as unknown as PodNotes);
 });
 
 describe("downloadEpisodeWithNotice (download command path)", () => {
@@ -194,7 +207,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{podcast}}/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{podcast}}/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -224,9 +237,9 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			mediaType: "video",
 		});
 
-		await expect(downloadEpisodeWithNotice(episode, "Podcasts/{{title}}")).rejects.toThrow(
-			"Not a playable media file",
-		);
+		await expect(
+			downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}"),
+		).rejects.toThrow("Not a playable media file");
 
 		expect(vault.createBinary).not.toHaveBeenCalled();
 		expect(get(downloadedEpisodes)["Pod"]).toBeUndefined();
@@ -246,9 +259,9 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			mediaType: "video",
 		});
 
-		await expect(downloadEpisodeWithNotice(episode, "Podcasts/{{title}}")).rejects.toThrow(
-			"Not a playable media file",
-		);
+		await expect(
+			downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}"),
+		).rejects.toThrow("Not a playable media file");
 
 		expect(vault.createBinary).not.toHaveBeenCalled();
 		expect(get(downloadedEpisodes)["Pod"]).toBeUndefined();
@@ -272,7 +285,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -305,7 +318,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -334,7 +347,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -373,7 +386,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -418,7 +431,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -444,7 +457,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 			.mockImplementation(() => 0 as unknown as ReturnType<typeof setTimeout>);
 
 		try {
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		} finally {
 			setTimeoutSpy.mockRestore();
 		}
@@ -470,7 +483,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 		vi.useFakeTimers();
 
 		try {
-			await downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}");
 			expect(hideSpy).not.toHaveBeenCalled();
 			vi.runAllTimers();
 			expect(hideSpy).toHaveBeenCalledTimes(1);
@@ -488,7 +501,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 
 		try {
 			await expect(
-				downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}"),
+				downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}"),
 			).rejects.toThrow("Failed to download episode: Network request failed.");
 			// The dismissal lives in a finally, so a rejected download still hides the
 			// notice exactly once instead of leaving it open forever.
@@ -513,6 +526,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 		try {
 			await expect(
 				downloadEpisodeWithNotice(
+					plugin,
 					makeEpisode({ streamUrl: "https://example.com/ep.mp3" }),
 					"Podcasts/{{title}}",
 				),
@@ -539,6 +553,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 		try {
 			await expect(
 				downloadEpisodeWithNotice(
+					plugin,
 					// URL ends in .mp3, so the extension heuristic would otherwise
 					// accept the HTML body as playable media.
 					makeEpisode({ streamUrl: "https://example.com/expired.mp3" }),
@@ -567,6 +582,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 		try {
 			await expect(
 				downloadEpisodeWithNotice(
+					plugin,
 					makeEpisode({ streamUrl: "https://example.com/expired.mp3" }),
 					"Podcasts/{{title}}",
 				),
@@ -588,6 +604,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 
 		await expect(
 			downloadEpisodeWithNotice(
+				plugin,
 				makeEpisode({ streamUrl: "https://example.com/ep.mp3" }),
 				"Podcasts/{{title}}",
 			),
@@ -613,6 +630,7 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 
 		try {
 			await downloadEpisodeWithNotice(
+				plugin,
 				makeEpisode({ streamUrl: "https://example.com/ep.mp3" }),
 				"Podcasts/{{title}}",
 			);
@@ -626,25 +644,27 @@ describe("downloadEpisodeWithNotice (download command path)", () => {
 
 describe("safeDownloadBasename (#183)", () => {
 	it("falls back to the title when the template resolves to an empty name", () => {
-		expect(safeDownloadBasename("", makeEpisode())).toBe("My Title");
+		expect(safeDownloadBasename("", makeEpisode(), NO_DEVICE)).toBe("My Title");
 	});
 
 	it("replaces an empty trailing segment but keeps the folder", () => {
-		expect(safeDownloadBasename("Downloads/", makeEpisode())).toBe("Downloads/My Title");
+		expect(safeDownloadBasename("Downloads/", makeEpisode(), NO_DEVICE)).toBe(
+			"Downloads/My Title",
+		);
 	});
 
 	it("drops a stray leading slash instead of writing an absolute path", () => {
-		expect(safeDownloadBasename("/{{title}}", makeEpisode())).toBe("My Title");
+		expect(safeDownloadBasename("/{{title}}", makeEpisode(), NO_DEVICE)).toBe("My Title");
 	});
 
 	it("falls back to 'episode' when the title is empty/all-illegal", () => {
-		expect(safeDownloadBasename("", makeEpisode({ title: "??" }))).toBe("episode");
+		expect(safeDownloadBasename("", makeEpisode({ title: "??" }), NO_DEVICE)).toBe("episode");
 	});
 
 	it("leaves a valid per-episode template untouched", () => {
-		expect(safeDownloadBasename("podcast/{{podcast}}/{{title}}", makeEpisode())).toBe(
-			"podcast/Pod/My Title",
-		);
+		expect(
+			safeDownloadBasename("podcast/{{podcast}}/{{title}}", makeEpisode(), NO_DEVICE),
+		).toBe("podcast/Pod/My Title");
 	});
 });
 
@@ -681,7 +701,7 @@ describe("removeDownloadedEpisode", () => {
 
 	async function removeConfirmingAnyPrompt(episode: Episode): Promise<{ asked: boolean }> {
 		let settled = false;
-		const removal = removeDownloadedEpisode(episode).finally(() => {
+		const removal = removeDownloadedEpisode(plugin, episode).finally(() => {
 			settled = true;
 		});
 		let asked = false;
@@ -706,10 +726,10 @@ describe("removeDownloadedEpisode", () => {
 			path: filePath,
 			getRealPath: () => "/outside.mp3",
 		});
-		vi.spyOn(get(plugin).app.vault, "getAbstractFileByPath").mockReturnValue(file);
+		vi.spyOn(plugin.app.vault, "getAbstractFileByPath").mockReturnValue(file);
 		downloadedEpisodes.addEpisode(episode, filePath, 4, { downloadedByPodNotes: true });
 
-		await removeDownloadedEpisode(episode);
+		await removeDownloadedEpisode(plugin, episode);
 
 		expect(vault.trashFile).not.toHaveBeenCalled();
 		expect(vault.removeFile).not.toHaveBeenCalled();
@@ -729,7 +749,7 @@ describe("removeDownloadedEpisode", () => {
 		};
 		downloadedEpisodes.set({ Pod: [owned] });
 
-		await removeDownloadedEpisode(episode);
+		await removeDownloadedEpisode(plugin, episode);
 
 		expect(screen.queryByText(promptFor(filePath))).toBeNull();
 		expect(vault.trashFile).toHaveBeenCalledOnce();
@@ -780,14 +800,14 @@ describe("removeDownloadedEpisode", () => {
 		const trash = deferred<boolean | undefined>();
 		vault.trashFile.mockReturnValueOnce(trash.promise);
 
-		const removal = removeDownloadedEpisode(episode);
+		const removal = removeDownloadedEpisode(plugin, episode);
 		expect(downloadedEpisodes.getEpisode(episode)?.filePath).toBe(filePath);
 		return { episode, filePath, trash, removal };
 	}
 
 	it("does not reuse a file pending removal for Download Playing Episode", async () => {
 		const { episode, filePath, trash, removal } = pendingRemoval();
-		const retry = () => downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+		const retry = () => downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		try {
 			await expect(retry()).rejects.toThrow("being removed");
 		} finally {
@@ -837,7 +857,7 @@ describe("removeDownloadedEpisode", () => {
 			putOnDisk(vault, filePath);
 			downloadedEpisodes.set({ Pod: [{ ...episode, filePath, size: 4 }] });
 
-			const removal = removeDownloadedEpisode(episode);
+			const removal = removeDownloadedEpisode(plugin, episode);
 			await vi.waitFor(() =>
 				expect({
 					asking: screen.queryByText(promptFor(filePath)) !== null,
@@ -897,7 +917,7 @@ describe("removeDownloadedEpisode", () => {
 		putOnDisk(vault, filePath);
 		downloadedEpisodes.set({ Pod: [{ ...episode, filePath, size: 4 }] });
 
-		const removal = removeDownloadedEpisode(episode);
+		const removal = removeDownloadedEpisode(plugin, episode);
 		await vi.waitFor(() => expect(screen.getByText(promptFor(filePath))).toBeTruthy());
 		vault.present.delete(filePath);
 		deleteFile();
@@ -929,7 +949,7 @@ describe("removeDownloadedEpisode", () => {
 		const stored = { ...interview, ...media, filePath: interviewPath, size: 4 };
 		downloadedEpisodes.set({ "local file": [stored] });
 
-		await removeDownloadedEpisode(stored);
+		await removeDownloadedEpisode(plugin, stored);
 
 		expect(screen.queryByText(promptFor(interviewPath))).toBeNull();
 		expect(get(downloadedEpisodes)["local file"]).toEqual([]);
@@ -943,7 +963,7 @@ describe("removeDownloadedEpisode", () => {
 			"local file": [{ ...interview, filePath: interviewPath, size: 4 }],
 		});
 
-		await removeDownloadedEpisode(interview);
+		await removeDownloadedEpisode(plugin, interview);
 
 		expect(screen.queryByText(promptFor(interviewPath))).toBeNull();
 		expect(get(downloadedEpisodes)["local file"]).toEqual([]);
@@ -956,11 +976,11 @@ describe("removeDownloadedEpisode", () => {
 		const episode = makeEpisode();
 		const filePath = "Podcasts/My Title.mp3";
 
-		await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+		await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 		expect(get(downloadedEpisodes).Pod).toEqual([
 			expect.objectContaining({ filePath, downloadedByPodNotes: true }),
 		]);
-		await removeDownloadedEpisode(episode);
+		await removeDownloadedEpisode(plugin, episode);
 
 		expect(screen.queryByText(promptFor(filePath))).toBeNull();
 		expect(vault.trashFile).toHaveBeenCalledOnce();
@@ -980,7 +1000,7 @@ describe("removeDownloadedEpisode", () => {
 		const registered = { ...episode, filePath, size: 4 };
 		downloadedEpisodes.set({ Pod: [registered] });
 
-		await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+		await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 
 		expect(vault.writeBinary).not.toHaveBeenCalled();
 		expect(get(downloadedEpisodes).Pod).toEqual([registered]);
@@ -997,8 +1017,8 @@ describe("removeDownloadedEpisode", () => {
 			const episode = makeEpisode({ streamUrl });
 			const filePath = "Podcasts/My Title.mp3";
 
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
-			await downloadEpisodeWithNotice(episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
+			await downloadEpisodeWithNotice(plugin, episode, "Podcasts/{{title}}");
 
 			expect(vault.writeBinary).toHaveBeenCalledOnce();
 			expect(requestUrlMock).toHaveBeenCalledTimes(requests);
@@ -1021,6 +1041,7 @@ describe("safeDownloadFilePath (#22)", () => {
 			"podcast/{{podcast}}/{{title}}",
 			makeEpisode({ title: "X".repeat(400) }),
 			"mp3",
+			NO_DEVICE,
 		);
 		const name = result.split("/").pop() ?? "";
 		expect(result.startsWith("podcast/Pod/")).toBe(true);
@@ -1029,9 +1050,9 @@ describe("safeDownloadFilePath (#22)", () => {
 	});
 
 	it("leaves a short path unchanged", () => {
-		expect(safeDownloadFilePath("podcast/{{podcast}}/{{title}}", makeEpisode(), "mp3")).toBe(
-			"podcast/Pod/My Title.mp3",
-		);
+		expect(
+			safeDownloadFilePath("podcast/{{podcast}}/{{title}}", makeEpisode(), "mp3", NO_DEVICE),
+		).toBe("podcast/Pod/My Title.mp3");
 	});
 });
 
@@ -1078,7 +1099,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			},
 		};
 		(globalThis as { app?: unknown }).app = app;
-		plugin.set({ app } as unknown as PodNotes);
+		usePlugin(app);
 		requestUrlMock.mockImplementation((req: unknown) => {
 			const url = typeof req === "string" ? req : (req as { url: string }).url;
 			const text = url.includes("spanish") ? "SPANISH-AUDIO" : "ENGLISH-AUDIO";
@@ -1102,8 +1123,8 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			podcastName: "Reimagining the Internet",
 		});
 
-		const a = await getEpisodeAudioBuffer(spanish);
-		const b = await getEpisodeAudioBuffer(english);
+		const a = await getEpisodeAudioBuffer(plugin, spanish);
+		const b = await getEpisodeAudioBuffer(plugin, english);
 
 		// Each episode gets ITS OWN bytes — the wrong-episode collision is gone.
 		expect(decode(a.buffer)).toBe("SPANISH-AUDIO");
@@ -1126,7 +1147,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 		seedFile("Podcasts/cached.mp3", "CACHED-CORRECT-AUDIO");
 		downloadedEpisodes.addEpisode(ep, "Podcasts/cached.mp3", 20);
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("CACHED-CORRECT-AUDIO");
 		expect(result.extension).toBe("mp3");
@@ -1147,7 +1168,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			title: "Token Episode",
 			streamUrl: "https://cdn.example.com/ep.mp3?token=NEW&exp=2",
 		});
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("CACHED-CORRECT-AUDIO");
 		expect(requestUrlMock).not.toHaveBeenCalled();
@@ -1165,7 +1186,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			title: "Fixed Path Episode",
 			streamUrl: "https://cdn.example.com/episode.mp3?id=2&token=NEW",
 		});
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("ENGLISH-AUDIO");
 		expect(requestUrlMock).toHaveBeenCalledWith(
@@ -1187,7 +1208,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			title: "Extensionless Token Episode",
 			streamUrl: "https://cdn.example.com/download?id=123&token=NEW&exp=2",
 		});
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("CACHED-EXTENSIONLESS-AUDIO");
 		expect(requestUrlMock).not.toHaveBeenCalled();
@@ -1208,7 +1229,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			title: "Episode",
 			streamUrl: "https://example.com/english.mp3",
 		});
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("ENGLISH-AUDIO");
 		expect(requestUrlMock).toHaveBeenCalledWith(
@@ -1224,7 +1245,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 		// Registry points at a file that is not in the vault.
 		downloadedEpisodes.addEpisode(ep, "Podcasts/missing.mp3", 20);
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("ENGLISH-AUDIO");
 		expect(requestUrlMock).toHaveBeenCalledTimes(1);
@@ -1241,7 +1262,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			streamUrl: "https://example.com/english.mp3",
 		});
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("ENGLISH-AUDIO");
 		expect(decode(result.buffer)).not.toBe("WRONG-EPISODE-AUDIO");
@@ -1262,7 +1283,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			streamUrl: "https://example.com/private-feed-token",
 		});
 
-		await expect(getEpisodeAudioBuffer(ep)).rejects.toThrow(/not audio/i);
+		await expect(getEpisodeAudioBuffer(plugin, ep)).rejects.toThrow(/not audio/i);
 	});
 
 	it("rejects extensionless video streams instead of treating their mp4 content type as audio", async () => {
@@ -1279,7 +1300,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			streamUrl: "https://example.com/watch?id=42",
 		});
 
-		await expect(getEpisodeAudioBuffer(ep)).rejects.toThrow(/not audio/i);
+		await expect(getEpisodeAudioBuffer(plugin, ep)).rejects.toThrow(/not audio/i);
 	});
 
 	it.each([
@@ -1311,7 +1332,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 				streamUrl,
 			});
 
-			const result = await getEpisodeAudioBuffer(ep);
+			const result = await getEpisodeAudioBuffer(plugin, ep);
 
 			expect(decode(result.buffer)).toBe(text);
 			expect(result.extension).toBe(expectedExtension);
@@ -1333,7 +1354,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("VIDEO-TYPED-AUDIO-MP4");
 		expect(result.extension).toBe("m4a");
@@ -1354,7 +1375,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("VIDEO-TYPED-AUDIO-WEBM");
 		expect(result.extension).toBe("webm");
@@ -1375,7 +1396,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("AUDIO-MP4-BYTES");
 		expect(result.extension).toBe("m4a");
@@ -1396,7 +1417,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(ep);
+		const result = await getEpisodeAudioBuffer(plugin, ep);
 
 		expect(decode(result.buffer)).toBe("AUDIO-WEBM-BYTES");
 		expect(result.extension).toBe("webm");
@@ -1415,7 +1436,9 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			streamUrl: "https://cdn.example.com/watch?id=old",
 		});
 
-		await expect(getEpisodeAudioBuffer(current)).rejects.toThrow(/audio episodes only/i);
+		await expect(getEpisodeAudioBuffer(plugin, current)).rejects.toThrow(
+			/audio episodes only/i,
+		);
 		expect(requestUrlMock).not.toHaveBeenCalled();
 	});
 
@@ -1432,7 +1455,9 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			streamUrl: "https://cdn.example.com/watch?id=old",
 		});
 
-		await expect(getEpisodeAudioBuffer(current)).rejects.toThrow(/audio episodes only/i);
+		await expect(getEpisodeAudioBuffer(plugin, current)).rejects.toThrow(
+			/audio episodes only/i,
+		);
 		expect(requestUrlMock).not.toHaveBeenCalled();
 	});
 
@@ -1451,7 +1476,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("AUDIO-WEBM-BYTES");
 		expect(result.extension).toBe("webm");
@@ -1473,7 +1498,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("AUDIO-MP4-BYTES");
 		expect(result.extension).toBe("m4a");
@@ -1494,7 +1519,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			mediaType: "audio",
 		});
 
-		const result = await getEpisodeAudioBuffer(current);
+		const result = await getEpisodeAudioBuffer(plugin, current);
 
 		expect(decode(result.buffer)).toBe("LEGACY-AUDIO-MP4-BYTES");
 		expect(result.extension).toBe("m4a");
@@ -1514,7 +1539,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 		} as Partial<LocalEpisode>) as LocalEpisode;
 		seedFile("Local/video.webm", "VIDEO-BYTES");
 
-		await expect(getEpisodeAudioBuffer(local)).rejects.toThrow(/audio episodes only/i);
+		await expect(getEpisodeAudioBuffer(plugin, local)).rejects.toThrow(/audio episodes only/i);
 		expect(requestUrlMock).not.toHaveBeenCalled();
 	});
 
@@ -1530,7 +1555,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 		} as Partial<LocalEpisode>) as LocalEpisode;
 		seedFile("Local/recording.m4a", "LOCAL-AUDIO");
 
-		const result = await getEpisodeAudioBuffer(local);
+		const result = await getEpisodeAudioBuffer(plugin, local);
 
 		expect(decode(result.buffer)).toBe("LOCAL-AUDIO");
 		expect(result.extension).toBe("m4a");
@@ -1549,7 +1574,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 				streamUrl,
 			});
 
-			await expect(getEpisodeAudioBuffer(ssrf)).rejects.toThrow(/not allowed/);
+			await expect(getEpisodeAudioBuffer(plugin, ssrf)).rejects.toThrow(/not allowed/);
 			expect(requestUrlMock).not.toHaveBeenCalled();
 		},
 	);
@@ -1562,7 +1587,7 @@ describe("getEpisodeAudioBuffer (issue #107)", () => {
 			streamUrl: `https://listener:${marker}@example.com/audio.mp3?token=${marker}`,
 		});
 
-		const error = await getEpisodeAudioBuffer(privateEpisode).catch(
+		const error = await getEpisodeAudioBuffer(plugin, privateEpisode).catch(
 			(caught: unknown) => caught,
 		);
 
@@ -1599,7 +1624,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 				}),
 			);
 
-		await downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}");
+		await downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}");
 
 		expect(v.writeBinary).toHaveBeenCalledTimes(1);
 		expect(v.appendBinary).toHaveBeenCalledTimes(1);
@@ -1624,7 +1649,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 				}),
 			);
 
-		await downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}");
+		await downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}");
 
 		// Every chunk went to a single temp path, and it was a hidden sibling partial
 		// (dot-prefixed, in the same folder) — never the final media path.
@@ -1660,7 +1685,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 			);
 
 		await expect(
-			downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}"),
+			downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}"),
 		).rejects.toThrow(/rename boom/);
 
 		const [tmpPath] = v.writeBinary.mock.calls[0];
@@ -1692,7 +1717,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 				}),
 			);
 
-		await downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}");
+		await downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}");
 
 		expect(v.removeFile).toHaveBeenCalledWith(
 			"Podcasts/.My Title.mp3.dead-orphan.podnotes-partial",
@@ -1708,7 +1733,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 			}),
 		);
 
-		await downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}");
+		await downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}");
 
 		expect(v.writeBinary).toHaveBeenCalledTimes(1);
 		expect(v.appendBinary).not.toHaveBeenCalled();
@@ -1726,8 +1751,8 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 			}),
 		);
 
-		await downloadEpisodeWithNotice(episodeA, template);
-		await expect(downloadEpisodeWithNotice(episodeB, template)).rejects.toThrow(
+		await downloadEpisodeWithNotice(plugin, episodeA, template);
+		await expect(downloadEpisodeWithNotice(plugin, episodeB, template)).rejects.toThrow(
 			'A file already exists at "Podcasts/shared.mp3".',
 		);
 
@@ -1743,7 +1768,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 		expect(get(downloadedEpisodes)["Podcast B"]).toBeUndefined();
 
 		// The registered owner still reuses the fast path with no network traffic.
-		await downloadEpisodeWithNotice(episodeA, template);
+		await downloadEpisodeWithNotice(plugin, episodeA, template);
 		expect(requestUrlMock).toHaveBeenCalledTimes(2);
 		expect(get(downloadedEpisodes)["Podcast A"]).toHaveLength(1);
 	});
@@ -1758,10 +1783,10 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 			() => response.promise as unknown as ReturnType<typeof requestUrl>,
 		);
 
-		const first = downloadEpisodeWithNotice(episodeA, template);
+		const first = downloadEpisodeWithNotice(plugin, episodeA, template);
 		await vi.waitFor(() => expect(requestUrlMock).toHaveBeenCalledOnce());
 
-		await expect(downloadEpisodeWithNotice(episodeB, template)).rejects.toThrow(
+		await expect(downloadEpisodeWithNotice(plugin, episodeB, template)).rejects.toThrow(
 			"A download is already in progress for the selected destination.",
 		);
 		expect(requestUrlMock).toHaveBeenCalledOnce();
@@ -1774,7 +1799,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 				"content-type": "audio/mpeg",
 			}),
 		);
-		await downloadEpisodeWithNotice(episodeB, template);
+		await downloadEpisodeWithNotice(plugin, episodeB, template);
 		expect(requestUrlMock).toHaveBeenCalledTimes(2);
 		expect(get(downloadedEpisodes)["Podcast B"]?.[0]?.filePath).toBe("Podcasts/shared.mp3");
 	});
@@ -1791,7 +1816,7 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 			.mockResolvedValueOnce(rangeResponse(500, []));
 
 		await expect(
-			downloadEpisodeWithNotice(makeEpisode(), "Podcasts/{{title}}"),
+			downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}"),
 		).rejects.toThrow(/HTTP 500/);
 
 		// The partial was written through the adapter, so it isn't in the vault

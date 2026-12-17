@@ -1,15 +1,19 @@
-import type { App, TFile } from "obsidian";
+import type { TFile } from "obsidian";
 import { Notice } from "obsidian";
 import { get } from "svelte/store";
-import { downloadedEpisodes, playedEpisodes, plugin } from "./store";
+import type PodNotes from "./main";
 import type { EpisodeMediaType } from "./types/Episode";
 import { localEpisodeFromFile } from "./utility/localEpisodeFromFile";
 
+export type LocalFileHost = Pick<PodNotes, "app" | "library" | "player" | "showPlayer">;
+
 export async function playLocalFile(
-	app: App,
+	plugin: LocalFileHost,
 	file: TFile,
 	mediaType: EpisodeMediaType,
 ): Promise<void> {
+	const { app, library } = plugin;
+	const { downloadedEpisodes, playedEpisodes } = library;
 	// A file renamed after it was registered keeps the title it was registered under.
 	const registeredHere = get(downloadedEpisodes)["local file"]?.find(
 		(episode) => episode.filePath === file.path,
@@ -31,7 +35,7 @@ export async function playLocalFile(
 		playedEpisodes.markAsUnplayed(localEpisode);
 	}
 
-	get(plugin).player.play(localEpisode);
+	plugin.player.play(localEpisode);
 
-	await get(plugin).showPlayer();
+	await plugin.showPlayer();
 }

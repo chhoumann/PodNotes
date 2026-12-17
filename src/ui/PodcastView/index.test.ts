@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TFile, type WorkspaceLeaf } from "obsidian";
-import { get } from "svelte/store";
-import { plugin as pluginStore } from "src/store";
+import { LibraryStore } from "src/store";
 import { DEFAULT_SETTINGS } from "src/constants";
+import type PodNotes from "src/main";
 import type { Episode } from "../../types/Episode";
-import type { IPodNotes } from "../../types/IPodNotes";
 import type { IPodNotesSettings } from "../../types/IPodNotesSettings";
+import { NO_DEVICE } from "../../../tests/mocks/services";
 
 const svelte = vi.hoisted(() => ({
 	mount: vi.fn(() => ({ component: "podcast-view" })),
@@ -50,7 +50,13 @@ function createVault() {
 }
 
 function createView({ layoutReady = true }: { layoutReady?: boolean } = {}) {
-	const plugin = { navigation: new Navigation() } as unknown as IPodNotes;
+	const plugin = {
+		navigation: new Navigation(),
+		settings: structuredClone(DEFAULT_SETTINGS),
+		saveSettings: async () => {},
+		device: () => NO_DEVICE,
+	} as unknown as PodNotes;
+	plugin.library = new LibraryStore(plugin);
 	const view = new MainView({} as WorkspaceLeaf, plugin);
 	const contentEl = document.createElement("div");
 	const pending: Array<() => void> = [];
@@ -69,7 +75,7 @@ function createView({ layoutReady = true }: { layoutReady?: boolean } = {}) {
 	const metadataCache = createVault();
 	const app = { workspace, vault, metadataCache };
 	Object.assign(view, { contentEl, app });
-	pluginStore.set({ app, settings: structuredClone(DEFAULT_SETTINGS) } as never);
+	Object.assign(plugin, { app });
 
 	return { app, contentEl, plugin, view, workspace, vault, metadataCache };
 }
@@ -138,16 +144,16 @@ describe("MainView mounting", () => {
 			...structuredClone(DEFAULT_SETTINGS),
 			autoQueue,
 		});
-		const host = Object.assign(plugin, { settings: settings(true) });
-		pluginStore.set(host as never);
+		plugin.settings = settings(true);
+		plugin.library.settingsChanged();
 		await openView(view);
 		const seen: boolean[] = [];
 
 		const stop = mountedServices().settings.subscribe(({ autoQueue }) => seen.push(autoQueue));
-		host.settings.autoQueue = false;
-		pluginStore.set(host as never);
-		host.settings = settings(true);
-		pluginStore.set(host as never);
+		plugin.settings.autoQueue = false;
+		plugin.library.settingsChanged();
+		plugin.settings = settings(true);
+		plugin.library.load(plugin.settings);
 		stop();
 
 		expect(seen).toEqual([true, false, true]);
@@ -169,10 +175,7 @@ describe("MainView episode notes", () => {
 
 	function createNotesView(options: { layoutReady?: boolean } = {}) {
 		const created = createView(options);
-		pluginStore.set({
-			app: created.app,
-			settings: { note: { path: "podcasts/{{title}}" } },
-		} as never);
+		created.plugin.settings.note.path = "podcasts/{{title}}";
 		return created;
 	}
 
@@ -232,13 +235,12 @@ describe("MainView episode notes", () => {
 	});
 
 	it("looks again when the note path setting changes, until the view closes", async () => {
-		const { view, vault } = createNotesView();
+		const { plugin, view, vault } = createNotesView();
 		await openView(view);
 		const shown = watchRow();
-		const host = get(pluginStore);
 		const setNotePath = (path: string) => {
-			host.settings.note.path = path;
-			pluginStore.set(host);
+			plugin.settings.note.path = path;
+			plugin.library.settingsChanged();
 			vi.runAllTimers();
 		};
 

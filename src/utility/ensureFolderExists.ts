@@ -1,6 +1,4 @@
 import type { Vault } from "obsidian";
-import { get } from "svelte/store";
-import { plugin } from "../store";
 
 /**
  * Creates every missing folder along `folderPath`, one segment at a time.
@@ -17,16 +15,12 @@ import { plugin } from "../store";
  * `folderPath` is a directory path (no trailing file name). An empty path is a
  * no-op, so callers can pass the directory portion of a file path directly.
  *
- * `vault` defaults to the plugin's app vault; callers holding an injected vault
- * (e.g. a service given `plugin.app`) pass it so folder creation and the
- * subsequent file write target the same vault instance.
- *
  * `assertActive`, when supplied, runs around each asynchronous folder creation
  * so a lifecycle-bound caller can stop before creating another path segment.
  */
 export async function ensureFolderExists(
 	folderPath: string,
-	vault: Vault = get(plugin).app.vault,
+	vault: Vault,
 	assertActive?: () => void,
 ): Promise<void> {
 	const segments = folderPath.split("/").filter(Boolean);

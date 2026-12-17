@@ -9,8 +9,7 @@ import { DEFAULT_SETTINGS } from "src/constants";
 import PodNotes from "src/main";
 import { PlayerController } from "src/player/PlayerController";
 import { FeedUrlRepository } from "src/services/FeedUrlRepository";
-import { favorites, localFiles, playedEpisodes, playlists, queue, savedFeeds } from "src/store";
-import { bindStoresToSettings } from "src/store/persistence";
+import type { LibraryStore } from "src/store";
 import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import { PodNotesSettingsTab } from "./PodNotesSettingsTab";
 import { attachDataFileWriter, dataFileText } from "../../../tests/mocks/dataFileWriter";
@@ -34,6 +33,11 @@ function episode(podcastName: string, title: string, feedUrl?: string) {
 function played(title: string, time: number) {
 	return { title, podcastName: "Show", time, duration: 60, finished: false };
 }
+
+// The set-up plugin's library.
+let localFiles: LibraryStore["localFiles"];
+let playedEpisodes: LibraryStore["playedEpisodes"];
+let queue: LibraryStore["queue"];
 
 function setup(
 	current: Partial<IPodNotesSettings> = {},
@@ -65,14 +69,9 @@ function setup(
 		},
 	});
 	attachDataFileWriter(plugin);
+	onTestFinished(() => plugin.library.dispose());
+	({ localFiles, playedEpisodes, queue } = plugin.library);
 	plugin.player = new PlayerController(new FakeDocument().asPlayerDocument(), plugin);
-	savedFeeds.set(settings.savedFeeds);
-	playedEpisodes.set(settings.playedEpisodes);
-	playlists.set(settings.playlists);
-	queue.set(settings.queue);
-	favorites.set(settings.favorites);
-	localFiles.set(settings.localFiles);
-	onTestFinished(bindStoresToSettings(plugin));
 	const tab = new PodNotesSettingsTab({} as App, plugin);
 	vi.spyOn(tab, "update").mockImplementation(() => {});
 	const notice = vi.spyOn(obsidian, "Notice");
@@ -283,8 +282,13 @@ describe("importing a settings file", () => {
 		const mine = { ...episode("local file", "Mine"), filePath: "Audio/Mine.mp3" };
 		const theirs = { ...episode("local file", "Theirs"), filePath: "Elsewhere/Theirs.mp3" };
 		const theirShow = episode("Show", "Their Episode");
+		// Local files lists what is registered here.
 		const { disk, chooseFile } = setup({
-			localFiles: { ...DEFAULT_SETTINGS.localFiles, episodes: [mine] as never },
+			downloadedEpisodes: { "local file": [{ ...mine, size: 1 }] as never },
+			localFiles: {
+				...DEFAULT_SETTINGS.localFiles,
+				episodes: [{ ...mine, size: 1 }] as never,
+			},
 		});
 
 		await chooseFile({
