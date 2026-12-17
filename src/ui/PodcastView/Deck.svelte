@@ -17,10 +17,12 @@
 
 	/** The full player under its stage: title, scrubber, transport and capture bar. */
 	let {
+		episode,
 		chapters,
 		onchapters,
 		children,
 	}: {
+		episode: Episode;
 		chapters: readonly Chapter[];
 		/** The current chapter's name opens the Chapters panel; none disables it. */
 		onchapters?: () => void;
@@ -37,7 +39,6 @@
 	let added = $state(false);
 	let addedTimer: number | undefined;
 
-	const episode = $derived($playerState.episode as Episode);
 	const playing = $derived(isPlaying($playerState.status));
 	const failed = $derived($playerState.status === "error");
 	const duration = $derived($playerState.duration);

@@ -9,7 +9,12 @@ import type { IPodNotesSettings } from "src/types/IPodNotesSettings";
 import { getEpisodeKey } from "src/utility/episodeKey";
 import { privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { FakeDocument, FakeParent, type FakeMedia } from "../../tests/mocks/fakeMedia";
-import { isPlaying, PlayerController, type PlayerStatus } from "./PlayerController";
+import {
+	isPlaying,
+	PlayerController,
+	type PlayerState,
+	type PlayerStatus,
+} from "./PlayerController";
 
 const episode = (title: string, extra: Partial<Episode> = {}): Episode => ({
 	title,
@@ -650,6 +655,32 @@ beforeEach(() => {
 afterEach(() => {
 	for (const unsubscribe of subscriptions.splice(0)) unsubscribe();
 	vi.restoreAllMocks();
+});
+
+describe("the player's state", () => {
+	test("has an episode exactly when its status is not empty", () => {
+		// Type-level: reading an episode needs the status checked first.
+		// @ts-expect-error An empty state has no episode.
+		const unchecked = (state: PlayerState): string => state.episode.title;
+		const checked = (state: PlayerState) =>
+			state.status === "empty" ? undefined : state.episode.title;
+		const { player } = setup();
+		const empty = get(player.state);
+
+		player.setVolume(0.5);
+		player.setPlaybackRate(1.5);
+		expect(get(player.state)).toMatchObject({
+			status: "empty",
+			volume: 0.5,
+			playbackRate: 1.5,
+		});
+		expect(get(player.state).episode).toBeUndefined();
+		expect(checked(empty)).toBeUndefined();
+		expect(() => unchecked(empty)).toThrow(TypeError);
+
+		player.play(A);
+		expect(checked(get(player.state))).toBe("A");
+	});
 });
 
 describe("restore", () => {

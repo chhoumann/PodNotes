@@ -31,7 +31,8 @@
 		End: (_at, count) => count - 1,
 	};
 
-	let { viewRoot, layout }: { viewRoot: HTMLElement; layout: Layout } = $props();
+	let { episode, viewRoot, layout }: { episode: Episode; viewRoot: HTMLElement; layout: Layout } =
+		$props();
 	const services = useServices();
 	const { player, navigation, scope } = services;
 	const playerState = player.state;
@@ -47,7 +48,6 @@
 	/** The panel the user chose. None shows the artwork at compact widths. */
 	let panel = $state<PanelKind>();
 
-	const episode = $derived($playerState.episode as Episode);
 	const wide = $derived(layout === "wide");
 	const playing = $derived(isPlaying($playerState.status));
 	const failed = $derived($playerState.status === "error");
@@ -268,6 +268,7 @@
 			</div>
 			<Deck
 				bind:this={deck}
+				{episode}
 				{chapters}
 				onchapters={failed && !wide ? undefined : () => (panel = "chapters")}
 			>

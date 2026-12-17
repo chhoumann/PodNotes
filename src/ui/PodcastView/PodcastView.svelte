@@ -54,7 +54,8 @@
 			counts.played === 0,
 	);
 	const firstRun = $derived(libraryEmpty && page.kind === "library");
-	const loaded = $derived($playerState.status !== "empty");
+	const episode = $derived($playerState.episode);
+	const loaded = $derived(episode !== undefined);
 	const overlaid = $derived(loaded && $navigation.expanded);
 
 	const head = $derived(
@@ -240,8 +241,8 @@
 	{#if loaded && !overlaid}
 		<MiniPlayer {layout} />
 	{/if}
-	{#if overlaid && root}
-		<Player viewRoot={root} {layout} />
+	{#if overlaid && root && episode}
+		<Player {episode} viewRoot={root} {layout} />
 	{/if}
 </div>
 

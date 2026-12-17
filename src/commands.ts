@@ -111,11 +111,9 @@ export function registerCommands(plugin: PodNotes): void {
 		name: "Download Playing Episode",
 		icon: "download",
 		checkCallback: (checking) => {
-			if (checking) {
-				return !!plugin.api.podcast;
-			}
-
 			const episode = plugin.api.podcast;
+			if (checking || !episode) return !!episode;
+
 			// Settle the promise so a failed download surfaces in its own Notice
 			// without leaving an unhandled rejection (DL-01). The notice itself is
 			// the user-facing error; the log aids diagnosis.

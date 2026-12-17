@@ -29,9 +29,7 @@ export function isPlaying(status: PlayerStatus): status is "playing" | "loading"
 	return status === "playing" || status === "loading";
 }
 
-export interface PlayerState {
-	status: PlayerStatus;
-	episode: Episode | undefined;
+interface PlayerMedia {
 	mediaType: EpisodeMediaType;
 	/** Seconds. Before the media is ready, where playback will start. */
 	currentTime: number;
@@ -40,6 +38,16 @@ export interface PlayerState {
 	playbackRate: number;
 	volume: number;
 }
+
+/** Every status but "empty" shows an episode. */
+export type ShownPlayerState = PlayerMedia & {
+	status: Exclude<PlayerStatus, "empty">;
+	episode: Episode;
+};
+
+export type PlayerState =
+	| ShownPlayerState
+	| (PlayerMedia & { status: "empty"; episode?: undefined });
 
 export interface PlayOptions {
 	time?: number;
@@ -482,17 +490,18 @@ export class PlayerController {
 	 */
 	private moveTo(time: number): boolean {
 		const session = this.session;
-		const { duration, status: was } = this.snapshot;
-		const status = was === "ended" ? "paused" : was;
+		const { duration, status } = this.snapshot;
+		// Moving a finished episode's position leaves it paused there.
+		const unfinished = status === "ended" ? { status: "paused" as const } : {};
 		if (!this.holdsMedia()) {
 			if (session) session.pendingTime = time;
-			this.setState({ currentTime: time, status });
+			this.setState({ currentTime: time, ...unfinished });
 			return true;
 		}
 
 		const pastEnd = duration > 0 && time >= duration;
 		this.el.currentTime = pastEnd ? Math.max(0, duration - END_MARGIN_S) : time;
-		this.setState({ currentTime: this.el.currentTime, status });
+		this.setState({ currentTime: this.el.currentTime, ...unfinished });
 		if (pastEnd && status === "playing") {
 			this.el.pause();
 			this.settlePaused();
@@ -636,7 +645,9 @@ export class PlayerController {
 		const time = this.el.currentTime;
 		if (status === "playing" || !this.holdsMedia() || time === currentTime) return;
 		this.moved = true;
-		this.setState({ currentTime: time, status: status === "ended" ? "paused" : status });
+		this.setState(
+			status === "ended" ? { currentTime: time, status: "paused" } : { currentTime: time },
+		);
 	}
 
 	private persist(): void {
@@ -660,8 +671,19 @@ export class PlayerController {
 		return live ? currentTime : resumeTime(episode);
 	}
 
-	private setState(patch: Partial<PlayerState>): void {
-		this.snapshot = { ...this.snapshot, ...patch };
+	/** Until an episode is shown, a status or a position in `patch` has nothing to describe. */
+	private setState(patch: Partial<ShownPlayerState>): void {
+		const { snapshot } = this;
+		const status = patch.status ?? snapshot.status;
+		const episode = patch.episode ?? snapshot.episode;
+		this.snapshot =
+			status !== "empty" && episode
+				? { ...snapshot, ...patch, status, episode }
+				: {
+						...snapshot,
+						playbackRate: patch.playbackRate ?? snapshot.playbackRate,
+						volume: patch.volume ?? snapshot.volume,
+					};
 		this.store.set(this.snapshot);
 	}
 }
