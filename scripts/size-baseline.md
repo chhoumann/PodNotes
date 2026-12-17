@@ -12,7 +12,7 @@ main.js raw: 307131 bytes; budget 330000 bytes; 22869 bytes remaining
 main.js gzip (level 9): 97161 bytes; budget 100000 bytes; 2839 bytes remaining
 ```
 
-The gzip budget is now 113,185 bytes, and the raw budget 344,380. On 2026-10-14 it rose from 100,000 for
+The gzip budget is now 113,815 bytes, and the raw budget 346,986. On 2026-10-14 it rose from 100,000 for
 the full player's Transcript panel, which the owner approved at about 1.9 KB
 and which measured 2,576 bytes. The coordinator set 103,000 to keep the
 panel's Find and Follow chip and to leave room for fixes in flight. The
@@ -218,6 +218,19 @@ bytes. With it:
 ```text
 main.js raw: 344380 bytes; budget 344380 bytes; 0 bytes remaining
 main.js gzip (level 9): 113185 bytes; budget 113185 bytes; 0 bytes remaining
+```
+
+The same day both rose for #599, the LibraryStore refactor: one library that
+main.ts creates and passes to each module, in place of module-level stores and
+the global plugin store. Slices reached through the library keep their
+property names when minified, where module bindings shrank to a letter, and
+private feed addresses now travel as an argument. Against `master` at
+`30f6a2b0`, which measured 344,380 raw and 113,185 gzip bytes, it adds 2,606
+raw and 630 gzip bytes, by which both budgets rose. With it:
+
+```text
+main.js raw: 346986 bytes; budget 346986 bytes; 0 bytes remaining
+main.js gzip (level 9): 113815 bytes; budget 113815 bytes; 0 bytes remaining
 ```
 
 Gzip uses Node's `gzipSync` at level 9, without a filename or timestamp.
