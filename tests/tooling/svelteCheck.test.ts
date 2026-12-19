@@ -107,20 +107,29 @@ function diagnostics(output: string): string[] {
 	});
 }
 
-function compilerFault(workspace: string, packageJson: string | null): NodeJS.ProcessEnv {
+// TypeScript 7 finds its platform package with fs.existsSync and runs it with
+// child_process.spawn, both taken from process.getBuiltinModule when called.
+function compilerFault(workspace: string, fakeCompiler: string | null): NodeJS.ProcessEnv {
 	const hook = join(workspace, ".fault/hook.mjs");
 	mkdirSync(dirname(hook), { recursive: true });
 	writeFileSync(
 		hook,
 		[
-			'import { registerHooks } from "node:module";',
 			'import { basename } from "node:path";',
-			`const packageJson = ${JSON.stringify(packageJson && pathToFileURL(packageJson).href)};`,
-			'if (basename(process.argv[1] ?? "") === "svelte-check") registerHooks({ resolve(specifier, context, next) {',
-			'\tif (!specifier.startsWith("@typescript/typescript-")) return next(specifier, context);',
-			"\tif (!packageJson) throw new Error(`Cannot find package ${specifier}`);",
-			"\treturn { url: packageJson, shortCircuit: true };",
-			"} });",
+			`const fakeCompiler = ${JSON.stringify(fakeCompiler)};`,
+			"const platformPackage = /[\\\\/]@typescript[\\\\/]typescript-/;",
+			'if (basename(process.argv[1] ?? "") === "svelte-check") {',
+			"\tif (!fakeCompiler) {",
+			'\t\tconst fs = process.getBuiltinModule("node:fs");',
+			"\t\tconst { existsSync } = fs;",
+			"\t\tfs.existsSync = (path) => !platformPackage.test(String(path)) && existsSync(path);",
+			"\t} else {",
+			'\t\tconst childProcess = process.getBuiltinModule("node:child_process");',
+			"\t\tconst { spawn } = childProcess;",
+			"\t\tchildProcess.spawn = (exe, ...rest) =>",
+			"\t\t\tspawn(platformPackage.test(String(exe)) ? fakeCompiler : exe, ...rest);",
+			"\t}",
+			"}",
 		].join("\n"),
 	);
 	const preload = `--import ${pathToFileURL(hook).href}`;
@@ -176,22 +185,16 @@ describe("pnpm run check:a11y", () => {
 		"fails when the native compiler is killed",
 		() => {
 			withWorkspace({}, (workspace) => {
-				const compiler = join(workspace, ".fault/compiler");
-				mkdirSync(join(compiler, "lib"), { recursive: true });
-				writeFileSync(join(compiler, "package.json"), "{}");
+				const compiler = join(workspace, ".fault/tsc");
+				mkdirSync(dirname(compiler), { recursive: true });
 				writeFileSync(
-					join(compiler, "lib/tsc"),
+					compiler,
 					'#!/bin/sh\nps -o args= -p $PPID > "$0.parent"\nkill -KILL $$\n',
 				);
-				chmodSync(join(compiler, "lib/tsc"), 0o755);
-				const { status, output } = runCheck(
-					workspace,
-					compilerFault(workspace, join(compiler, "package.json")),
-				);
+				chmodSync(compiler, 0o755);
+				const { status, output } = runCheck(workspace, compilerFault(workspace, compiler));
 				expect(status, output).toBe(1);
-				expect(readFileSync(join(compiler, "lib/tsc.parent"), "utf8")).toContain(
-					"svelte-check",
-				);
+				expect(readFileSync(`${compiler}.parent`, "utf8")).toContain("svelte-check");
 				expect(output).not.toContain("svelte-check found");
 			});
 		},
