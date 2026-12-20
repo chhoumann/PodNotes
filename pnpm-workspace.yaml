@@ -4,10 +4,11 @@
 # us, and remove the entry once that version is 7 days old.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  # Ours, published 2026-12-16 (remove after 2026-12-23 UTC).
-  - obsidian-e2e@0.17.0
-  - obsidian-policy@0.2.0
-  - svelte-policy@0.2.0
+  # Ours, published 2026-12-19 (remove after 2026-12-26 UTC).
+  - obsidian-e2e@0.18.1
+  # Ours, published 2026-12-17 (remove after 2026-12-24 UTC).
+  - obsidian-policy@0.3.0
+  - svelte-policy@0.2.1
   # TypeScript 7.1.2 and its platform binaries, published 2026-12-17
   # (remove after 2026-12-24 UTC).
   - typescript@7.1.2

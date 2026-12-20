@@ -1,7 +1,8 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"extends": ["./node_modules/obsidian-policy/recommended.json"],
 	"plugins": ["typescript", "unicorn", "oxc", "import"],
-	"jsPlugins": ["obsidian-policy/oxlint", "svelte-policy/oxlint"],
+	"jsPlugins": ["svelte-policy/oxlint"],
 	"categories": {
 		"correctness": "error"
 	},
@@ -60,25 +61,6 @@
 			"files": ["src/**/*.ts"],
 			"excludeFiles": ["src/**/*.test.ts", "src/**/*.spec.ts"],
 			"rules": {
-				"obsidianmd/commands/no-default-hotkeys": "error",
-				"obsidianmd/commands/no-plugin-name-in-command-name": "error",
-				"obsidianmd/detach-leaves": "error",
-				"obsidianmd/hardcoded-config-path": "error",
-				"obsidianmd/no-forbidden-elements": "error",
-				"obsidianmd/no-global-this": "error",
-				"obsidianmd/no-sample-code": "error",
-				"obsidianmd/no-static-styles-assignment": "error",
-				"obsidianmd/no-tfile-tfolder-cast": "error",
-				"obsidianmd/object-assign": "error",
-				"obsidianmd/platform": "error",
-				"obsidianmd/prefer-active-doc": "error",
-				"obsidianmd/prefer-file-manager-trash-file": "error",
-				"obsidianmd/prefer-get-language": "error",
-				"obsidianmd/prefer-window-timers": "error",
-				"obsidianmd/sample-names": "error",
-				"obsidianmd/settings-tab/no-manual-html-headings": "error",
-				"obsidianmd/settings-tab/no-problematic-settings-headings": "error",
-				"obsidianmd/vault/iterate": "error",
 				"svelte-policy/no-svelte-internal": "error",
 				"no-restricted-globals": [
 					"error",
@@ -95,6 +77,18 @@
 						"message": "Use App#saveLocalStorage / App#loadLocalStorage for vault-scoped storage instead of the global localStorage."
 					}
 				]
+			}
+		},
+		{
+			"files": ["src/**/*.{test,spec}.ts", "{tests,scripts,.claude/skills/verify}/**"],
+			"rules": {
+				"obsidianmd/hardcoded-config-path": "off",
+				"obsidianmd/no-forbidden-elements": "off",
+				"obsidianmd/no-global-this": "off",
+				"obsidianmd/no-static-styles-assignment": "off",
+				"obsidianmd/no-tfile-tfolder-cast": "off",
+				"obsidianmd/prefer-active-doc": "off",
+				"obsidianmd/prefer-window-timers": "off"
 			}
 		}
 	]
