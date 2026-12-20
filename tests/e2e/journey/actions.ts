@@ -478,6 +478,7 @@ export async function restartObsidian(
 		);
 		await waitForPodNotesReady(obsidian);
 		await dismissNotices(obsidian);
+		await setOffline(obsidian, false);
 	} catch (error) {
 		if (failure)
 			throw new AggregateError(
@@ -534,21 +535,36 @@ async function reloadRenderer(obsidian: ObsidianClient, ignored?: string): Promi
 	await waitForPodNotesReady(obsidian);
 	await collectRuntimeErrors(obsidian, ignored);
 	await dismissNotices(obsidian);
+	await setOffline(obsidian, false);
 }
 
 /**
  * Takes the renderer off the network, or back on, through Chromium's network
  * emulation, which also fires the window's offline or online event. Feed requests
  * run in Obsidian's main process and still reach the network, so a test also
- * disconnects its fixture server. A renderer reload goes back online.
+ * disconnects its fixture server. Reloading or restarting the renderer drops CDP
+ * emulation, so those helpers restore the online state afterward.
  */
 export async function setOffline(obsidian: ObsidianClient, offline: boolean): Promise<void> {
+	if (!offline && (await obsidian.dev.evalJson<boolean>("navigator.onLine"))) return;
 	await cdp(obsidian, "Network.emulateNetworkConditions", {
 		offline,
 		latency: 0,
 		downloadThroughput: -1,
 		uploadThroughput: -1,
 	});
+	if (!offline) {
+		if (await obsidian.dev.evalJson<boolean>("navigator.onLine")) return;
+		// Clearing emulation hands navigator.onLine back to the OS network stack. When
+		// the host has no non-loopback route, the OS still reports offline, so keep
+		// emulation active with 1 ms latency and unlimited throughput.
+		await cdp(obsidian, "Network.emulateNetworkConditions", {
+			offline: false,
+			latency: 1,
+			downloadThroughput: -1,
+			uploadThroughput: -1,
+		});
+	}
 	await obsidian.waitFor(
 		() => obsidian.dev.evalJson<boolean>(`navigator.onLine === ${!offline}`),
 		{
@@ -588,4 +604,5 @@ export async function setMobileEmulation(obsidian: ObsidianClient, on: boolean):
 	);
 	await waitForPodNotesReady(obsidian);
 	await dismissNotices(obsidian);
+	await setOffline(obsidian, false);
 }
