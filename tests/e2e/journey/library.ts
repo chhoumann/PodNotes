@@ -7,7 +7,7 @@ import { CREDENTIALS } from "../../../src/types/Credentials";
 import { installWriteRecorder } from "../../../scripts/write-counts.mjs";
 import { jsLiteral, PLUGIN_ID, RELOAD_OPTIONS, VIEW_TYPE } from "../runtime";
 import { collectRuntimeErrors } from "../runtime-evidence";
-import { assertSingleWindow, dismissNotices, setMobileEmulation } from "./actions";
+import { assertSingleWindow, dismissNotices, setMobileEmulation, setOffline } from "./actions";
 import type { FixtureEpisode, FixtureFeed, FixtureServer } from "./fixtures";
 
 export type EpisodeRef = Readonly<{ podcast: string; title: string }>;
@@ -167,6 +167,7 @@ export async function restoreJourneyCache(obsidian: ObsidianClient): Promise<voi
 				.catch(() => false),
 		{ timeoutMs: 30_000, intervalMs: 200, message: "the disabled plugin's renderer to reload" },
 	);
+	await setOffline(obsidian, false);
 	await obsidian.dev.evalJson(
 		`app.saveLocalStorage(${jsLiteral(FEED_CACHE_KEY)}, ${jsLiteral(snapshot.cache)}), true`,
 	);

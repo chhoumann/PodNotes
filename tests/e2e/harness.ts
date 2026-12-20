@@ -147,6 +147,7 @@ export function createPodNotesE2EHarness(testName: string) {
 		await assertNoNewRuntimeErrors(obsidian, "before this test started");
 		await assertSingleWindow(obsidian);
 		await assertSettingsOpenInMainWindow(obsidian);
+		await setOffline(obsidian, false);
 		await snapshotJourneyState(obsidian);
 		await runAllSteps(
 			async () => {
