@@ -28,7 +28,7 @@ These settings decide what the previous-track and next-track buttons of a headse
 | **Previous track** | **Capture timestamp** | **Capture timestamp**, **Back by the skip length**, **Previous chapter** |
 | **Next track** | **Forward by the skip length** | **Forward by the skip length**, **Next in queue**, **Next chapter**, **Capture timestamp** |
 
-## <span id="episode-notes"></span><span id="feed-notes"></span>Notes
+## Notes
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -49,10 +49,11 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | **Transcription provider** | **ElevenLabs** on new installs ([migrated on update](/update-2-25/)) | Chooses **ElevenLabs**, **Deepgram**, **OpenRouter**, **OpenAI**, or **OpenAI-compatible server** for audio transcription, and resets the model to the provider's recommendation (or clears **Server model** for **OpenAI-compatible server**) when changed. See [Choose a transcription provider](/transcription-providers/). |
 | **Server address** | Empty | Shown when **Transcription provider** is **OpenAI-compatible server**. Sets the server's `http://` or `https://` URL, without a user name or password (placeholder `http://localhost:8000/v1`). PodNotes trims trailing slashes and appends `/audio/transcriptions` unless the address already ends with `/audio/transcriptions`. |
 | **ElevenLabs API key**, **Deepgram API key**, **OpenRouter API key**, **OpenAI API key**, or **OpenAI-compatible server API key** | None | Selects the Obsidian secret on this device that holds your API key for the selected provider, or creates one. Optional when **Transcription provider** is **OpenAI-compatible server**. |
-| **Model** | Provider's recommended model | Chooses the speech-to-text model for the selected provider: **Scribe v3** on **ElevenLabs**, **Nova-3** on **Deepgram**, **Grok STT 2.0** (recommended), **ElevenLabs Scribe v2**, **MAI-Transcribe 2**, **Voxtral Mini Transcribe 3**, or **Qwen3 ASR 1.7B** on **OpenRouter**, and **GPT Transcribe** on **OpenAI**. |
+| **Model** | Provider's recommended model | Chooses the speech-to-text model for the selected provider: **Scribe v3** on **ElevenLabs**, **Nova-3** on **Deepgram**, **Grok STT 2.0** (recommended), **ElevenLabs Scribe v2**, **MAI-Transcribe 2.5**, **Voxtral Mini Transcribe 3**, or **Qwen3 ASR 1.7B** on **OpenRouter**, and **GPT Transcribe** on **OpenAI**. |
 | **Server model** | Empty | Enter the model ID your **OpenAI-compatible server** expects. |
 | **Speaker labels** | On (Off if off before updating) | Numbers speakers `1`, `2`, `3` in audio transcripts. Disabled while off when the selected model or provider does not label speakers (**Voxtral Mini Transcribe 3**, **Qwen3 ASR 1.7B**, **GPT Transcribe**, or **OpenAI-compatible server**). See [Speaker labels](/transcripts/#speaker-labels). |
 | **Speaker label format** | `**{{speaker}}:**` with a space at the end | Sets the text before each speaker's turn. `{{speaker}}` becomes the speaker number or feed speaker name. Transcripts that feeds publish use it too, even with **Speaker labels** off. See [Change the speaker label format](/transcripts/#change-the-speaker-label-format). |
+| **Transcript paragraph length** | **Default (~30-60s)** | Sets how PodNotes groups timed lines into paragraphs when it saves a transcript note: **Default (~30-60s)**, **Short (~8-20s)**, **Sentences (~5-30s)**, or **Per segment**, one paragraph per line that the feed or provider returns. It applies to new transcript notes. When the **Transcript** panel shows a saved note, shorter paragraphs give it finer lines to follow and to play from. See [Change the paragraph length](/transcripts/#change-the-paragraph-length). |
 | **Transcript path** | `transcripts/{{podcast}}/{{title}}.md` | Sets where PodNotes saves transcripts, and shows the path for one of your episodes. Keep `.md` at the end, because PodNotes does not add it. |
 | **Transcript template** | [The default transcript template](/templates/#transcript-and-timestamp-tags) | Sets the content of a new transcript note. |
 
@@ -62,7 +63,7 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | --- | --- | --- |
 | **Download path** | `PodNotes/{{podcast}}/{{title}}` | Sets where downloaded episodes go. PodNotes adds the file extension. When the path has no `{{title}}`, a warning says that episodes would share a file name and a second download to it fails. See [Download an episode](/local_files/#download-an-episode). |
 
-## <span id="importexport"></span>Library
+## Library
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -70,7 +71,7 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | **Export OPML** | `PodNotes_Export.opml` | **Export** saves the podcasts you added to an OPML file with this name in your vault. The file holds private feed addresses in plain text. See [Export podcasts to OPML](/import_export/#export-podcasts-to-opml). |
 | **Latest episodes per podcast** | 10 | Sets how many of each podcast's newest episodes **Latest episodes** shows, from 1 to 75. |
 
-## <span id="preferences--templates"></span>Import and export
+## Import and export
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -78,7 +79,7 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | **Include API keys** | Off | Adds the ElevenLabs, Deepgram, OpenRouter, OpenAI, and OpenAI-compatible server API keys stored on this device to the next export, in plain text. The export file sits in your vault, where sync and other plugins can read it. The toggle turns off again each time you open the tab. |
 | **Export settings** | `PodNotes_Settings.json` | **Export** saves your preferences, templates, feeds, playlists, queue, favorites, and playback progress to a file with this name in your vault. Private feeds that PodNotes recognizes keep their placeholder and reference, never their address, and other feed addresses stay as they are. It does not overwrite an existing file. See [Export your settings](/import_export/#export-your-settings). |
 
-## <span id="search-podcasts"></span><span id="playlists"></span><span id="performance"></span>Settings that moved or were removed
+## Settings that moved or were removed
 
 PodNotes 2.22.0 moved these out of the settings tab. [Update to 2.22.0](/upgrade/) lists what else changes when you update from 2.21.1 or earlier, and [Update to 2.25.0](/update-2-25/) covers the 2.25.0 transcription update.
 

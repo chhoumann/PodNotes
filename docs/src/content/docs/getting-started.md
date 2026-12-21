@@ -4,7 +4,7 @@ slug: getting-started
 description: Install PodNotes, add a podcast, play an episode, and save your first timestamp and episode note in about five minutes.
 ---
 
-In about five minutes, you get a podcast playing in Obsidian, a timestamp in a note that jumps back to that moment, and a note for the episode. PodNotes needs Obsidian 1.13 or later.
+In about five minutes, you get a podcast playing in Obsidian, a timestamp in a note that jumps back to that moment, and a note for the episode. PodNotes needs Obsidian 1.13.4 or later.
 
 ## Install PodNotes
 

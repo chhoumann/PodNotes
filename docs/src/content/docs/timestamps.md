@@ -6,7 +6,7 @@ description: Insert the current playback time into a note as a link that plays t
 
 Capture a timestamp while you listen, and PodNotes inserts the playback time at your cursor as a link back to that moment in the episode.
 
-## <span id="capturing-timestamps"></span>Capture a timestamp
+## Capture a timestamp
 
 1. Play an episode in PodNotes, as [Add and play podcasts](/podcasts/#play-an-episode) describes. You can pause it before you capture.
 2. In a note in editing view, place the cursor where you want the timestamp.
@@ -54,7 +54,7 @@ On a phone, [add a capture button to the editor toolbar](/mobile/#add-a-capture-
 
 By default, a headset's previous-track button also captures, except on Android. You can give the capture to the next-track button too, or give either button another action, under **Headset and lock screen** in **Settings → PodNotes**. The timestamp goes where [a capture goes](/timestamps/#choose-where-a-timestamp-goes), and the same notice appears in Obsidian. See [Control playback from a headset or the lock screen](/mobile/#control-playback-from-a-headset-or-the-lock-screen).
 
-## <span id="capturing-segments"></span>Capture a range
+## Capture a range
 
 To mark a passage instead of a moment:
 
@@ -84,7 +84,7 @@ To capture a few seconds before you react:
 
 With an offset of `5`, a capture at `00:12:46` inserts `00:12:41`, and ranges move back by the same amount. A capture never goes below `00:00:00`.
 
-## <span id="settings"></span><span id="change-the-format"></span>Change what a capture inserts
+## Change what a capture inserts
 
 **Timestamp template** under **Notes** decides what a capture inserts. It can hold text, Markdown, and line breaks around the [timestamp tags](/timestamps/#timestamp-tags). While an episode is loaded, the setting shows the result below its name. See [Example templates](/timestamps/#example-templates).
 
@@ -119,7 +119,7 @@ Each tag uses `HH:mm:ss` unless you add a [time format](/timestamps/#time-format
 
 The range commands adapt **Timestamp template** as follows. PodNotes uses a template that contains `{{segment}}` or `{{linksegment}}` unchanged. Otherwise `{{time}}` becomes `{{segment}}` and `{{linktime}}` becomes `{{linksegment}}`. A template with no time tag at all becomes `- {{linksegment}}`.
 
-### <span id="example-formats"></span>Example templates
+### Example templates
 
 | Template | Inserts |
 | --- | --- |

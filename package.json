@@ -41,7 +41,7 @@
 		"mobile:stop": "bash scripts/omd.sh stop",
 		"check:a11y": "pnpm run lint:tsconfig && svelte-check --tsconfig ./tsconfig.json --tsgo-experimental-api --fail-on-warnings && svelte-check --tsconfig ./tsconfig.test.json --tsgo-experimental-api --fail-on-warnings",
 		"docs:build": "pnpm --dir docs install --frozen-lockfile && pnpm --dir docs run build",
-		"format": "oxfmt src tests scripts .claude/skills/verify .github package.json manifest.json versions.json tsconfig.base.json tsconfig.json tsconfig.test.json .oxlintrc.json .oxfmtrc.json svelte-policy.json pnpm-workspace.yaml vite.config.ts vitest.config.ts vitest.e2e.config.ts vitest.setup.ts vitest.setup.dom.ts obsidian-e2e.config.mjs docs/wrangler.jsonc docs/astro.config.mjs docs/package.json docs/pnpm-workspace.yaml docs/src/content.config.ts docs/src/markdown.ts docs/src/site.mjs docs/src/pages docs/scripts docs/legacy-fragments.json docs/tsconfig.json",
+		"format": "oxfmt src tests scripts .claude/skills/verify .github package.json manifest.json versions.json tsconfig.base.json tsconfig.json tsconfig.test.json .oxlintrc.json .oxfmtrc.json svelte-policy.json pnpm-workspace.yaml vite.config.ts vitest.config.ts vitest.e2e.config.ts vitest.setup.ts vitest.setup.dom.ts obsidian-e2e.config.mjs docs/wrangler.jsonc docs/astro.config.mjs docs/package.json docs/pnpm-workspace.yaml docs/src/content.config.ts docs/src/podnotes-markdown.mjs docs/scripts docs/legacy-fragments.json docs/legacy-anchors.json docs/tsconfig.json",
 		"test:tooling": "vitest run --config tests/tooling/vitest.config.ts"
 	},
 	"devDependencies": {

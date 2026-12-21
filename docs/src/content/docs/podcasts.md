@@ -6,7 +6,7 @@ description: Add podcasts by name, RSS feed URL, or Apple Podcasts link, then br
 
 Add podcasts in the PodNotes view, find their episodes, and play them. To open the view, run **PodNotes: Show player** from the command palette, or select **Show PodNotes**, the podcast icon in the ribbon.
 
-## <span id="adding-podcasts"></span>Add a podcast
+## Add a podcast
 
 When your library is empty, the PodNotes view shows **Add your first podcast** with a search field, so start at step 2.
 
@@ -34,7 +34,7 @@ You can also right-click the podcast's artwork in the Library and select **Remov
 
 Removing a podcast removes nothing else. Its episode notes and downloaded files stay in your vault, and its episodes stay in the queue and your playlists. PodNotes also keeps your progress and played episodes, so they are there when you add the podcast again.
 
-## <span id="episode-list"></span>Browse episodes
+## Browse episodes
 
 The Library is the top of the PodNotes view. In a narrow view, it lists **Latest episodes**, **Queue**, **Playlists**, **Local files**, and **Played**, and below them, under **Podcasts**, the artwork of every podcast you added. In a wide view, the same pages are in a list on the left, where **Podcasts** opens the artwork grid.
 
@@ -54,7 +54,7 @@ Each episode shows its date and length, or the time left in it. A check mark mea
 
 Other pages list episodes from all your podcasts:
 
-- <span id="how-many-latest-episodes-are-shown"></span>**Latest episodes** shows the 10 newest episodes of each podcast, newest first. To show up to 75, raise **Latest episodes per podcast** under **Library** in **Settings → PodNotes**. **Refresh all feeds**, at the top of the page, fetches every feed again.
+- **Latest episodes** shows the 10 newest episodes of each podcast, newest first. To show up to 75, raise **Latest episodes per podcast** under **Library** in **Settings → PodNotes**. **Refresh all feeds**, at the top of the page, fetches every feed again.
 - **Played** lists the episodes you finished, including ones that have left their feed. An episode that PodNotes can no longer find in any feed or list is dimmed, and its menu only has **Mark as unplayed**.
 
 ### When a feed cannot be reached
@@ -67,19 +67,19 @@ Offline, PodNotes fetches nothing. The view shows **Offline** at the top, lists 
 
 For a private feed whose address is not on this device, **Feed didn't load** comes with **Address not on this device** and a **Set feed address** button instead of **Retry**, also offline. Setting the address needs a connection. See [Use a private feed on another device](/private-feeds/#use-a-private-feed-on-another-device).
 
-## <span id="player"></span>Play an episode
+## Play an episode
 
 1. Select an episode.
 
 PodNotes plays the episode from where you stopped and opens the full player over the view. When you select the episode that is already loaded, PodNotes opens the full player without changing playback. If the episode is paused, select **Play** there. [Use the player](/player/) covers the controls, the **Chapters**, **Transcript**, and **Up next** panels, and the mini player that stays at the bottom of the view.
 
-## <span id="playlists"></span><span id="reordering-the-queue"></span><span id="turning-off-the-queue"></span>Queue and playlists
+## Queue and playlists
 
 The queue decides what plays next, and playlists collect episodes you want to keep together. [Use the queue and playlists](/playlists/) shows how to add and remove episodes, reorder the queue, and make your own playlists.
 
 ## Reference
 
-### <span id="context-menu"></span>Episode menu reference
+### Episode menu reference
 
 To open an episode's menu, right-click the episode, or select the three-dot button at the end of its row. Episodes on the Queue page and in **Up next** have no three-dot button, so right-click them, open their menu from another list that holds them, or use **Episode options** in the full player while the episode is loaded. The menu shows these items in this order:
 

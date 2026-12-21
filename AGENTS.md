@@ -311,8 +311,9 @@ terminal session and allow their documented timeout.
 
 ## Documentation
 Docs are an Astro Starlight site in `docs/`, a standalone pnpm workspace with its
-own `pnpm-workspace.yaml` and `pnpm-lock.yaml`. Pages live in `docs/src/content/docs/` and the sidebar
-in `docs/src/site.mjs`. Every page sets `slug:` frontmatter to pin its URL, and
+own `pnpm-workspace.yaml` and `pnpm-lock.yaml`. It uses the shared obsidian.guide theme, a
+synced copy in `docs/src/obsidian-guide-theme/` that is never edited here. Pages
+live in `docs/src/content/docs/` and the sidebar in `docs/astro.config.mjs`. Every page sets `slug:` frontmatter to pin its URL, and
 the build fails without it. Update docs with user-facing behavior changes, new
 commands, API changes, template syntax, transcript behavior, local-file
 behavior, or import/export changes.
@@ -325,9 +326,9 @@ them in light and dark from the seeded vault in `docs/screenshots/`. Rerun it
 after a UI change instead of adding images by hand.
 
 Use `pnpm run docs:build` to validate docs locally. It installs the docs
-dependencies and runs `astro build`, which fails on a broken internal link or
+dependencies, runs `astro build`, and fails on a broken internal link or
 anchor, a page missing from the sidebar, or a published heading id that no
-longer resolves. Cloudflare Pages builds from `docs/` and publishes `docs/dist`,
+longer resolves. Run `pnpm --dir docs run check` for `astro check`. Cloudflare Pages builds from `docs/` and publishes `docs/dist`,
 configured in `docs/wrangler.jsonc`. See `docs/README.md` for the docs project
 layout.
 

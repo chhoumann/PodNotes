@@ -24,7 +24,7 @@ The [episode menu reference](/podcasts/#episode-menu-reference) lists the other 
 
 With no episode loaded, **PodNotes: Create episode note** also creates a note for any episode. Select a podcast, then an episode, and PodNotes creates or opens that episode's note.
 
-## <span id="create-a-feed-note-for-a-podcast"></span>Create a podcast note
+## Create a podcast note
 
 A podcast note describes a whole podcast, with its artwork, author, description, website, and feed URL.
 

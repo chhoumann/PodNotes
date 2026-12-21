@@ -1,7 +1,6 @@
 ---
 title: Use with QuickAdd
 slug: QuickAdd
-legacyTitleId: quickadd
 description: Call the PodNotes API from QuickAdd to capture timestamps with comments and create episode notes from your own template.
 ---
 
@@ -27,7 +26,7 @@ PodNotes shows no **Undo** for these captures, because QuickAdd writes the text.
 
 QuickAdd's API docs describe how PodNotes picks, looks up, and runs a choice, under [Choice Execution](https://quickadd.obsidian.guide/docs/QuickAddAPI/#choice-execution), and how **Create** imports one, under [Packages](https://quickadd.obsidian.guide/docs/QuickAddAPI/#packages).
 
-## <span id="timestamp-capture"></span>Capture a timestamp with a comment
+## Capture a timestamp with a comment
 
 A Capture choice, with no macro, writes a timestamp link and your comment on a new line below the cursor:
 
@@ -75,7 +74,7 @@ To run the capture from a hotkey:
 
 QuickAdd's [Capture docs](https://quickadd.obsidian.guide/docs/Choices/CaptureChoice/) describe the other options.
 
-## <span id="add-podcast-note"></span>Create an episode note from your own template
+## Create an episode note from your own template
 
 This macro runs a user script that saves the loaded episode's fields as QuickAdd variables. A Template choice then fills your template with them and asks you for the rest.
 

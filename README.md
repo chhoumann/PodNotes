@@ -32,12 +32,12 @@
 - **Capture the moment.** One command inserts a timestamp link, such as `00:12:41`, into your note. Select it later to play from that second.
 - **Create a note for any episode.** A template fills in the show, date, description, and a link that resumes playback. Browse the notes as a table with Obsidian Bases.
 - **Take it with you.** PodNotes works on iOS and Android. Download episodes for offline listening, or play your own audio and video files.
-- **Transcribe episodes.** Save the transcript a podcast publishes for free, or transcribe the audio with your own OpenAI or Deepgram key.
+- **Transcribe episodes.** Save the transcript a podcast publishes for free, or transcribe the audio with your own ElevenLabs, Deepgram, OpenRouter, or OpenAI key, or your own OpenAI-compatible server.
 - **Build your own workflows.** Use the commands, the JavaScript API, and QuickAdd.
 
 ## Get started
 
-PodNotes needs Obsidian 1.13 or later.
+PodNotes needs Obsidian 1.13.4 or later.
 
 1. In Obsidian, open **Settings → Community plugins**. If you see **Exit Restricted mode**, select it. Select **Browse**, search for PodNotes, then select **Install** and **Enable**.
 2. In the PodNotes view, which opens in the right sidebar, search for a show or paste its RSS feed URL, then select the show.

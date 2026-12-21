@@ -11,7 +11,7 @@ other than the home page.
 
 - [ ] The sidebar groups pages by what the reader is doing, in this order:
       **Start here**, **Listen**, **Take notes**, **Your library**, **Automate**,
-      **Reference**, **Help**. `src/site.mjs` holds the sidebar.
+      **Reference**, **Help**. `astro.config.mjs` holds the sidebar.
 - [ ] Every answer is at most two clicks from the home page: the home page or the
       sidebar, then the page.
 - [ ] Each page has one job, named by its title. A page that does two jobs
@@ -22,8 +22,8 @@ other than the home page.
       and the FAQ may give a one-line fix that links to the page that owns the
       procedure.
 - [ ] URLs never break. Every page pins `slug:`. A moved page gets a 301 in
-      `public/_redirects`. A renamed heading keeps its old id with an empty
-      `<span id="old-id"></span>` (the build checks `legacy-fragments.json`).
+      `public/_redirects`. A renamed heading keeps its old id in
+      `legacy-anchors.json` (the build checks `legacy-fragments.json`).
 - [ ] Content lives in text, not only in images, so the raw `.md` page and
       `llms.txt` carry all of it.
 

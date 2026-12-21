@@ -62,7 +62,7 @@ Except on a phone, a note that you open from the player opens next to the PodNot
 The full player has three panels:
 
 - **Chapters** lists the episode's chapters. It appears only when the episode has chapters.
-- **Transcript** shows the transcript that the episode's feed publishes.
+- **Transcript** shows the transcript that the episode's feed publishes, or else the episode's saved transcript note.
 - **Up next** shows the queue.
 
 In a narrow view, the panel buttons are at the bottom of the full player. Select one to show its panel in place of the artwork, and select it again to hide the panel. In a wide view, such as a tab in the main area, the panels are tabs beside the player.
@@ -75,7 +75,7 @@ The chapters come from the chapters file in the episode's feed. Without one, Pod
 
 ### Read the transcript
 
-The panel loads the transcript that the episode's feed publishes. Its top line reads **Feed transcript** and **Free**.
+The panel loads the transcript that the episode's feed publishes. Its top line reads **Feed transcript** and **Free**. When the feed publishes no transcript, or its transcript does not load, the panel shows the episode's transcript note from **Transcript path** instead, and its top line reads **Saved note**. The note's lines play from the times its timestamp links point to. A note without times shows as paragraphs you can read and search.
 
 ![The Transcript panel of the full player, with timed lines, speaker names, and the current line highlighted](/screenshots/transcript.webp)
 
@@ -88,11 +88,11 @@ This clip opens **Transcript**, selects a line to play from it, and finds the wo
 
 ![The full player's Transcript panel: a selected line plays from its time, and a search for walk shows only the lines that contain it](/videos/transcript.mp4)
 
-When the feed publishes no transcript, the panel says "No transcript in this feed". For an audio episode, it offers **Transcribe with ElevenLabs**, or **Transcribe with** whichever cloud **Transcription provider** you chose, with a **Paid** tag (or **Transcribe with your server** without a **Paid** tag when **OpenAI-compatible server** is chosen):
+When the feed publishes no transcript and the episode has no transcript note, the panel says "No transcript in this feed". For an audio episode, it offers **Transcribe with ElevenLabs**, or **Transcribe with** whichever cloud **Transcription provider** you chose, with a **Paid** tag (or **Transcribe with your server** without a **Paid** tag when **OpenAI-compatible server** is chosen):
 
 - The button transcribes the audio with your chosen provider. Cloud providers bill your own account for it, and **OpenAI-compatible server** sends the audio to **Server address**. See [What transcription costs](/transcripts/#what-transcription-costs).
 - Before the provider is set up on this device, a notice asks for the missing key, **Server address**, or **Server model**. See [Choose a transcription provider](/transcription-providers/).
-- The result is a transcript note, which PodNotes opens. The panel shows only transcripts that feeds publish, so it does not show the note's lines.
+- The result is a transcript note, which PodNotes opens. The panel then shows the note's lines, and it reads the note again each time you edit it.
 - Once the episode's transcript note exists, the panel offers **Open note** in place of the transcribe button, and also next to **Retry** when the transcript did not load.
 - Offline, the transcribe button and **Save as note** are turned off, and **Open note** still works. **Transcribe with your server** stays on, so a server on your computer can transcribe a local file without a connection.
 

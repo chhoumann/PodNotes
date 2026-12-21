@@ -1,0 +1,115 @@
+{
+	"QuickAdd": {
+		"": ["quickadd"],
+		"Capture a timestamp with a comment": ["timestamp-capture"],
+		"Create an episode note from your own template": ["add-podcast-note"]
+	},
+	"api": {
+		"": ["api"],
+		"getTranscript()": ["gettranscriptepisode-episode"],
+		"getPodcastTimeFormatted()": [
+			"getpodcasttimeformattedformat-string-linkify-boolean-offsetseconds-number"
+		],
+		"getPodcastSegmentFormatted()": [
+			"getpodcastsegmentformattedformat-string-starttime-number-endtime-number-linkify-boolean"
+		]
+	},
+	"commands": {
+		"Capture Last 10 Seconds / Capture Last 20 Seconds": [
+			"capture-last-10-seconds-capture-last-20-seconds"
+		]
+	},
+	"import_export": {
+		"Import podcasts from OPML": ["importing"],
+		"Export podcasts to OPML": ["exporting"],
+		"Back up or move your settings": ["settings-templates", "settings--templates"],
+		"Export your settings": ["exporting-settings"],
+		"Import your settings": ["importing-settings"]
+	},
+	"index": {
+		"": ["podnotes"],
+		"What you can do": [
+			"features",
+			"screenshots",
+			"demo",
+			"podcast-search",
+			"podcast-grid",
+			"episode-list",
+			"player",
+			"timestamps",
+			"episode-notes",
+			"browse-your-library-with-bases",
+			"transcripts-with-speaker-labels"
+		],
+		"Start in three steps": ["installation", "installation-with-brat", "manual-installation"]
+	},
+	"local_files": {
+		"Find your files on the Local files page": ["find-your-files-in-local-files"]
+	},
+	"mobile": {
+		"Open the player": ["enable-podnotes-and-open-the-player"],
+		"Control playback from a headset or the lock screen": ["capture-with-a-headset"],
+		"Limits on phones": ["known-limits-and-verified-devices"]
+	},
+	"notes": {
+		"Create a podcast note": ["create-a-feed-note-for-a-podcast"]
+	},
+	"podcasts": {
+		"Add a podcast": ["adding-podcasts"],
+		"Browse episodes": ["episode-list", "how-many-latest-episodes-are-shown"],
+		"Play an episode": ["player"],
+		"Queue and playlists": ["playlists", "reordering-the-queue", "turning-off-the-queue"],
+		"Episode menu reference": ["context-menu"]
+	},
+	"settings": {
+		"Notes": ["episode-notes", "feed-notes"],
+		"Library": ["importexport"],
+		"Import and export": ["preferences--templates"],
+		"Settings that moved or were removed": ["search-podcasts", "playlists", "performance"]
+	},
+	"sync": {
+		"What PodNotes saves": ["plugin-data-and-notes"],
+		"API keys and private feeds on each device": ["secrets-on-each-device"],
+		"Removed downloads and existing links": ["removal-and-existing-links"],
+		"When PodNotes cannot save": ["unreadable-plugin-data"]
+	},
+	"templates": {
+		"File path tags": ["file-path"],
+		"Episode note tags": ["note-template"],
+		"Feed link tags": ["linking-an-episode-to-its-podcast-feed-note"],
+		"Default episode note template": ["using-the-default-template-with-bases"],
+		"Podcast note tags": ["podcast-feed-notes", "feed-note-tags"],
+		"Transcript and timestamp tags": ["transcript-and-timestamp-templates"]
+	},
+	"timestamps": {
+		"Capture a timestamp": ["capturing-timestamps"],
+		"Capture a range": ["capturing-segments"],
+		"Change what a capture inserts": ["settings", "change-the-format"],
+		"Example templates": ["example-formats"]
+	},
+	"transcription-providers": {
+		"Set up ElevenLabs, Deepgram, or OpenAI": [
+			"set-up-elevenlabs",
+			"set-up-deepgram",
+			"set-up-openai"
+		],
+		"Provider and model reference": ["provider-comparison"]
+	},
+	"transcripts": {
+		"": ["transcripts"],
+		"Transcribe an episode": [
+			"creating-a-transcript",
+			"setting-up",
+			"set-up-an-openai-key",
+			"cost",
+			"what-transcription-costs",
+			"how-api-keys-are-stored",
+			"api-key-storage"
+		],
+		"Timestamps in transcripts": ["transcripts-that-feeds-publish"],
+		"Speaker labels": ["speaker-diarization", "enabling-it", "add-speaker-labels"],
+		"Change the speaker label format": ["speaker-label-format"],
+		"Change where transcripts go and what they contain": ["transcript-template"],
+		"Limits": ["limits-and-error-messages"]
+	}
+}
