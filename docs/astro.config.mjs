@@ -2,6 +2,7 @@
 import { fileURLToPath } from "node:url";
 import { satteri } from "@astrojs/markdown-satteri";
 import { createObsidianDocsConfig } from "./src/obsidian-guide-theme/config/createObsidianDocsConfig.ts";
+import { renderMermaid } from "./src/obsidian-guide-theme/lib/mermaid.ts";
 import { wrapTables } from "./src/obsidian-guide-theme/lib/wrap-tables.ts";
 import {
 	podnotesLegacyAnchors,
@@ -14,6 +15,7 @@ const siteUrl = "https://podnotes.obsidian.guide";
 const theme = createObsidianDocsConfig({
 	name: "PodNotes",
 	slug: "podnotes",
+	icon: "podnotes",
 	tagline:
 		"A podcast player for Obsidian that plays beside your notes, captures timestamp links, and creates a note for every episode.",
 	repoUrl: "https://github.com/chhoumann/PodNotes",
@@ -69,6 +71,7 @@ const config = {
 	markdown: {
 		...theme.markdown,
 		processor: satteri({
+			mdastPlugins: [renderMermaid],
 			hastPlugins: [podnotesStackedTables, wrapTables, podnotesMedia, podnotesLegacyAnchors],
 		}),
 	},
