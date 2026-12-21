@@ -45,7 +45,7 @@ const OPENROUTER_TRANSCRIPTIONS = "https://openrouter.ai/api/v1/audio/transcript
 const OPENROUTER_CATALOG = "https://openrouter.ai/api/v1/models?";
 const OPENROUTER_MODELS = [
 	"x-ai/grok-stt-2.0",
-	"elevenlabs/scribe-v2",
+	"elevenlabs/scribe-v3",
 	"microsoft/mai-transcribe-2.5",
 	"mistralai/voxtral-mini-transcribe-3-0",
 	"qwen/qwen3-asr-1.7b",

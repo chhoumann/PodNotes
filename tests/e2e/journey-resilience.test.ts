@@ -953,7 +953,7 @@ describe("resilience journeys", () => {
 			return server;
 		};
 
-		test("J-TR-09 a public episode goes to Scribe v2 by its address in one request, and its audio is not fetched", async () => {
+		test("J-TR-09 a public episode goes to Scribe v3 by its address in one request, and its audio is not fetched", async () => {
 			const { obsidian } = getContext();
 			const spoken: FixtureEpisode = {
 				title: "Spoken Episode",
@@ -967,14 +967,14 @@ describe("resilience journeys", () => {
 				episodes: [spoken],
 			};
 
-			const server = await transcribeWithOpenRouter(show, spoken, "elevenlabs/scribe-v2");
+			const server = await transcribeWithOpenRouter(show, spoken, "elevenlabs/scribe-v3");
 
 			expect(await openRouterRequests(obsidian)).toEqual([
 				{
 					method: "POST",
 					authorization: "Bearer sk-or-journey-test",
 					contentType: "application/json",
-					model: "elevenlabs/scribe-v2",
+					model: "elevenlabs/scribe-v3",
 					diarize: true,
 					granularities: ["word"],
 					url: server.mediaUrl(show, spoken),

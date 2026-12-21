@@ -1363,7 +1363,7 @@ describe("TranscriptionService", () => {
 		const EVERY_MODEL = catalog({
 			"x-ai/grok-stt-2.0": null,
 			"x-ai/grok-stt-1.0": "2026-11-15",
-			"elevenlabs/scribe-v2": null,
+			"elevenlabs/scribe-v3": null,
 			"microsoft/mai-transcribe-2.5": null,
 			"mistralai/voxtral-mini-transcribe-3-0": null,
 			"qwen/qwen3-asr-1.7b": null,
@@ -1421,7 +1421,7 @@ describe("TranscriptionService", () => {
 			expect(savedNote(plugin)).toBe(labeled);
 		});
 
-		test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
+		test.each(["elevenlabs/scribe-v3", "microsoft/mai-transcribe-2.5"])(
 			"%s gets an upload as multipart, asked for speaker labels beside the model",
 			async (model) => {
 				openRouter();
@@ -1445,7 +1445,7 @@ describe("TranscriptionService", () => {
 			},
 		);
 
-		test.each(["x-ai/grok-stt-2.0", "elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
+		test.each(["x-ai/grok-stt-2.0", "elevenlabs/scribe-v3", "microsoft/mai-transcribe-2.5"])(
 			"with speaker labels off, %s is asked for none, and the note names no speaker",
 			async (model) => {
 				openRouter();
@@ -1461,7 +1461,7 @@ describe("TranscriptionService", () => {
 			},
 		);
 
-		test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
+		test.each(["elevenlabs/scribe-v3", "microsoft/mai-transcribe-2.5"])(
 			"with speaker labels off, %s is still asked for word times, which OpenRouter sends only when asked",
 			async (model) => {
 				openRouter((request) =>
@@ -1490,7 +1490,7 @@ describe("TranscriptionService", () => {
 			},
 		);
 
-		test("Scribe v2 uploads the episode once when OpenRouter's provider cannot download its address", async () => {
+		test("Scribe v3 uploads the episode once when OpenRouter's provider cannot download its address", async () => {
 			openRouter((request) =>
 				request.contentType === "application/json"
 					? Response.json(
@@ -1506,7 +1506,7 @@ describe("TranscriptionService", () => {
 					: Response.json(answers),
 			);
 			const plugin = useOpenRouter({
-				model: "elevenlabs/scribe-v2",
+				model: "elevenlabs/scribe-v3",
 				feeds: savedFeedRepository(publicFeed, [mockEpisode]),
 			});
 
@@ -1520,10 +1520,10 @@ describe("TranscriptionService", () => {
 			expect(savedNote(plugin)).toBe(labeled);
 		});
 
-		test("Scribe v2 takes a public episode by its address in one request, and its audio is never loaded", async () => {
+		test("Scribe v3 takes a public episode by its address in one request, and its audio is never loaded", async () => {
 			openRouter();
 			const plugin = useOpenRouter({
-				model: "elevenlabs/scribe-v2",
+				model: "elevenlabs/scribe-v3",
 				feeds: savedFeedRepository(publicFeed, [mockEpisode]),
 			});
 
@@ -1535,7 +1535,7 @@ describe("TranscriptionService", () => {
 			expect(request.headers).toEqual({ Authorization: "Bearer openrouter-key" });
 			expect(request.contentType).toBe("application/json");
 			expect(sentJson(request)).toEqual({
-				model: "elevenlabs/scribe-v2",
+				model: "elevenlabs/scribe-v3",
 				input_audio: { url: "https://example.com/episode.mp3", format: "mp3" },
 				response_format: "verbose_json",
 				timestamp_granularities: ["word"],
@@ -1548,12 +1548,12 @@ describe("TranscriptionService", () => {
 			[1800, "by its address", true],
 			[1801, "in parts it uploads", false],
 		])(
-			"Scribe v2 takes a public episode the feed says lasts %i s %s",
+			"Scribe v3 takes a public episode the feed says lasts %i s %s",
 			async (duration, _, byAddress) => {
 				openRouter();
 				const episode: Episode = { ...mockEpisode, duration };
 				const plugin = useOpenRouter({
-					model: "elevenlabs/scribe-v2",
+					model: "elevenlabs/scribe-v3",
 					feeds: savedFeedRepository(publicFeed, [episode]),
 				});
 
@@ -2204,7 +2204,7 @@ describe("TranscriptionService", () => {
 				expect(spoken(savedNote(plugin))).toEqual(["1 Ann", "2 Bob", "3 Bob", "4 Ann"]);
 			});
 
-			test.each(["elevenlabs/scribe-v2", "microsoft/mai-transcribe-2.5"])(
+			test.each(["elevenlabs/scribe-v3", "microsoft/mai-transcribe-2.5"])(
 				"%s sends no reel: labels from two parts never name the same speaker, and the notice says unmatched speakers got new numbers",
 				async (model) => {
 					getEpisodeAudioBufferMock.mockResolvedValue(episode());
@@ -2316,10 +2316,10 @@ describe("TranscriptionService", () => {
 				undefined,
 				catalog({ "x-ai/grok-stt-2.0": null, "microsoft/mai-transcribe-2.5": null }),
 			);
-			const plugin = useOpenRouter({ model: "elevenlabs/scribe-v2" });
+			const plugin = useOpenRouter({ model: "elevenlabs/scribe-v3" });
 
 			await expect(finalNotice(plugin)).resolves.toBe(
-				"OpenRouter no longer offers ElevenLabs Scribe v2, so PodNotes used Grok STT 2.0.",
+				"OpenRouter no longer offers ElevenLabs Scribe v3, so PodNotes used Grok STT 2.0.",
 			);
 
 			expect(await Promise.all(sent().map(sentModel))).toEqual(["x-ai/grok-stt-2.0"]);
@@ -2331,7 +2331,7 @@ describe("TranscriptionService", () => {
 				undefined,
 				catalog({
 					"x-ai/grok-stt-2.0": today,
-					"elevenlabs/scribe-v2": null,
+					"elevenlabs/scribe-v3": null,
 					"microsoft/mai-transcribe-2.5": null,
 				}),
 			);
@@ -2339,7 +2339,7 @@ describe("TranscriptionService", () => {
 
 			await expect(finalNotice(plugin)).resolves.toBe("Transcription completed and saved.");
 
-			expect(await Promise.all(sent().map(sentModel))).toEqual(["elevenlabs/scribe-v2"]);
+			expect(await Promise.all(sent().map(sentModel))).toEqual(["elevenlabs/scribe-v3"]);
 		});
 
 		test("a catalog that cannot be read leaves every model offered, and the next job reads it again", async () => {
@@ -2350,14 +2350,14 @@ describe("TranscriptionService", () => {
 					? new Response("", { status: 503 })
 					: Response.json(catalog({ "x-ai/grok-stt-2.0": null }));
 			});
-			const plugin = useOpenRouter({ model: "elevenlabs/scribe-v2" });
+			const plugin = useOpenRouter({ model: "elevenlabs/scribe-v3" });
 
 			await transcribe(plugin);
 			await transcribe(plugin);
 
 			expect(reads).toBe(2);
 			expect(await Promise.all(sent().map(sentModel))).toEqual([
-				"elevenlabs/scribe-v2",
+				"elevenlabs/scribe-v3",
 				"x-ai/grok-stt-2.0",
 			]);
 		});

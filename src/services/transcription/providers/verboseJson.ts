@@ -32,7 +32,7 @@ function joined(words: Word[]): Word[] {
 }
 
 function wordOf(item: unknown): Word[] {
-	// Scribe v2 also lists sounds, such as "[gentle music]", as `audio_event` items.
+	// Scribe also lists sounds, such as "[gentle music]", as `audio_event` items.
 	if (!isPlainObject(item) || (item.type ?? "word") !== "word") return [];
 	const { word: text, start, end, speaker } = item;
 	if (typeof text !== "string" || typeof start !== "number" || typeof end !== "number") {

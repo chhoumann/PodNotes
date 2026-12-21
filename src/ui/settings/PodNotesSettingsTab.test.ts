@@ -501,7 +501,7 @@ describe("Transcripts", () => {
 			expect(options(model())).toEqual([
 				["", "Recommended (Grok STT 2.0)"],
 				["x-ai/grok-stt-2.0", "Grok STT 2.0"],
-				["elevenlabs/scribe-v2", "ElevenLabs Scribe v2"],
+				["elevenlabs/scribe-v3", "ElevenLabs Scribe v3"],
 				["microsoft/mai-transcribe-2.5", "MAI-Transcribe 2.5"],
 				["mistralai/voxtral-mini-transcribe-3-0", "Voxtral Mini Transcribe 3"],
 				["qwen/qwen3-asr-1.7b", "Qwen3 ASR 1.7B"],
@@ -550,12 +550,12 @@ describe("Transcripts", () => {
 		test("a chosen model the catalog no longer lists stays selected, marked as no longer offered", async () => {
 			listing({ "x-ai/grok-stt-2.0": null, "microsoft/mai-transcribe-2.5": null });
 			const { model, writes } = openTranscripts(
-				transcript({ provider: "openrouter", model: "elevenlabs/scribe-v2" }),
+				transcript({ provider: "openrouter", model: "elevenlabs/scribe-v3" }),
 			);
 
 			await settled();
 
-			expect(model()).toHaveDisplayValue("ElevenLabs Scribe v2, no longer offered");
+			expect(model()).toHaveDisplayValue("ElevenLabs Scribe v3, no longer offered");
 			expect(await writes()).toBe(0);
 		});
 	});
