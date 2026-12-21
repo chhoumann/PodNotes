@@ -34,7 +34,7 @@ This command always sends the episode to your chosen provider. Cloud providers u
 
 ## Read the transcript in the player
 
-The full player's **Transcript** panel displays the transcript that an episode's feed publishes, without saving a note. It shows **Feed transcript** and **Free** at the top.
+The full player's **Transcript** panel shows the transcript that an episode's feed publishes, without saving a note. Its top line reads **Feed transcript** and **Free**. When the feed publishes no transcript, or its transcript does not load, the panel shows the episode's saved transcript note instead, and its top line reads **Saved note**.
 
 1. In the full player, select **Transcript**.
 2. In the transcript list, select a line with a time to play the episode from that moment. A transcript without times can only be read.
@@ -45,7 +45,7 @@ This clip opens **Transcript**, selects a line to jump to its time, and searches
 
 ![The full player's Transcript panel: a selected line plays from its time, and a search for walk shows only the lines that contain it](/videos/transcript.mp4)
 
-When an episode has no feed transcript, the panel says "No transcript in this feed", or "No transcript yet" for a local file. For an audio episode, it offers **Transcribe with ElevenLabs** (or your chosen cloud **Transcription provider**) with a **Paid** tag, or **Transcribe with your server** without a **Paid** tag when **OpenAI-compatible server** is selected. Selecting the button runs the same audio transcription as **PodNotes: Transcribe current episode from audio**. Once the transcript note exists, the panel shows **Open note** instead. While your device is offline, **Save as note** and a cloud provider's transcribe button are disabled, and **Transcribe with your server** and **Open note** remain available.
+When an episode has neither a feed transcript nor a saved transcript note, the panel says "No transcript in this feed", or "No transcript yet" for a local file. For an audio episode, it offers **Transcribe with ElevenLabs** (or your chosen cloud **Transcription provider**) with a **Paid** tag, or **Transcribe with your server** without a **Paid** tag when **OpenAI-compatible server** is selected. Selecting the button runs the same audio transcription as **PodNotes: Transcribe current episode from audio**. Once the transcript note exists, the panel shows **Open note** instead. While your device is offline, **Save as note** and a cloud provider's transcribe button are disabled, and **Transcribe with your server** and **Open note** remain available.
 
 ## <span id="transcripts-that-feeds-publish"></span>Timestamps in transcripts
 
@@ -77,7 +77,7 @@ In a transcript that a feed publishes, PodNotes uses the speaker names from the 
 
 ### Models and speaker labels
 
-- **ElevenLabs** (**Scribe v3**), **Deepgram** (**Nova-3**), and three **OpenRouter** models (**Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2**) label speakers.
+- **ElevenLabs** (**Scribe v3**), **Deepgram** (**Nova-3**), and three **OpenRouter** models (**Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2.5**) label speakers.
 - OpenRouter's **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**, **OpenAI** (**GPT Transcribe**), and **OpenAI-compatible server** do not label speakers. When one of them is selected, the **Speaker labels** row reads `"\<Model\> does not label speakers."` (for example `"Voxtral Mini Transcribe 3 does not label speakers."` or `"OpenAI-compatible server does not label speakers."`). If **Speaker labels** is off, the toggle is disabled. If **Speaker labels** was already on, the toggle stays active so you can turn it off. Transcribing with one of them while **Speaker labels** is on saves the note without speaker labels and shows a notice: `"Saved without speaker labels, because \<Model\> does not label speakers. These providers do: ElevenLabs, Deepgram, OpenRouter."`
 - If a model that supports speaker labels returns no speaker tags for an episode, PodNotes saves the note without labels and shows `"Saved without speaker labels, because \<Model\> returned none."`
 
@@ -85,10 +85,10 @@ In a transcript that a feed publishes, PodNotes uses the speaker names from the 
 
 **ElevenLabs** (up to 5 GB and 15 hours) and **Deepgram** (up to 2 GB) transcribe a full episode in one request, so each speaker keeps the same number from start to finish. **OpenRouter** also transcribes a full public podcast episode in one request when you select **ElevenLabs Scribe v2**, the feed lists the episode at 30 minutes or less, and OpenRouter can fetch the episode URL directly.
 
-When **OpenRouter** uploads audio from your device, PodNotes splits the episode into parts past 18 MB or 30 minutes on **Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2**, and past 12 MB or 15 minutes on **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**:
+When **OpenRouter** uploads audio from your device, PodNotes splits the episode into parts past 18 MB or 30 minutes on **Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2.5**, and past 12 MB or 15 minutes on **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**:
 
 - **Grok STT 2.0** (the recommended OpenRouter model): for MP3 episodes, PodNotes cuts a short clip reel of voices that speak for at least 2.6 seconds and sends one extra request to match them across parts. Matched voices keep one speaker number for the whole episode.
-- **ElevenLabs Scribe v2** (on private feeds, local files, or other uploads) and **MAI-Transcribe 2**: PodNotes cannot tell whether a voice in one part is a voice from an earlier part, so each part's speakers get new numbers. One person can speak as `1` in part one and as `3` in part two. The same happens on **Grok STT 2.0** when a split upload is not MP3, has fewer than two voice turns of at least 2.6 seconds across parts, or cannot complete the matching request. PodNotes saves the note and shows a warning: `"OpenRouter transcribed this episode in \<N\> parts. Speakers not matched across parts got new numbers, so one person can have more than one."`
+- **ElevenLabs Scribe v2** (on private feeds, local files, or other uploads) and **MAI-Transcribe 2.5**: PodNotes cannot tell whether a voice in one part is a voice from an earlier part, so each part's speakers get new numbers. One person can speak as `1` in part one and as `3` in part two. The same happens on **Grok STT 2.0** when a split upload is not MP3, has fewer than two voice turns of at least 2.6 seconds across parts, or cannot complete the matching request. PodNotes saves the note and shows a warning: `"OpenRouter transcribed this episode in \<N\> parts. Speakers not matched across parts got new numbers, so one person can have more than one."`
 - **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**: neither model labels speakers, and timestamps continue from the start of the episode across parts.
 
 ### <span id="speaker-label-format"></span>Change the speaker label format
@@ -99,6 +99,22 @@ If the selected model or provider does not label speakers and **Speaker labels**
 2. In **Speaker label format**, enter the text to place before each speaker's turn, such as `**Speaker {{speaker}}:**` followed by a space.
 
 `{{speaker}}` becomes the speaker number or feed speaker name, and the formatted text fills `{{transcript}}` in **Transcript template**. Transcripts that feeds publish keep using **Speaker label format** even if you turn **Speaker labels** off afterwards.
+
+## Change the paragraph length
+
+PodNotes groups the timed lines of a transcript into paragraphs when it saves the note. Each paragraph starts with its time, so shorter paragraphs give you more places to play from.
+
+1. Open **Settings → PodNotes**.
+2. Under **Transcripts**, set **Transcript paragraph length**.
+
+| Choice | Paragraphs |
+| --- | --- |
+| **Default (~30-60s)** | End at the first sentence end after 30 seconds, or after 60 seconds. |
+| **Short (~8-20s)** | End at the first sentence end after 8 seconds, or after 20 seconds. |
+| **Sentences (~5-30s)** | End at the first sentence end after 5 seconds, or after 30 seconds. |
+| **Per segment** | One paragraph for each line that the feed or the provider returns. |
+
+A new speaker or a long pause always starts a new paragraph. The setting applies to transcripts you save after you change it, from a feed or from audio. Notes you saved before keep their paragraphs. To regroup one, delete its note and transcribe the episode again. A transcript without times stays as the feed or provider wrote it.
 
 ## <span id="transcript-template"></span>Change where transcripts go and what they contain
 

@@ -112,7 +112,7 @@ PodNotes does not import transcripts from Apple Podcasts. See [What transcriptio
 ### Which provider should I use?
 
 Start with **ElevenLabs**. It is the default on new installs, labels speakers, adds timestamps, and fetches public episodes up to 15 hours itself so your device uploads nothing.
-Use **OpenRouter** to run speech transcription on the same OpenRouter key and balance as your other AI tools: **Grok STT 2.0** (recommended), **ElevenLabs Scribe v2**, and **MAI-Transcribe 2** label speakers, and **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B** write plain transcripts without speaker labels.
+Use **OpenRouter** to run speech transcription on the same OpenRouter key and balance as your other AI tools: **Grok STT 2.0** (recommended), **ElevenLabs Scribe v2**, and **MAI-Transcribe 2.5** label speakers, and **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B** write plain transcripts without speaker labels.
 Use **Deepgram** if you already have a Deepgram key, **OpenAI-compatible server** to keep audio on your machine with a local server or connect a hosted `/v1/audio/transcriptions` endpoint, or **OpenAI** if you already have an OpenAI key and do not need timestamps or speaker labels. See [Choose a transcription provider](/transcription-providers/).
 
 ### Why does my transcript have no speaker labels?
@@ -121,7 +121,7 @@ Check these four causes:
 
 - **The feed published the transcript.** **PodNotes: Transcribe current episode** saves the feed's own transcript when one exists, and keeps speaker names only if the publisher wrote them into that file. Run **PodNotes: Transcribe current episode from audio** to transcribe with your provider instead.
 - **Speaker labels are turned off.** In **Settings → PodNotes**, under **Transcripts**, turn on **Speaker labels**, delete the old transcript note, and run the command again.
-- **Your selected model or provider does not label speakers.** OpenRouter's **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**, **OpenAI** (**GPT Transcribe**), and **OpenAI-compatible server** never label speakers, even when **Speaker labels** was left on. Switch to **ElevenLabs**, **Deepgram**, or an **OpenRouter** model that labels speakers (**Grok STT 2.0**, **ElevenLabs Scribe v2**, or **MAI-Transcribe 2**).
+- **Your selected model or provider does not label speakers.** OpenRouter's **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**, **OpenAI** (**GPT Transcribe**), and **OpenAI-compatible server** never label speakers, even when **Speaker labels** was left on. Switch to **ElevenLabs**, **Deepgram**, or an **OpenRouter** model that labels speakers (**Grok STT 2.0**, **ElevenLabs Scribe v2**, or **MAI-Transcribe 2.5**).
 - **The model returned no speaker labels.** A response with no speaker tags saves with the notice `"Saved without speaker labels, because <Model> returned none."` Try another model or provider if the episode has multiple speakers.
 
 See [Speaker labels](/transcripts/#speaker-labels).

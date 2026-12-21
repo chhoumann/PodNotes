@@ -8,7 +8,7 @@ Pick a speech-to-text provider or connect an OpenAI-compatible server so PodNote
 
 - **ElevenLabs** (default on new installs): speaker labels and clickable timestamps, fetched directly by ElevenLabs for public episodes up to 15 hours.
 - **Deepgram**: fast speaker labels and clickable timestamps, fetched directly for public episodes up to 2 GB.
-- **OpenRouter**: five models on one key and balance, with speaker-labeled **Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2**, plus low-error **Voxtral Mini Transcribe 3** and low-cost **Qwen3 ASR 1.7B**.
+- **OpenRouter**: five models on one key and balance, with speaker-labeled **Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2.5**, plus low-error **Voxtral Mini Transcribe 3** and low-cost **Qwen3 ASR 1.7B**.
 - **OpenAI**: plain-text transcripts without timestamps or speaker labels on an existing OpenAI key.
 - **OpenAI-compatible server**: any `/v1/audio/transcriptions` server, such as local `whisper.cpp`, `faster-whisper`, or `speaches` on your machine, or a hosted endpoint such as Groq.
 
@@ -34,7 +34,7 @@ If you restrict key permissions on ElevenLabs, enable Speech to Text. On OpenAI,
 3. Under **Transcripts**, in **Transcription provider**, select **OpenRouter**.
 4. Next to **OpenRouter API key**, select **Link...**, or **Change** when a key is already set.
 5. In the secret picker, create a secret that holds your key, or select one you saved before.
-6. In **Model**, select **Recommended (Grok STT 2.0)**, **ElevenLabs Scribe v2**, **MAI-Transcribe 2**, **Voxtral Mini Transcribe 3**, or **Qwen3 ASR 1.7B**.
+6. In **Model**, select **Recommended (Grok STT 2.0)**, **ElevenLabs Scribe v2**, **MAI-Transcribe 2.5**, **Voxtral Mini Transcribe 3**, or **Qwen3 ASR 1.7B**.
 
 The first three models add speaker labels and timestamps, while **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B** add timestamps without speaker labels. Compare all five in [OpenRouter models](/transcription-providers/#openrouter-models).
 
@@ -62,7 +62,7 @@ The first three models add speaker labels and timestamps, while **Voxtral Mini T
 | --- | --- | --- | --- | --- |
 | **ElevenLabs**<br>**Scribe v3** (recommended) | Speakers (`1`, `2`, `3`) and timestamps | Fetched by provider, so your device uploads nothing | One request up to 5 GB and 15 hours | [API keys](https://elevenlabs.io/app/developers/api-keys), [pricing](https://elevenlabs.io/pricing/api) |
 | **Deepgram**<br>**Nova-3** (recommended) | Speakers (`1`, `2`, `3`) and timestamps | Fetched by provider, so your device uploads nothing | One request up to 2 GB | [Console](https://console.deepgram.com/), [pricing](https://deepgram.com/pricing) |
-| **OpenRouter**<br>5 models (see table below) | Timestamps on all 5. Speakers (`1`, `2`, `3`) on **Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2**. | **ElevenLabs Scribe v2** fetches public URLs of episodes up to 30 min. The other four upload from your device. | **ElevenLabs Scribe v2** takes a public URL in one request when the feed lists the episode at 30 min or less. Uploads split past 18 MB / 30 min (or 12 MB / 15 min on **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**). | [Keys](https://openrouter.ai/settings/keys), [model rates](https://openrouter.ai/models?output_modalities=transcription) |
+| **OpenRouter**<br>5 models (see table below) | Timestamps on all 5. Speakers (`1`, `2`, `3`) on **Grok STT 2.0**, **ElevenLabs Scribe v2**, and **MAI-Transcribe 2.5**. | **ElevenLabs Scribe v2** fetches public URLs of episodes up to 30 min. The other four upload from your device. | **ElevenLabs Scribe v2** takes a public URL in one request when the feed lists the episode at 30 min or less. Uploads split past 18 MB / 30 min (or 12 MB / 15 min on **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**). | [Keys](https://openrouter.ai/settings/keys), [model rates](https://openrouter.ai/models?output_modalities=transcription) |
 | **OpenAI**<br>**GPT Transcribe** (recommended) | Plain text only (no speakers or timestamps) | Uploaded from your device | Split past 24 MB or 34.5 min | [API keys](https://platform.openai.com/api-keys), [pricing](https://openai.com/api/pricing/) |
 | **OpenAI-compatible server**<br>Any model ID your server offers | Timestamps when the server returns word or segment times, otherwise plain text. No speakers. | Uploaded from your device (stays on your machine with a local server) | Split past 24 MB | Optional bearer key, your own server or host's rates |
 
@@ -74,7 +74,7 @@ A provider fetches an episode URL directly only when you added the podcast to Po
 | --- | --- | --- | --- | --- |
 | **Grok STT 2.0** (recommended) | Yes (`1`, `2`, `3`) | Word and segment | Splits uploads past 18 MB or 30 min, and matches MP3 voices across parts | Default OpenRouter model |
 | **ElevenLabs Scribe v2** | Yes (`1`, `2`, `3`) | Word | Fetches public episode URLs in one request when the feed lists the episode at 30 min or less. Longer episodes and uploads split past 18 MB or 30 min, and each part's speakers get new numbers. | No device upload on public feeds |
-| **MAI-Transcribe 2** | Yes (`1`, `2`, `3`) | Word | Splits uploads past 18 MB or 30 min, and each part's speakers get new numbers | Speaker-labeled alternative |
+| **MAI-Transcribe 2.5** | Yes (`1`, `2`, `3`) | Word | Splits uploads past 18 MB or 30 min, and each part's speakers get new numbers | Speaker-labeled alternative |
 | **Voxtral Mini Transcribe 3** | No | Segment | Splits uploads past 12 MB or 15 min | Plain transcript, timed by passage |
 | **Qwen3 ASR 1.7B** | No | Word (PodNotes restores punctuation from the response text) | Splits uploads past 12 MB or 15 min | Plain transcript at a low rate, see [model rates](https://openrouter.ai/models?output_modalities=transcription) |
 
@@ -82,6 +82,7 @@ PodNotes reads OpenRouter's public transcription catalog when you open settings 
 
 - A model with a scheduled retirement date in the future shows that date in **Model**, such as `, ends 2027-06-01`.
 - If OpenRouter withdraws a model you selected earlier, **Model** marks it `, no longer offered`, and PodNotes uses the first model OpenRouter still offers, normally **Grok STT 2.0**, with a notice when you transcribe.
+- PodNotes 2.28.0 replaced **MAI-Transcribe 2** with **MAI-Transcribe 2.5**. If you selected the old model, **Model** shows `microsoft/mai-transcribe-2`, and PodNotes transcribes with **Grok STT 2.0** and says so in the notice. Select **MAI-Transcribe 2.5** in **Model** to keep using MAI.
 - If your [OpenRouter privacy settings](https://openrouter.ai/settings/privacy) block every route for a model, transcription stops with a notice asking you to change them or choose another model.
 
 ### API keys across devices and backups

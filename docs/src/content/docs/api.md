@@ -11,7 +11,8 @@ The API exists while PodNotes is enabled, and it works while the PodNotes view i
 
 ```ts
 export interface IAPI {
-	readonly podcast: Episode;
+	/** Undefined until an episode is selected. */
+	readonly podcast: Episode | undefined;
 	readonly transcript: Promise<string | null>;
 	readonly isPlaying: boolean;
 	readonly length: number;
@@ -60,8 +61,7 @@ The command returns one JSON object. It leaves playback and your library unchang
 
 ## `podcast`
 
-The loaded episode, also while it is paused. After Obsidian starts, it is the episode that PodNotes restored, before you play it.
-`IAPI` declares `Episode`, but the value is `undefined` until an episode is loaded.
+The loaded episode, also while it is paused. After Obsidian starts, it is the episode that PodNotes restored, before you play it. It is `undefined` until an episode is loaded, so check it before you read its fields.
 
 ```ts
 export type EpisodeMediaType = "audio" | "video";
@@ -75,6 +75,7 @@ export interface Episode {
 	podcastName: string;
 	feedUrl?: string;
 	guid?: string;
+	sharedTitle?: true;
 	artworkUrl?: string;
 	episodeDate?: Date;
 	itunesTitle?: string;
@@ -89,6 +90,7 @@ export interface Episode {
 - `url` is the episode's web page. It is the feed URL when the episode has no link, and a vault link for a local file.
 - `feedUrl` holds the placeholder of a private feed that you added and that PodNotes recognizes, instead of a URL you can fetch. For an episode of a private feed you have not added, opened from a link, it holds the private address.
 - `guid` is the episode's ID in its feed, from `<guid>`. Links and notes use it to find the episode after the podcast renames it. It is missing when the feed gives no ID, or gives the same ID to several episodes.
+- `sharedTitle` is `true` when another episode of the same feed has the same title.
 - `duration` is the length in seconds that the feed reports. It can differ from the player's measured `length`.
 - A local file has `podcastName: "local file"`, an empty `description` and `content`, and an optional `filePath`.
 

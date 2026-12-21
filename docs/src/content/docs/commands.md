@@ -30,6 +30,8 @@ Obsidian lists each PodNotes command with the **PodNotes:** prefix, but only whi
 
 A paused episode counts as loaded, and so does the episode that PodNotes restores, paused, when Obsidian starts. Hotkeys and workflow plugins use the ID.
 
+On desktop, the Obsidian CLI also runs `obsidian podnotes:status`, which prints the playback state and library counts as JSON. See [Read playback status from the command line](/api/#read-playback-status-from-the-command-line).
+
 ## Show player
 
 Reveals the PodNotes view, or opens it in the right sidebar when it is not open. When an episode is loaded, it also opens the full player. The **Show PodNotes** ribbon action only reveals the view.

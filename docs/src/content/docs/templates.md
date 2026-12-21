@@ -11,7 +11,7 @@ Look up every `{{tag}}` that PodNotes fills in when it creates a note, a downloa
 These rules apply to every template except **Speaker label format**:
 
 - Tag names ignore case. `{{currentDate}}` and `{{currentdate}}` are the same tag.
-- An unknown tag stays in the output as written, and PodNotes shows a notice that suggests a similar tag when it finds one.
+- An unknown tag stays in the output as written. When PodNotes creates a note, a podcast note, a transcript, or a download, or captures a timestamp, it shows a notice for each unknown tag, with a similar tag when it finds one. The previews in **Settings → PodNotes** show no notice.
 - Some tags take an argument after a colon, as in `{{date:YYYY}}`. Everything after the first colon is one argument, commas included.
 - An empty argument, as in `{{date:}}`, gives the tag's default.
 
