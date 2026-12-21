@@ -91,6 +91,10 @@ pnpm run docs:build
 The `Platforms` workflow runs `pnpm run test:unit` and `pnpm run test:tooling` on
 macOS and Windows for every PR and `master` push. It is not a required check.
 
+The `Obsidian review` workflow runs the Obsidian community directory review
+checks that `pnpm run lint` misses, from the reusable workflow in
+`chhoumann/obsidian-plugin-workflows`, on every PR. It is not a required check.
+
 ## Testing
 Vitest runs in Node and aliases `obsidian` to `tests/mocks/obsidian.ts`. A test
 file that needs a DOM or loads Svelte code starts with
@@ -412,8 +416,8 @@ workflow from `master`, so the PR still reports the old name. `Prepare release`
 also matches the `Test` workflow by its top-level `name:`, so renaming the
 workflow stops release planning without failing any check.
 
-The `Test`, `Documentation`, `PR Title`, `Dependency Review`, and `Platforms`
-workflows have no `concurrency` block. Do not add one: a group cancels a
+The `Test`, `Documentation`, `PR Title`, `Dependency Review`, `Platforms`, and
+`Obsidian review` workflows have no `concurrency` block. Do not add one: a group cancels a
 pending run when a newer run joins it, even with `cancel-in-progress: false`,
 and a cancelled run on a PR head turns its check rollup to `FAILURE`. Duplicate
 runs on one head, such as after a reopen, must all finish. `Model review` is no
