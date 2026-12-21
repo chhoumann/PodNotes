@@ -46,7 +46,7 @@ const NET = fileURLToPath(new URL("../../.claude/skills/verify/net.mjs", import.
 const THEMES = /** @type {const} */ (["light", "dark"]);
 const HERO = { width: 1440, height: 900, sidebar: 360 };
 const DEMO = { width: 1200, height: 900, sidebar: 360 };
-const SETTINGS_WINDOW = { width: 1120, height: 1080, sidebar: 360 };
+const SETTINGS_WINDOW = { width: 1120, height: 1200, sidebar: 360 };
 // Linux draws scrollbars that macOS hides until you scroll, and window buttons
 // that belong to the operating system, not to Obsidian.
 const CAPTURE_CSS = "::-webkit-scrollbar, .titlebar-button-container { display: none; }";
@@ -353,7 +353,7 @@ async function openTranscriptSettings(provider, serverUrl = "") {
 				.find((el) => el.querySelector(".setting-item-name")?.innerText === "Server address")
 				?.querySelector("input");
 			const model = items
-				.find((el) => el.querySelector(".setting-item-name")?.innerText === "Model" && el.offsetParent !== null)
+				.find((el) => el.querySelector(".setting-item-name")?.innerText === "Server model" && el.offsetParent !== null)
 				?.querySelector("input");
 			return address?.value === ${jsLiteral(serverUrl)} && model?.value === ${jsLiteral(EXAMPLE_SERVER_MODEL)};`
 			: `const group = ${TRANSCRIPT_GROUP};
@@ -829,14 +829,14 @@ async function main() {
 	watchNet();
 	await cdp("Emulation.setDeviceMetricsOverride", {
 		width: 390,
-		height: 1200,
+		height: 1500,
 		deviceScaleFactor: 2,
 		mobile: true,
 		screenWidth: 390,
-		screenHeight: 1200,
+		screenHeight: 1500,
 	});
 	await waitFor(
-		`return innerHeight === 1200 && devicePixelRatio === 2;`,
+		`return innerHeight === 1500 && devicePixelRatio === 2;`,
 		"The phone window did not grow for transcript settings",
 		5000,
 	);

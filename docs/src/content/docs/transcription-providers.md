@@ -38,7 +38,7 @@ If you restrict key permissions on ElevenLabs, enable Speech to Text. On OpenAI,
 
 The first three models add speaker labels and timestamps, while **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B** add timestamps without speaker labels. Compare all five in [OpenRouter models](/transcription-providers/#openrouter-models).
 
-![Transcripts settings with OpenRouter selected and the Model dropdown](/screenshots/openrouter-models.webp)
+![Transcripts settings with OpenRouter selected and the Model dropdown open on its five models](/screenshots/openrouter-models.webp)
 
 ## Set up an OpenAI-compatible server
 
