@@ -84,7 +84,7 @@ The default format is `- {{linktime}}` with a space at the end. It makes a list 
 After each capture, a notice says where the timestamp went and offers **Undo**. With **QuickAdd choice** set, the choice decides where it goes, and there is no **Undo**. See [Undo a capture](/timestamps/#undo-a-capture).
 Obsidian always lists the command, so you can add it to the mobile toolbar before you play anything. Without a loaded episode, it shows "Play an episode to capture". See [Capture timestamps](/timestamps/).
 
-## <span id="capture-last-10-seconds-capture-last-20-seconds"></span>Capture Last 10 Seconds / Capture Last 20 Seconds
+## Capture Last 10 Seconds / Capture Last 20 Seconds
 
 Inserts the last 10 or 20 seconds of playback as a range, in the style of **Timestamp template**, where [Capture Timestamp](/commands/#capture-timestamp) would insert a timestamp. With the default format, the range is a link that plays from the start of the range and pauses at its end.
 Obsidian always lists these commands. To add them to the mobile toolbar, see [Add a capture button to the editor toolbar](/mobile/#add-a-capture-button-to-the-editor-toolbar).

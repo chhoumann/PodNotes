@@ -14,7 +14,7 @@ Pick a speech-to-text provider or connect an OpenAI-compatible server so PodNote
 
 PodNotes charges nothing for transcription. Compare limits, timestamps, and model details in [Provider and model reference](/transcription-providers/#provider-and-model-reference).
 
-## <span id="set-up-elevenlabs"></span><span id="set-up-deepgram"></span><span id="set-up-openai"></span>Set up ElevenLabs, Deepgram, or OpenAI
+## Set up ElevenLabs, Deepgram, or OpenAI
 
 1. On your provider's site ([ElevenLabs](https://elevenlabs.io/app/developers/api-keys), [Deepgram](https://console.deepgram.com/), or [OpenAI](https://platform.openai.com/api-keys)), create an API key.
 2. In Obsidian, open **Settings → PodNotes**.
@@ -56,7 +56,7 @@ The first three models add speaker labels and timestamps, while **Voxtral Mini T
 - **Uploads and privacy:** PodNotes downloads or reads the episode on your device and uploads it in parts up to 24 MB. With a server on the same computer, audio stays on your machine. On a phone, `localhost` points to the phone itself, so enter your computer's local network or VPN address instead.
 - **Timestamps and speaker labels:** PodNotes requests `verbose_json` word and segment times, joins Whisper word pieces, and restores punctuation onto unpunctuated words from the full text. You get clickable paragraph timestamps when the server returns times, or plain text without timestamps when it returns text only or refuses timestamp options (`response_format`, `verbose_json`, or `timestamp_granularities`) with HTTP 400, in which case PodNotes retries for `json`. **OpenAI-compatible server** does not label speakers.
 
-## <span id="provider-comparison"></span>Provider and model reference
+## Provider and model reference
 
 | Provider and models | Labels and times | Public podcast feeds | Long episodes | Key and pricing |
 | --- | --- | --- | --- | --- |

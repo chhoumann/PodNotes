@@ -28,7 +28,7 @@ These settings decide what the previous-track and next-track buttons of a headse
 | **Previous track** | **Capture timestamp** | **Capture timestamp**, **Back by the skip length**, **Previous chapter** |
 | **Next track** | **Forward by the skip length** | **Forward by the skip length**, **Next in queue**, **Next chapter**, **Capture timestamp** |
 
-## <span id="episode-notes"></span><span id="feed-notes"></span>Notes
+## Notes
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -63,7 +63,7 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | --- | --- | --- |
 | **Download path** | `PodNotes/{{podcast}}/{{title}}` | Sets where downloaded episodes go. PodNotes adds the file extension. When the path has no `{{title}}`, a warning says that episodes would share a file name and a second download to it fails. See [Download an episode](/local_files/#download-an-episode). |
 
-## <span id="importexport"></span>Library
+## Library
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | **Export OPML** | `PodNotes_Export.opml` | **Export** saves the podcasts you added to an OPML file with this name in your vault. The file holds private feed addresses in plain text. See [Export podcasts to OPML](/import_export/#export-podcasts-to-opml). |
 | **Latest episodes per podcast** | 10 | Sets how many of each podcast's newest episodes **Latest episodes** shows, from 1 to 75. |
 
-## <span id="preferences--templates"></span>Import and export
+## Import and export
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -79,7 +79,7 @@ Only the API key row for the selected **Transcription provider** is shown. **Ser
 | **Include API keys** | Off | Adds the ElevenLabs, Deepgram, OpenRouter, OpenAI, and OpenAI-compatible server API keys stored on this device to the next export, in plain text. The export file sits in your vault, where sync and other plugins can read it. The toggle turns off again each time you open the tab. |
 | **Export settings** | `PodNotes_Settings.json` | **Export** saves your preferences, templates, feeds, playlists, queue, favorites, and playback progress to a file with this name in your vault. Private feeds that PodNotes recognizes keep their placeholder and reference, never their address, and other feed addresses stay as they are. It does not overwrite an existing file. See [Export your settings](/import_export/#export-your-settings). |
 
-## <span id="search-podcasts"></span><span id="playlists"></span><span id="performance"></span>Settings that moved or were removed
+## Settings that moved or were removed
 
 PodNotes 2.22.0 moved these out of the settings tab. [Update to 2.22.0](/upgrade/) lists what else changes when you update from 2.21.1 or earlier, and [Update to 2.25.0](/update-2-25/) covers the 2.25.0 transcription update.
 

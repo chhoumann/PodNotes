@@ -8,26 +8,28 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
 ## Layout
 
 - `STYLE.md` is the standard every page follows. Read it before you write.
+- `src/obsidian-guide-theme/` is the shared obsidian.guide Starlight theme, a
+  copy synced from its source repository with its `sync-theme.mjs` script.
+  Never edit it here. Its README says what it provides: the header, search,
+  the light and dark themes, **Copy Markdown**, and the LLM files below.
+- `astro.config.mjs` describes the site: its name, links, and sidebar, passed to
+  the theme's `createObsidianDocsConfig`. It also adds PodNotes' Markdown
+  plugins from `src/podnotes-markdown.mjs` and the screenshot styles in
+  `src/styles/podnotes.css`.
 - `src/content/docs/` holds the pages as markdown. Each page sets `slug:`
   frontmatter to its URL path. For example, `slug: commands` serves
   `/commands/`, and `slug: index` serves `/`. The build fails if a page has no
   `slug:`, because Astro would otherwise lowercase the generated slug and
   change URLs such as `/QuickAdd/`. If you change a slug, add a 301 in
-  `public/_redirects`.
-- `index.md` is the landing page. It uses Starlight's splash template, and
-  `src/components/Hero.astro` renders its hero with the hero screenshot.
-- `astro.config.mjs` holds the Starlight config. The sidebar lives in
-  `src/site.mjs`, which the LLM files below also read. `src/styles/custom.css`
-  holds the theme.
-- `src/components/MarkdownContent.astro` post-processes every page:
-  `src/screenshots.mjs` gives each screenshot its size, its dark twin, and its
-  phone crop, and `src/tables.mjs` labels table cells so wide tables stack on
-  phones.
-- `scripts/legacy-fragments.mjs` runs after every build and fails it if a
-  heading fragment the site has published (`legacy-fragments.json`) has no
-  target. When a heading's new id differs from the old one, start the heading
-  with an empty `<span id="old-id"></span>`, as `commands.md` does. For an old
-  page-title id, set `legacyTitleId:` in the frontmatter instead.
+  `public/_redirects`. Every page must be in the sidebar.
+- `legacy-anchors.json` keeps old section links working. For each page slug, it
+  lists old ids under the text of the heading they now point to, or under `""`
+  for the top of the page. The build adds each as an empty `<span id>`, so the
+  page markdown stays clean. When you rename a heading that people may have
+  linked to, add its old id there and to `legacy-fragments.json`.
+- After every build, `scripts/legacy-fragments.mjs` fails it if an id in
+  `legacy-fragments.json` has no target, and `scripts/check-links.mjs` fails it
+  if a page links to a page or `#fragment` that does not exist.
 - `public/` holds static assets served as-is. Older images live in
   `public/resources/` and stay for existing links.
 
@@ -49,7 +51,8 @@ creates episode notes and captures timestamps with PodNotes' own commands, as
 `screenshots/seed.json` plans them, and writes each shot at 2x as
 `<name>.webp` and `<name>-dark.webp`. Where the desktop shot is unreadable on a
 phone, it adds a `<name>-phone.webp` crop. It also writes the README demo GIFs
-and the social preview `og.png`.
+and the social preview `og.png`, which `astro.config.mjs` sets as the
+`og:image`.
 
 `videos.mjs` records each clip with real mouse or touch input at 2x, and writes
 `<name>.mp4`, a `<name>.webp` poster, and `-dark` twins for pages whose
@@ -65,10 +68,9 @@ controls to readers who prefer reduced motion.
 
 ## Brand
 
-The PodNotes mark is `public/brand/podnotes-mark.svg`, drawn on a 16 px grid so
-the smallest favicon stays sharp. The header logo uses it directly. The
-favicons and the Apple touch icon are built from it. After you change the mark,
-run from the repo root:
+The theme draws the site's header mark and favicon. The PodNotes mark,
+`public/brand/podnotes-mark.svg`, is the README logo and the source of the
+Apple touch icon. After you change it, run from the repo root:
 
 ```sh
 node docs/scripts/brand.mjs
@@ -79,28 +81,21 @@ node docs/scripts/brand.mjs
 ```sh
 pnpm install
 pnpm run dev      # local dev server
-pnpm run build    # production build into dist/
+pnpm run check    # astro check
+pnpm run build    # production build into dist/, then the link checks
 pnpm run preview  # serve the production build
 ```
 
 From the repo root, `pnpm run docs:build` runs `pnpm install --frozen-lockfile` and the build.
 
-## Link checking
-
-`starlight-links-validator` runs during `pnpm run build` and fails the build on
-a broken internal link or heading anchor. Link to other pages with
-site-absolute paths such as `/timestamps/#capturing-segments`, not relative
-`.md` paths.
+Link to other pages with site-absolute paths such as
+`/timestamps/#capture-a-range`, not relative `.md` paths.
 
 ## LLM and agent files
 
-The build also writes these files:
-
-- `/llms.txt`, an index of every page in sidebar order, and `/llms-full.txt`,
-  every page in one file. `src/pages/llms.txt.ts` and
-  `src/pages/llms-full.txt.ts` generate them.
-- `<page-url>.md`, the raw markdown of every page, such as `/commands.md`. The
-  home page is `/index.md`.
+The theme writes `/llms.txt`, an index of every page in sidebar order,
+`/llms-full.txt`, every page in one file, and `<page-url>.md`, the markdown of
+every page, such as `/commands.md`. The home page is `/index.md`.
 
 ## Deployment
 

@@ -15,3 +15,7 @@ overrides:
   # 7.1.6). postcss-nested 7 only drops Node 12-16. Drop this once
   # expressive-code moves to postcss-nested 7.
   postcss-nested: ^7.0.2
+  # Starlight 0.43.3 depends on @astrojs/markdown-satteri ^0.4, but
+  # @astrojs/mdx 8.2 (also through Starlight) wants ^0.5 as a peer. 8.1.x is
+  # the newest mdx that matches. Drop this once Starlight moves to satteri 0.5.
+  "@astrojs/mdx": ~8.1.6

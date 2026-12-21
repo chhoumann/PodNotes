@@ -1,13 +1,12 @@
 ---
 title: Transcribe episodes
 slug: transcripts
-legacyTitleId: transcripts
 description: Save the transcript a podcast feed publishes for free, or transcribe the audio with a cloud provider or an OpenAI-compatible server.
 ---
 
 Turn an episode into a transcript note with clickable timestamps and speaker labels. When a podcast you added publishes a transcript in its feed, PodNotes saves that transcript at no cost and without an API key. Otherwise, PodNotes transcribes the audio through **ElevenLabs**, **Deepgram**, **OpenRouter**, **OpenAI**, or an **OpenAI-compatible server**.
 
-## <span id="creating-a-transcript"></span>Transcribe an episode
+## Transcribe an episode
 
 **PodNotes: Transcribe current episode** uses the transcript the episode's feed publishes whenever one is available for a podcast in your library. When the feed has none in a format PodNotes reads, or for any other audio episode, it sends the audio to the provider selected in **Settings → PodNotes** under **Transcripts**. Before you set up a provider on this device, the command still saves feed transcripts and never bills you. For an episode that needs audio transcription, it shows a notice asking for your provider's API key, or for your **Server address** and **Server model** when **OpenAI-compatible server** is selected.
 
@@ -16,7 +15,7 @@ Turn an episode into a transcript note with clickable timestamps and speaker lab
 
 A paused episode, or the episode PodNotes restores on startup, works too.
 
-<span id="setting-up"></span><span id="set-up-an-openai-key"></span><span id="cost"></span><span id="what-transcription-costs"></span><span id="how-api-keys-are-stored"></span><span id="api-key-storage"></span>To transcribe audio, [choose a transcription provider or connect an OpenAI-compatible server](/transcription-providers/). That guide also covers provider pricing and how PodNotes stores keys on each device.
+To transcribe audio, [choose a transcription provider or connect an OpenAI-compatible server](/transcription-providers/). That guide also covers provider pricing and how PodNotes stores keys on each device.
 
 A notice tracks progress while you keep listening. When the transcript finishes, PodNotes saves the note and opens it, as [Where a note opens](/notes/#where-a-note-opens) describes. With the default path, the transcript of the Slow Thinking episode "Walking as thinking" saves to `transcripts/Slow Thinking/Walking as thinking.md`.
 
@@ -47,7 +46,7 @@ This clip opens **Transcript**, selects a line to jump to its time, and searches
 
 When an episode has neither a feed transcript nor a saved transcript note, the panel says "No transcript in this feed", or "No transcript yet" for a local file. For an audio episode, it offers **Transcribe with ElevenLabs** (or your chosen cloud **Transcription provider**) with a **Paid** tag, or **Transcribe with your server** without a **Paid** tag when **OpenAI-compatible server** is selected. Selecting the button runs the same audio transcription as **PodNotes: Transcribe current episode from audio**. Once the transcript note exists, the panel shows **Open note** instead. While your device is offline, **Save as note** and a cloud provider's transcribe button are disabled, and **Transcribe with your server** and **Open note** remain available.
 
-## <span id="transcripts-that-feeds-publish"></span>Timestamps in transcripts
+## Timestamps in transcripts
 
 Audio transcripts from **ElevenLabs**, **Deepgram**, all five **OpenRouter** models, and an **OpenAI-compatible server** that returns word or segment times include paragraph timestamps, matching timed transcripts from podcast feeds:
 
@@ -64,7 +63,7 @@ With the default settings, the Markdown of an audio transcript with timestamps a
 [00:00:08](obsidian://podnotes?...) **2:** At a desk your eyes stay fixed on the page, and the argument narrows to whatever is already in front of you.
 ```
 
-## <span id="speaker-diarization"></span><span id="enabling-it"></span><span id="add-speaker-labels"></span>Speaker labels
+## Speaker labels
 
 In an audio transcript with **Speaker labels** turned on, PodNotes numbers speakers `1`, `2`, `3` in the order they first speak. With the default **Speaker label format**, `**{{speaker}}:**` followed by a space, each turn starts with **1:** or **2:** right after the timestamp.
 
@@ -91,7 +90,7 @@ When **OpenRouter** uploads audio from your device, PodNotes splits the episode 
 - **ElevenLabs Scribe v2** (on private feeds, local files, or other uploads) and **MAI-Transcribe 2.5**: PodNotes cannot tell whether a voice in one part is a voice from an earlier part, so each part's speakers get new numbers. One person can speak as `1` in part one and as `3` in part two. The same happens on **Grok STT 2.0** when a split upload is not MP3, has fewer than two voice turns of at least 2.6 seconds across parts, or cannot complete the matching request. PodNotes saves the note and shows a warning: `"OpenRouter transcribed this episode in \<N\> parts. Speakers not matched across parts got new numbers, so one person can have more than one."`
 - **Voxtral Mini Transcribe 3** and **Qwen3 ASR 1.7B**: neither model labels speakers, and timestamps continue from the start of the episode across parts.
 
-### <span id="speaker-label-format"></span>Change the speaker label format
+### Change the speaker label format
 
 If the selected model or provider does not label speakers and **Speaker labels** is disabled, switch **Transcription provider** or **Model** to one that labels speakers first.
 
@@ -116,11 +115,11 @@ PodNotes groups the timed lines of a transcript into paragraphs when it saves th
 
 A new speaker or a long pause always starts a new paragraph. The setting applies to transcripts you save after you change it, from a feed or from audio. Notes you saved before keep their paragraphs. To regroup one, delete its note and transcribe the episode again. A transcript without times stays as the feed or provider wrote it.
 
-## <span id="transcript-template"></span>Change where transcripts go and what they contain
+## Change where transcripts go and what they contain
 
 Under **Transcripts** in **Settings → PodNotes**, **Transcript path** sets where each transcript note is saved (`transcripts/{{podcast}}/{{title}}.md` by default). Keep `.md` at the end of **Transcript path**, because PodNotes does not add it. **Transcript template** sets the note's contents, where `{{transcript}}` inserts the transcript body. See [Transcript and timestamp tags](/templates/#transcript-and-timestamp-tags) for every available tag.
 
-## <span id="limits-and-error-messages"></span>Limits
+## Limits
 
 - PodNotes transcribes audio episodes only. For video episodes, both transcribe commands are hidden, though the **Transcript** panel can still read and save a video's published feed transcript.
 - With a cloud provider selected, both commands are hidden while Obsidian reports your device as offline. With **OpenAI-compatible server** selected, **PodNotes: Transcribe current episode from audio** stays available, so a server you can reach without the internet, such as one on your computer or your local network, can transcribe a local file or a downloaded episode offline. **PodNotes: Transcribe current episode** looks for the feed's transcript first, so it needs a connection with every provider.

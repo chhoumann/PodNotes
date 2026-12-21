@@ -78,7 +78,7 @@ PodNotes saves a change as soon as you make it. A text or number setting saves a
 PodNotes also saves your position at once when you pause, play another episode, or turn off PodNotes, when an episode ends, and when the Obsidian window is hidden, such as when you switch apps on a phone.
 To make sure PodNotes saves your latest position, pause before you quit Obsidian.
 
-## <span id="plugin-data-and-notes"></span>What PodNotes saves
+## What PodNotes saves
 
 PodNotes keeps your library in `.obsidian/plugins/podnotes/data.json`.
 If your vault uses a different configuration folder, the path starts with that folder instead of `.obsidian`.
@@ -99,7 +99,7 @@ Episode notes, podcast notes, transcripts, and downloads are separate files in y
 PodNotes saves where you stopped, not a live session.
 Another device resumes from the saved position, but it cannot follow or control the player on this device.
 
-## <span id="secrets-on-each-device"></span>API keys and private feeds on each device
+## API keys and private feeds on each device
 
 PodNotes stores your ElevenLabs, Deepgram, OpenRouter, OpenAI, and optional OpenAI-compatible server API keys in Obsidian's secret storage on each device.
 **Transcription provider**, **Server address**, and the selected model sync in `data.json`, while only a reference to a selected API key syncs.
@@ -126,7 +126,7 @@ To add it on that device, select **Play with PodNotes** in the file's menu. See 
 
 Your sync service's file type support, size limits, and exclusions still apply, and so does the free storage on each device.
 
-## <span id="removal-and-existing-links"></span>Removed downloads and existing links
+## Removed downloads and existing links
 
 To remove a download or a media file you added yourself, see [Remove a download or a local file](/local_files/#remove-a-download-or-a-local-file).
 Your sync service decides whether the removal reaches other devices.
@@ -135,6 +135,6 @@ Removing a download never deletes episode notes or timestamps.
 Timestamp links point at the feed and the episode, not at the file, so they play the episode online again while the feed still lists it.
 A link to a local file needs the file in your vault on the current device. [Limits of capture and links](/timestamps/#limits-of-capture-and-links) lists the other cases.
 
-## <span id="unreadable-plugin-data"></span>When PodNotes cannot save
+## When PodNotes cannot save
 
 When PodNotes cannot save your library, it shows a notice, and in most cases it keeps your changes and tries again. [Fix save problems](/save-problems/) explains each notice and what to do.

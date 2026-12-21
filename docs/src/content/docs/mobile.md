@@ -7,7 +7,7 @@ description: Open the player, capture timestamps from the editor toolbar, contro
 Listen and capture timestamps on your phone or tablet. You open the player yourself, and you capture from the command palette or from a button in the editor toolbar.
 To install PodNotes, follow [Install PodNotes](/getting-started/#install-podnotes). The steps are the same on a phone. If your vault syncs from another device, a private podcast needs its address on the phone once. See [Use a private feed on another device](/private-feeds/#use-a-private-feed-on-another-device).
 
-## <span id="enable-podnotes-and-open-the-player"></span>Open the player
+## Open the player
 
 On a new install, PodNotes opens its view once. After that, PodNotes opens the view only when you do, and Obsidian keeps the layout you left. To open it:
 
@@ -41,7 +41,7 @@ To add a range button, repeat steps 2 and 3 with **PodNotes: Capture Last 10 Sec
 
 PodNotes inserts a timestamp link at the cursor and shows a notice with **Undo**, or shows "Play an episode to capture" when no episode is loaded. If your timestamps come out as plain text, see [Make timestamps clickable](/timestamps/#make-timestamps-clickable).
 
-## <span id="capture-with-a-headset"></span>Control playback from a headset or the lock screen
+## Control playback from a headset or the lock screen
 
 On Android, Obsidian does not pass headset buttons or lock screen controls to PodNotes, so they do not work there. To capture on Android, use [a capture button in the editor toolbar](/mobile/#add-a-capture-button-to-the-editor-toolbar). On an iPhone or iPad, the controls should work as on a computer, but they are not tested yet.
 
@@ -85,7 +85,7 @@ Long-press a media file in the file explorer, where a computer uses a right-clic
 - OpenRouter's **Grok STT 2.0**, **MAI-Transcribe 2.5**, **Voxtral Mini Transcribe 3**, and **Qwen3 ASR 1.7B**, **OpenAI**, **OpenAI-compatible server**, private feeds, and local audio files download or read the audio on your phone and upload it, splitting long files into parts in memory.
 - **Server address** syncs between devices, and on a phone `localhost` or `127.0.0.1` points to the phone itself. To reach an **OpenAI-compatible server** running on your computer, enter your computer's local network or VPN address (for example `http://192.168.1.20:8000/v1`) instead of `localhost`.
 
-## <span id="known-limits-and-verified-devices"></span>Limits on phones
+## Limits on phones
 
 - A file that plays on a computer can fail on a phone that lacks its codec.
 - On Android, headset buttons and lock screen controls do not reach PodNotes.

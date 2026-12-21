@@ -1,0 +1,61 @@
+/* Screenshots and clips from src/podnotes-markdown.mjs. Never set `display`
+ * on them: the light and dark twins rely on Starlight's sl-hidden utilities. */
+.sl-markdown-content p:has(.pn-shot, .pn-clip) {
+	text-align: center;
+}
+.sl-markdown-content :is(.pn-shot, .pn-clip) {
+	max-width: 100%;
+	height: auto;
+	margin-inline: auto;
+	border: 1px solid var(--og-line-strong);
+	border-radius: 12px;
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 0.06),
+		0 12px 32px -16px rgb(0 0 0 / 0.28);
+}
+.sl-markdown-content :is(.pn-shot, .pn-clip).narrow {
+	max-width: min(100%, 21rem);
+}
+
+/* Tables with three or more columns (labeled by src/podnotes-markdown.mjs)
+ * become one stacked entry per row on phones, so no column hides off the edge.
+ * The doubled class outranks the theme's scrolling-table rules. */
+@media (max-width: 40rem) {
+	.sl-markdown-content .og-table table.pn-stack.pn-stack {
+		display: block;
+		min-width: 0;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack :is(tbody, tr, td) {
+		display: block;
+		margin: 0;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack thead {
+		display: none;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack tr {
+		padding: 0.875rem 0.875rem;
+		border-bottom: 1px solid var(--og-line);
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack tr:last-child {
+		border-bottom: 0;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack td {
+		padding: 0;
+		border: 0;
+		overflow-wrap: anywhere;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack td + td {
+		margin-top: 0.375rem;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack td code {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack td:first-child {
+		font-weight: 600;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack td:not(:first-child)::before {
+		content: attr(data-label) ": ";
+		color: var(--og-ink-2);
+	}
+}

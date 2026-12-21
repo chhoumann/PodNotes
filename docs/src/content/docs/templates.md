@@ -17,7 +17,7 @@ These rules apply to every template except **Speaker label format**:
 
 **Speaker label format** replaces only `{{speaker}}`, in any case and with spaces allowed inside the braces. It shows no notice for other tags. Without `{{speaker}}`, PodNotes puts the label, a colon, and a space before your text.
 
-## <span id="file-path"></span>File path tags
+## File path tags
 
 **Episode note path**, **Transcript path**, and **Download path** accept these tags:
 
@@ -53,7 +53,7 @@ They also turn control characters into spaces, collapse runs of whitespace, trim
 
 PodNotes shortens a long folder or file name to fit file system limits, and keeps the extension.
 
-## <span id="note-template"></span>Episode note tags
+## Episode note tags
 
 **Episode note template** accepts these tags:
 
@@ -90,7 +90,7 @@ With no argument, `{{duration}}` gives `4:05` for an episode under an hour and `
 
 `{{chapters}}` reads the chapters file from the feed's Podcasting 2.0 `<podcast:chapters>` tag. Without one, it reads the chapters embedded in the episode's MP3 file, for an episode streamed from a feed. Each visible chapter becomes a line such as `- 0:00 Chapter title`, sorted by start time, with the title as plain text. PodNotes leaves out chapters marked `toc: false`. A failed request or an episode without chapters gives an empty value.
 
-### <span id="linking-an-episode-to-its-podcast-feed-note"></span>Feed link tags
+### Feed link tags
 
 These episode note tags point to the episode or to its podcast:
 
@@ -104,7 +104,7 @@ These episode note tags point to the episode or to its podcast:
 
 With the default **Podcast note path**, `{{podcastlink}}` gives `[[PodNotes/Podcasts/Acquired|Acquired]]`. A path without a folder gives `[[Acquired]]`. The link follows the same name length limit as the podcast note. A date tag in the podcast note path makes the link use the date when the episode note is created, which can differ from the date in the podcast note's name.
 
-## <span id="using-the-default-template-with-bases"></span>Default episode note template
+## Default episode note template
 
 **Episode note template** starts as this template on a new install:
 
@@ -138,7 +138,7 @@ Its properties work with Obsidian Bases. You fill in `status` and `rating`, and 
 
 The title and the URL are in the body, not the properties. An escaped title can contain backslashes, and a vault link can contain quotes, so either value can break a quoted property. The quoted `{{podcastlink}}` is safe as long as **Podcast note path** has no quotes or backslashes.
 
-## <span id="podcast-feed-notes"></span><span id="feed-note-tags"></span>Podcast note tags
+## Podcast note tags
 
 **Podcast note path** accepts `{{title}}` and `{{podcast}}`, which both give the podcast name cleaned for a file name and accept a whitespace replacement. It also accepts `{{date}}`, the current date, with the default format `YYYY-MM-DD`. The default path is `PodNotes/Podcasts/{{podcast}}.md`.
 
@@ -179,7 +179,7 @@ tags:
 {{description}}
 ```
 
-## <span id="transcript-and-timestamp-templates"></span>Transcript and timestamp tags
+## Transcript and timestamp tags
 
 **Transcript template** accepts `{{title}}`, `{{podcast}}`, `{{date}}`, `{{currentDate}}`, `{{episodeNumber}}`, `{{duration}}`, `{{transcript}}`, `{{description}}`, `{{url}}`, and `{{artwork}}`. `{{transcript}}` is the transcript text. A transcript that the feed publishes starts each paragraph with its time when the feed gives times. An audio transcript from **ElevenLabs**, **OpenRouter**, **Deepgram**, or an **OpenAI-compatible server** that returns times starts each speaker turn or paragraph with its time. An audio transcript from **OpenAI** (or an **OpenAI-compatible server** that returns plain text only) has no times. `{{title}}` and `{{podcast}}` give names cleaned for a file name, as in paths, and accept a whitespace replacement. The other tags follow the episode note rules. `{{stream}}`, `{{chapters}}`, and `{{episodelink}}` are not available in transcripts.
 

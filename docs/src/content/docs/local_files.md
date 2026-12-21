@@ -40,7 +40,7 @@ The picker plays MP4 and WebM files as video. Either way, PodNotes plays the fil
 
 PodNotes plays MP3, M4A, AAC, OGG, WAV, FLAC, WMA, AMR, MP4, M4V, MOV, WebM, and OGV files. Whether a file plays also depends on the codecs your device supports.
 
-## <span id="find-your-files-in-local-files"></span>Find your files on the Local files page
+## Find your files on the Local files page
 
 The **Local files** page lists every episode you have offline: your downloads and the files you played from your vault. In a narrow view, select **Local files** in the Library. In a wide view, select it in the list on the left. Your own files show a music or video icon instead of artwork, and their folder in the vault instead of a podcast's name.
 

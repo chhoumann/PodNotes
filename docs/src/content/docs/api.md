@@ -2,7 +2,6 @@
 title: API
 slug: api
 description: Read and control the PodNotes player from QuickAdd scripts, Templater, or the console, and read transcripts and timestamps.
-legacyTitleId: api
 ---
 
 Read and control the PodNotes player from your own scripts through `app.plugins.plugins.podnotes.api`.
@@ -130,7 +129,7 @@ It never calls a transcription provider. Run **PodNotes: Transcribe current epis
 The text is the whole note.
 If your **Transcript template** adds a title and date, the text includes them. A template of only `{{transcript}}` returns only the transcript.
 
-## <span id="gettranscriptepisode-episode"></span>`getTranscript()`
+## `getTranscript()`
 
 ```ts
 getTranscript(episode?: Episode): Promise<string | null>
@@ -149,7 +148,7 @@ const transcript = await api.getTranscript();
 
 [Send a transcript to an AI prompt](/QuickAdd/#send-a-transcript-to-an-ai-prompt) has a QuickAdd user script that returns a prompt with the current episode's transcript.
 
-## <span id="getpodcasttimeformattedformat-string-linkify-boolean-offsetseconds-number"></span>`getPodcastTimeFormatted()`
+## `getPodcastTimeFormatted()`
 
 ```ts
 getPodcastTimeFormatted(format: string, linkify?: boolean, offsetSeconds?: number): string
@@ -162,7 +161,7 @@ Returns the current playback time, formatted with the [time tokens](/timestamps/
 
 Throws `"No podcast loaded"` when no episode is loaded.
 
-## <span id="getpodcastsegmentformattedformat-string-starttime-number-endtime-number-linkify-boolean"></span>`getPodcastSegmentFormatted()`
+## `getPodcastSegmentFormatted()`
 
 ```ts
 getPodcastSegmentFormatted(
