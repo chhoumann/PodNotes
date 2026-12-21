@@ -46,8 +46,8 @@ const grok: Body = async ({ model, speakers, audio }) => {
 };
 
 /**
- * Scribe v2, MAI-Transcribe 2.5 and Qwen3 ASR list words only when asked for word times or
- * speakers. The first two take `diarize` beside the model. Only Scribe v2 is sent an address.
+ * Scribe v3, MAI-Transcribe 2.5 and Qwen3 ASR list words only when asked for word times or
+ * speakers. The first two take `diarize` beside the model. Only Scribe v3 is sent an address.
  */
 const wordTimes: Body = async ({ model, speakers, audio }) => {
 	if ("url" in audio) {
@@ -89,12 +89,12 @@ const MODELS: NonEmpty<ModelProfile & { readonly body: Body }> = [
 		body: grok,
 	},
 	{
-		id: "elevenlabs/scribe-v2",
-		label: "ElevenLabs Scribe v2",
+		id: "elevenlabs/scribe-v3",
+		label: "ElevenLabs Scribe v3",
 		speakers: true,
 		url: true,
 		...PART_CAPS,
-		// Its reel heard 4 voices on a show with 10.
+		// Scribe v2's reel heard 4 voices on a show with 10. Scribe v3's is not measured.
 		mergeSpeakers: false,
 		body: wordTimes,
 	},
