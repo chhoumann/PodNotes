@@ -30,7 +30,7 @@ The capture button inserts a timestamp into your note. See [Capture timestamps](
 
 From top to bottom, the full player shows:
 
-- The artwork, the episode title, and the podcast's name. Select the artwork to read the episode's description, or the podcast's name to open its page.
+- The artwork, the episode title, and the podcast's name. Select the podcast's name to open its page.
 - The progress bar. Drag it, or select a point on it, to move there. With chapters, the bar has a gap at the start of each chapter.
 - The elapsed time, the current chapter, and the time left. Select the chapter's title to open **Chapters**.
 - The speed, such as `1.25×`, the skip buttons, **Play** or **Pause**, and the volume button.
@@ -143,7 +143,7 @@ To give the two track buttons another job, open **Settings → PodNotes** and 
 
 ## Watch video
 
-A video episode plays in the full player. Select the picture to play or pause. To read the episode's description, select **Show description** in **Episode options**.
+A video episode plays in the full player. Select the picture to play or pause.
 
 - For the whole screen, select **Fullscreen** at its bottom right. Press `Escape` or select **Exit fullscreen** to leave. An iPhone uses its own video player.
 - In a narrow view, an open panel covers the picture while the sound continues.

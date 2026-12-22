@@ -139,7 +139,7 @@ describe("an episode's menu", () => {
 		).toHaveLength(1);
 	});
 
-	test.each(["<p></p>", " \n ", '<img src="https://t.test/p.gif">'])(
+	test.each(["<p></p>", "<p>&#8203;</p>", " \n ", '<img src="https://t.test/p.gif">'])(
 		"offers no description when nothing of %j is left to read",
 		(html) => {
 			expect(titles(menu({ ...episode, description: html, content: html }))).toEqual(

@@ -50,6 +50,7 @@ async function openShow(place: Parameters<typeof placePodNotes>[1]): Promise<Fix
 			seconds: 60,
 			pubDate: pubDate(1),
 			content: '<p><img src="http://podnotes.test/pixel.gif" alt="Pixel"></p>',
+			description: "<p>&#8203;</p>",
 		},
 		{
 			title: "Plain text",
@@ -132,6 +133,7 @@ type Shown = Readonly<{
 	insideWindow: boolean;
 	scrolls: boolean;
 	selectable: string;
+	linkContrast: number[];
 }>;
 
 /** The description as the user meets it: what it says, and how it fits its modal. */
@@ -173,6 +175,22 @@ async function shown(): Promise<Shown> {
 			insideWindow: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
 			scrolls: body.scrollHeight > body.clientHeight,
 			selectable: getComputedStyle(body).userSelect,
+			linkContrast: (body.querySelector("a") ? ["theme-light", "theme-dark"] : []).map((theme) => {
+				const { className } = document.body;
+				document.body.classList.remove("theme-light", "theme-dark");
+				document.body.classList.add(theme);
+				const luminance = (color) => {
+					const [r, g, b] = color.match(/[\\d.]+/g).slice(0, 3).map((part) => part / 255)
+						.map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+					return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+				};
+				const [low, high] = [
+					luminance(getComputedStyle(body.querySelector("a")).color),
+					luminance(getComputedStyle(modal).backgroundColor),
+				].sort((a, b) => a - b);
+				document.body.className = className;
+				return Math.round(((high + 0.05) / (low + 0.05)) * 100) / 100;
+			}),
 		};
 	})()`);
 }
@@ -203,6 +221,9 @@ function expectFits(description: Shown): void {
 		selectable: "text",
 	});
 	expect(description.titleLines).toBeGreaterThan(1);
+	const [light, dark] = description.linkContrast;
+	expect(light, "WCAG AA for links in the light theme").toBeGreaterThanOrEqual(4.5);
+	expect(dark, "WCAG AA for links in the dark theme").toBeGreaterThanOrEqual(4.5);
 }
 
 /** Scrolls the description as its device does: a desktop's arrow keys, which it has from the start, or a finger. */

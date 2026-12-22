@@ -86,6 +86,13 @@ body:not(.is-phone) .modal.pn-description .modal-title {
 	white-space: pre-line;
 }
 
+/* Obsidian's accent is under 4.5:1 on a light modal, so a link has the text's color and an
+   underline, whatever the theme gives links. */
+.modal.pn-description .modal-content a {
+	color: var(--text-normal);
+	text-decoration-line: underline;
+}
+
 /* A heading in the notes is not larger than the modal's title. */
 .modal.pn-description .modal-content :is(h1, h2, h3, h4, h5, h6) {
 	font-size: inherit;

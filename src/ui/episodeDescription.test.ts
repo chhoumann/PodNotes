@@ -37,6 +37,7 @@ describe("the notes shown", () => {
 		["missing", undefined as unknown as string],
 		["empty", ""],
 		["an image alone", '<p><img src="https://t.test/cover.png" alt="Cover"></p>'],
+		["a zero-width space", "<p>&#8203;</p>"],
 	])("are the description when the content is %s", (_name, content) => {
 		expect(notes({ content, description: "<p>Summary</p>" })).toBe("<p>Summary</p>");
 	});
@@ -46,12 +47,20 @@ describe("the notes shown", () => {
 		["whitespace", " \n\t "],
 		["an empty paragraph", "<p></p>"],
 		["non-breaking spaces and breaks", "<p>&nbsp;</p><br><hr>"],
+		["characters that show nothing", "<p>&#8203;&zwnj;&zwj;&shy;&#8288; &#xFE0F;&#xFEFF;</p>"],
 		["a tracking pixel", '<img src="https://t.test/p.gif" width="1" height="1">'],
 		["an image with alternative text", '<img src="https://t.test/a.png" alt="Cover art">'],
+		["a link around a zero-width space", '<a href="https://show.test">&#8203;</a>'],
 		["a linked image", '<a href="https://show.test"><img src="https://t.test/a.png"></a>'],
 		["a script and a style", "<script>alert(1)</script><style>p { color: red }</style>"],
 	])("are none for %s", (_name, html) => {
 		expect(notes({ content: html, description: html })).toBeUndefined();
+	});
+
+	test("keep the joiners in text that shows", () => {
+		const text = "\u{1F469}\u200D\u{1F4BB} \u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645";
+
+		expect(notes({ content: `<p>${text}</p>` })).toBe(`<p>${text}</p>`);
 	});
 });
 
@@ -125,6 +134,12 @@ describe("links", () => {
 	])("turns a link to %s into its text", (href) => {
 		expect(notes({ content: `<p>Go <a href="${href}"><b>there</b></a> now</p>` })).toBe(
 			"<p>Go <b>there</b> now</p>",
+		);
+	});
+
+	test("unwraps a link that shows nothing", () => {
+		expect(notes({ content: '<p>Text<a href="https://show.test">&#8203;</a></p>' })).toBe(
+			"<p>Text\u200B</p>",
 		);
 	});
 
@@ -217,12 +232,21 @@ describe("the modal", () => {
 		);
 	});
 
-	test.each(["<p>One\nline</p>", "One\nline<br>Two", "<ul>\n<li>One</li>\n</ul>"])(
-		"leaves the source's line breaks out of %j",
-		(content) => {
-			expect(show({ content })).not.toHaveClass("is-plain");
-		},
-	);
+	test.each([
+		"<p>One\nline</p>",
+		"One\nline<br>Two",
+		"<ul>\n<li>One</li>\n</ul>",
+		"<h2>One</h2>\n\n<h2>Two</h2>",
+		"<h6>One</h6>\n\nTwo",
+		"<blockquote>One</blockquote>\n\nTwo",
+		"<pre>One</pre>\n\nTwo",
+		"One\n\n<hr>\n\nTwo",
+		"<table><tr><td>One</td></tr></table>\n\nTwo",
+		"<dl>\n<dt>One</dt>\n<dd>Two</dd>\n</dl>",
+		"<section>One</section>\n\n<section>Two</section>",
+	])("leaves the source's line breaks out of %j", (content) => {
+		expect(show({ content })).not.toHaveClass("is-plain");
+	});
 
 	test("does not open without notes", () => {
 		showDescription(new App(), { ...episode, content: "<p></p>" }, NO_DEVICE);
