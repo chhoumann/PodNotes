@@ -8,7 +8,7 @@
   </a>
 </h1>
 
-PodNotes plays podcasts in Obsidian, beside whatever you are writing. One command links your note to the moment you just heard. Select the link next month, and hear it again.
+PodNotes is a podcast player inside Obsidian. Play your shows beside whatever you are writing, read along with the transcript, and save any moment to your notes with one command.
 
 [Install](https://obsidian.md/plugins?id=podnotes) · [Documentation](https://podnotes.obsidian.guide) · [Release notes](https://github.com/chhoumann/PodNotes/releases)
 
@@ -36,9 +36,9 @@ You get a line like `- 00:12:41` that plays the episode from that second. [Getti
 
 ## What it does
 
+- **A full podcast app.** Chapters, speed, a queue, playlists, downloads, and OPML import. [Private feeds](https://podnotes.obsidian.guide/private-feeds/) and your own audio and video files work too.
 - **Notes for every episode.** A template you control fills in the show, date, artwork, and a link that resumes playback. [Browse them as a table](https://podnotes.obsidian.guide/notes/#browse-your-notes-with-bases) with Obsidian Bases.
 - **Transcripts beside the player.** Read along, select a line to jump to it, and save the whole transcript as a note. It is free when the podcast publishes one.
-- **A full podcast app.** Chapters, speed, a queue, playlists, downloads, and OPML import. [Private feeds](https://podnotes.obsidian.guide/private-feeds/) and your own audio and video files work too.
 - **iOS and Android.** The [same player and notes](https://podnotes.obsidian.guide/mobile/) on your phone, with a capture button in the editor toolbar.
 - **Automation.** Commands, a [JavaScript API](https://podnotes.obsidian.guide/api/), and [QuickAdd](https://podnotes.obsidian.guide/QuickAdd/).
 

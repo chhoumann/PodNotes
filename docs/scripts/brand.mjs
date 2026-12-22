@@ -12,14 +12,14 @@ import sharp from "sharp";
 const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 const source = path.join(publicDir, "brand", "podnotes-mark.svg");
 const svg = await fs.readFile(source);
-const tile = svg.toString().match(/<rect width="64" height="64"[^>]*fill="([^"]+)"/)[1];
+/** The charcoal of the site's hero in dark mode, src/styles/palette.css. */
+const tile = "#17181c";
 
-// Rasterizes the 64-unit mark at `size` pixels, oversampled for clean edges.
-const render = (size) => sharp(svg, { density: (72 * size * 4) / 64 }).resize(size, size);
-
-// iOS rounds the icon itself and fills transparent corners with black, so the
-// touch icon is a full square in the tile color.
-await render(180)
+// The 48-unit mark, oversampled for clean edges. iOS rounds the icon itself and fills
+// transparent corners with black, so the touch icon is a full square with a margin.
+await sharp(svg, { density: (72 * 124 * 4) / 48 })
+	.resize(124, 124)
+	.extend({ top: 28, bottom: 28, left: 28, right: 28, background: tile })
 	.flatten({ background: tile })
 	.png()
 	.toFile(path.join(publicDir, "apple-touch-icon.png"));

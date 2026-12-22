@@ -80,8 +80,9 @@ plays it muted on a loop once the reader starts it.
 
 ## Brand
 
-The PodNotes mark, `public/brand/podnotes-mark.svg`, is the site's header mark and
-favicon, and the source of the Apple touch icon. `readme/hero-light.svg` and
+The PodNotes mark, `public/brand/podnotes-mark.svg`, is the headphones and bookmark from
+the obsidian.guide icon suite, painted in PodNotes' crimson. It is the site's header mark
+and favicon, and the source of the Apple touch icon. `readme/hero-light.svg` and
 `readme/hero-dark.svg` are the header of the repository's README. `public/brand/og.svg`
 is the source of the social preview, `public/screenshots/og.png`. After you change the
 mark or the preview, run from the repo root:

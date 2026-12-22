@@ -38,11 +38,9 @@
 :root[data-has-hero] .sidebar .sl-menu-button {
 	color: var(--pn-hero-ink);
 }
-/* The mark without its tile, which is the bar's own color. */
 :root[data-has-hero] .og-site-icon-img {
-	content: url("/brand/podnotes-glyph.svg");
-	width: 1.375rem;
-	height: 1.375rem;
+	width: 1.5rem;
+	height: 1.5rem;
 }
 .pn-docs-link {
 	position: absolute;
@@ -72,10 +70,10 @@
 	--og-ink: var(--pn-hero-ink);
 	--og-ink-2: var(--pn-hero-ink-2);
 	--og-ink-3: var(--pn-hero-ink-2);
-	--og-surface: rgb(0 0 0 / 0.14);
-	--og-well: rgb(0 0 0 / 0.16);
-	--og-line: rgb(255 255 255 / 0.22);
-	--og-line-strong: rgb(255 255 255 / 0.28);
+	--og-surface: color-mix(in srgb, var(--pn-hero-ink) 5%, transparent);
+	--og-well: color-mix(in srgb, var(--pn-hero-ink) 9%, transparent);
+	--og-line: color-mix(in srgb, var(--pn-hero-ink) 16%, transparent);
+	--og-line-strong: color-mix(in srgb, var(--pn-hero-ink) 24%, transparent);
 	--og-accent: var(--pn-hero-ink);
 }
 :root[data-has-hero] .og-search-trigger .og-kbd {
@@ -94,7 +92,7 @@
 }
 :root[data-has-hero] .og-footer {
 	margin: 0 var(--pn-inset);
-	padding-bottom: 2rem;
+	padding-block: 1.5rem;
 }
 
 /* Hero ---------------------------------------------------------------------- */
@@ -103,7 +101,7 @@
 	display: block;
 	position: relative;
 	z-index: 2;
-	padding: clamp(1.25rem, 4.2vh, 3rem) var(--pn-inset) 0;
+	padding: clamp(1.25rem, 3.4vh, 3rem) var(--pn-inset) 0;
 	pointer-events: none;
 }
 :root[data-has-hero] .hero > * {
@@ -126,7 +124,7 @@
 	line-height: 0.98;
 }
 :root[data-has-hero] .hero .tagline {
-	max-width: 41rem;
+	max-width: 39rem;
 	color: var(--pn-hero-ink-2);
 	font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.25rem);
 	line-height: 1.45;
@@ -157,32 +155,41 @@
 }
 :root[data-has-hero] .hero .sl-link-button.primary {
 	border: 0;
-	background: #fff8f0;
-	color: #8f3012;
+	background: var(--pn-red);
+	color: #fff;
 }
 :root[data-has-hero] .hero .sl-link-button.secondary {
-	border-color: rgb(255 255 255 / 0.42);
+	border-color: var(--pn-hero-line);
 	color: var(--pn-hero-ink);
 }
 @media (hover: hover) {
 	:root[data-has-hero] .hero .sl-link-button.primary:hover {
-		background: #ffe6d3;
+		background: #ad362c;
 	}
 	:root[data-has-hero] .hero .sl-link-button.secondary:hover {
-		background: rgb(0 0 0 / 0.14);
+		background: color-mix(in srgb, var(--pn-hero-ink) 7%, transparent);
 	}
 }
 :root[data-has-hero] .hero :focus-visible {
-	outline-color: #fff;
+	outline-color: var(--pn-hero-ink);
 }
-
-.pn-landing .pn-trust {
-	position: relative;
-	z-index: 2;
-	margin: 0.75rem var(--pn-inset) 0;
-	color: var(--pn-hero-ink-2);
-	font-size: clamp(0.8125rem, 0.77rem + 0.2vw, 0.875rem);
-	line-height: 1.4;
+@media (min-width: 60rem) {
+	/* The buttons sit beside the tagline, so the player gets the height. */
+	:root[data-has-hero] .hero > * {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: end;
+		width: auto;
+	}
+	:root[data-has-hero] .hero .copy {
+		align-items: flex-start;
+	}
+	:root[data-has-hero] .hero h1 {
+		white-space: nowrap;
+	}
+	:root[data-has-hero] .hero .actions {
+		padding-bottom: 0.25rem;
+	}
 }
 
 /* The wave and the window ---------------------------------------------------- */
@@ -192,38 +199,43 @@
 	margin-top: 0.5rem;
 	padding-bottom: 1.5rem;
 }
-/* The hero's ground, from the top of the page to the middle of the window. */
+/* The hero's ground, and from the foot of the wave a floor that fades into the page. */
 .pn-stage::before {
 	content: "";
 	position: absolute;
 	z-index: -2;
-	inset: -60rem 0 12rem;
-	background: var(--pn-hero);
+	inset: -60rem 0 0;
+	background: linear-gradient(
+		var(--pn-hero) calc(60rem + var(--pn-wave-height)),
+		var(--pn-hero-end) 0,
+		var(--og-canvas) calc(100% - 4rem)
+	);
 }
-.pn-scenery {
+.pn-skyline {
 	position: absolute;
 	z-index: -1;
-	top: -26rem;
-	left: 0;
-	right: 0;
-	height: calc(26rem + var(--pn-wave-height));
+	inset: 0;
 	overflow: hidden;
 	pointer-events: none;
 }
-.pn-scenery svg {
+.pn-skyline svg {
 	position: absolute;
 	right: 0;
 	bottom: 0;
 	max-width: none;
 }
-.pn-scenery .far {
-	fill: var(--pn-hero-far);
+.pn-skyline .far {
+	fill: var(--pn-far, var(--pn-hero-far));
 }
-.pn-scenery .mid {
-	fill: var(--pn-hero-mid);
+.pn-skyline .mid {
+	fill: var(--pn-mid, var(--pn-hero-mid));
+}
+.pn-stage > .pn-skyline {
+	inset: -26rem 0 auto;
+	height: calc(26rem + var(--pn-wave-height));
 }
 .pn-stage {
-	--pn-wave-height: 11.5rem;
+	--pn-wave-height: 10.5rem;
 	/* The window rises into the wave by this much. */
 	--pn-rise: 3rem;
 }
@@ -252,35 +264,35 @@ pn-demo {
 }
 .pn-head {
 	position: absolute;
+	left: var(--x);
 	z-index: 1;
 	top: 0;
 	bottom: 0;
 	width: 2px;
 	margin-left: -1px;
-	background: #fff;
+	background: var(--pn-head);
 }
 /* The studio light on whoever is speaking. */
-.pn-head::before {
+.pn-wave::before {
 	content: "";
 	position: absolute;
-	z-index: -2;
+	z-index: -1;
 	bottom: -14rem;
-	left: 50%;
+	left: var(--x);
 	width: 52rem;
 	height: 34rem;
 	transform: translateX(-50%);
 	background: radial-gradient(closest-side, var(--pn-glow), transparent);
 	pointer-events: none;
 }
-.pn-wave > i {
-	position: relative;
+.pn-head[data-quiet] span {
+	visibility: hidden;
 }
-/* A flag is the ribbon from the PodNotes mark, with a time on it. */
-.pn-flag,
+/* A time on a stem, like the one a scrubber shows. */
 .pn-head span,
 .pn-pins span {
-	padding: 0.25rem 0.4375rem 0.625rem;
-	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4375rem), 0 100%);
+	padding: 0.25rem 0.5rem;
+	border-radius: 6px;
 	font-size: 0.75rem;
 	font-weight: 650;
 	font-variant-numeric: tabular-nums;
@@ -294,8 +306,8 @@ pn-demo {
 	transform: translateX(-50%);
 }
 .pn-head span {
-	background: #fff;
-	color: #7a2b13;
+	background: var(--pn-head);
+	color: var(--pn-head-ink);
 }
 /* A captured moment. Its stem reaches down to the bar it marks. */
 .pn-pins {
@@ -311,12 +323,13 @@ pn-demo {
 	bottom: calc((100% - 2.25rem) * var(--bar) / 100);
 	width: 2px;
 	margin-left: -1px;
-	background: #2a1810;
+	background: var(--pn-stem);
 	cursor: pointer;
 }
 .pn-pins span {
-	background: #2a1810;
-	color: #ffe6d8;
+	background: var(--pn-pin);
+	color: var(--pn-pin-ink);
+	box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
 }
 .pn-pins b.new {
 	animation: pn-drop 420ms var(--og-ease-out);
@@ -328,43 +341,45 @@ pn-demo {
 	}
 }
 
-.pn-window {
+/* The window that holds the demo, and the ones around the screenshots. */
+.pn-window,
+.pn-frame {
 	--w-bg: #ffffff;
-	--w-side: #f7f6f5;
-	--w-bar: #efedeb;
-	--w-ink: #231f1d;
-	--w-ink-2: #6b6562;
-	--w-line: #e3e0dd;
-	--w-accent: #b5451f;
-	--w-hit: #faeae2;
-	--w-button: #c04a22;
+	--w-side: #f6f6f6;
+	--w-bar: #ececec;
+	--w-ink: #222222;
+	--w-ink-2: #666464;
+	--w-line: #dedcda;
+	--w-accent: #b83a2f;
+	--w-hit: #fbe8e5;
+	--w-button: var(--pn-red);
 
-	position: relative;
-	z-index: 2;
-	display: grid;
-	grid-template: auto 23.5rem / minmax(0, 1fr) 21.5rem;
-	margin: calc(var(--pn-rise) * -1) var(--pn-inset) 0;
 	border: 1px solid var(--w-line);
 	border-radius: 12px;
 	overflow: hidden;
 	background: var(--w-bg);
+	box-shadow: var(--pn-shadow);
+}
+.pn-window {
+	position: relative;
+	z-index: 2;
+	display: grid;
+	/* As tall as the first screen allows, for as much of the transcript as fits. */
+	grid-template: auto clamp(31rem, 100svh - 24.5rem, 42rem) / minmax(0, 1fr) 25rem;
+	margin: calc(var(--pn-rise) * -1) var(--pn-inset) 0;
 	color: var(--w-ink);
 	font-size: 0.9375rem;
 	line-height: 1.5;
-	box-shadow:
-		0 1px 2px rgb(60 20 5 / 0.18),
-		0 28px 56px -24px rgb(60 20 5 / 0.45);
 }
-:root[data-theme="dark"] .pn-window {
+:root[data-theme="dark"] :is(.pn-window, .pn-frame) {
 	--w-bg: #1e1e1e;
-	--w-side: #262524;
-	--w-bar: #333130;
-	--w-ink: #dedbd8;
-	--w-ink-2: #aaa39e;
-	--w-line: #3b3836;
-	--w-accent: #f0936d;
-	--w-hit: #44291e;
-	--w-button: #b8451f;
+	--w-side: #262626;
+	--w-bar: #2f3033;
+	--w-ink: #dddddd;
+	--w-ink-2: #a8a8a8;
+	--w-line: #3a3b3f;
+	--w-accent: #f27d70;
+	--w-hit: #46231f;
 }
 :where(.pn-window) :where(button, input) {
 	font: inherit;
@@ -420,6 +435,23 @@ pn-demo {
 	font-weight: 700;
 	letter-spacing: -0.015em;
 	line-height: 1.25;
+}
+.pn-landing .pn-props {
+	display: block;
+	margin: 0.875rem 0 0;
+	font-size: 0.875rem;
+}
+.pn-props div {
+	display: grid;
+	grid-template-columns: 7rem 1fr;
+	padding-block: 0.1875rem;
+}
+.pn-landing .pn-props dd {
+	margin: 0;
+	font-size: inherit;
+}
+.pn-props dt {
+	color: var(--w-ink-2);
 }
 .pn-window .pn-sub {
 	margin-top: 1.25rem;
@@ -502,7 +534,7 @@ pn-demo {
 	overflow-y: auto;
 	scrollbar-width: none;
 	overscroll-behavior: contain;
-	mask-image: linear-gradient(#000 calc(100% - 1.75rem), transparent);
+	mask-image: linear-gradient(transparent, #000 1rem calc(100% - 1.75rem), transparent);
 }
 .pn-who {
 	margin: 0.5rem 0 0.125rem;
@@ -534,18 +566,33 @@ pn-demo {
 }
 
 .pn-deck {
-	padding: 0.625rem 1rem 1rem;
+	padding: 0.75rem 1rem 1rem;
 	border-top: 1px solid var(--w-line);
 	text-align: center;
 }
+/* The cover, and the episode beside it. */
+.pn-now {
+	display: grid;
+	grid-template-columns: 2.75rem minmax(0, 1fr);
+	gap: 0 0.75rem;
+	align-items: center;
+	margin-bottom: 0.375rem;
+	text-align: left;
+}
+.pn-now img {
+	grid-row: 1 / 3;
+	border-radius: 6px;
+}
 .pn-ep {
+	align-self: end;
 	overflow: hidden;
-	font-size: 0.875rem;
+	font-size: 0.84375rem;
 	font-weight: 650;
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
 .pn-show {
+	align-self: start;
 	color: var(--w-ink-2);
 	font-size: 0.8125rem;
 }
@@ -685,8 +732,9 @@ pn-demo {
 
 .pn-notice {
 	position: absolute;
-	top: 3.25rem;
-	right: 0.75rem;
+	/* Over the note, never over the transcript. */
+	right: 25.75rem;
+	bottom: 0.75rem;
 	display: flex;
 	align-items: center;
 	gap: 0.875rem;
@@ -720,33 +768,42 @@ pn-demo {
 }
 
 @media (max-width: 52rem) {
+	:root[data-has-hero] .hero {
+		padding-top: 0.75rem;
+	}
+	:root[data-has-hero] .hero > * {
+		gap: 1rem;
+	}
 	.pn-stage {
-		--pn-wave-height: 6.25rem;
+		--pn-wave-height: 5rem;
 		--pn-rise: 0.75rem;
 	}
 	.pn-stage::before {
-		bottom: 11rem;
+		bottom: 14rem;
 	}
 	.pn-wave > i:not(:nth-child(3n + 1)) {
 		display: none;
 	}
-	.pn-scenery .far {
+	.pn-wave::before {
+		width: 30rem;
+		height: 24rem;
+	}
+	.pn-stage > .pn-skyline .far {
 		right: -30rem;
 	}
-	.pn-scenery .mid {
+	.pn-stage > .pn-skyline .mid {
 		right: -20rem;
 		opacity: 0.6;
 	}
-	/* Only the pair that matters: the button, and the line it writes. */
+	/* The player on top, and the line it writes below. */
 	.pn-window {
-		grid-template: auto 11.25rem / minmax(0, 1fr);
+		grid-template: auto 14.5rem / minmax(0, 1fr);
 		margin-inline: 0.75rem;
 	}
-	.pn-tabs,
+	.pn-window > .pn-tabs,
 	.pn-feed,
 	.pn-who,
-	.pn-ep,
-	.pn-show,
+	.pn-now,
 	.pn-times {
 		display: none;
 	}
@@ -756,30 +813,23 @@ pn-demo {
 	}
 	.pn-note {
 		grid-row: 2;
-		padding: 0.875rem 1rem 1rem;
+		padding: 0.625rem 1rem 1rem;
 	}
 	.pn-lines {
 		flex: none;
-		height: 3.625rem;
-		margin-top: 0.5rem;
-		padding-block: 0;
-		mask-image: none;
-	}
-	.pn-window .pn-line:not(.now) {
-		visibility: hidden;
-	}
-	.pn-window .pn-line.now {
-		background: none;
+		height: 13rem;
+		margin-top: 0.25rem;
+		padding-inline: 0.5rem;
 	}
 	.pn-deck {
-		padding: 0 0.875rem 0.875rem;
+		padding: 0 0.875rem 0.75rem;
 		border: 0;
 	}
 	.pn-deck input {
 		margin: 0;
 	}
 	.pn-controls {
-		margin: 0.125rem 0 0.625rem;
+		margin: 0.125rem 0 0.5rem;
 	}
 	.pn-window .pn-play {
 		width: 2.5rem;
@@ -790,19 +840,20 @@ pn-demo {
 		font-size: 1rem;
 	}
 	.pn-title {
-		font-size: 1.0625rem;
+		font-size: 0.9375rem;
 	}
-	.pn-sub {
+	.pn-sub,
+	.pn-landing .pn-props {
 		display: none;
 	}
 	.pn-note ul {
-		margin-top: 0.5rem;
+		margin-top: 0.375rem;
 	}
 	.pn-note li:first-child {
 		display: none;
 	}
 	.pn-notice {
-		top: 0.5rem;
+		bottom: 0.5rem;
 		right: 0.5rem;
 		left: 0.5rem;
 		max-width: none;
@@ -819,23 +870,8 @@ pn-demo {
 }
 .pn-landing section {
 	position: relative;
-	margin-inline: var(--pn-inset);
+	padding: 4.5rem var(--pn-inset);
 	scroll-margin-top: 1rem;
-}
-/* Each section starts at a rule with a bookmark hanging from it. */
-.pn-landing section:not(.pn-phones) {
-	padding-top: 4.5rem;
-	border-top: 1px solid var(--og-line-strong);
-}
-.pn-landing section:not(.pn-phones)::before {
-	content: "";
-	position: absolute;
-	top: 0;
-	left: 0;
-	width: 1.125rem;
-	height: 2.125rem;
-	background: var(--og-accent);
-	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4375rem), 0 100%);
 }
 .pn-landing section > span[id] {
 	position: absolute;
@@ -844,20 +880,27 @@ pn-demo {
 .pn-landing h2 {
 	color: var(--og-ink);
 	font-family: var(--pn-font-display);
-	font-size: clamp(1.875rem, 1.35rem + 1.9vw, 2.75rem);
+	font-size: clamp(2rem, 1.4rem + 2.2vw, 3.25rem);
 	font-weight: 660;
-	letter-spacing: -0.028em;
-	line-height: 1.06;
+	letter-spacing: -0.032em;
+	line-height: 1.02;
 	text-wrap: balance;
 }
-.pn-landing :is(.pn-copy, .pn-start) p,
+.pn-landing section p,
 .pn-landing dd {
 	text-wrap: pretty;
 }
 .pn-copy > * + * {
-	margin-top: 1.125rem;
+	margin-top: 1rem;
 }
-.pn-landing :is(.pn-copy, .pn-start) a:not(.pn-button) {
+.pn-head-row {
+	display: grid;
+	gap: 1.125rem;
+}
+.pn-head-row h2 {
+	max-width: 10.5em;
+}
+.pn-landing section p a:not(.pn-button) {
 	color: var(--og-accent);
 	font-weight: 550;
 	text-decoration: underline;
@@ -866,8 +909,10 @@ pn-demo {
 	text-underline-offset: 0.22em;
 }
 @media (hover: hover) {
-	.pn-landing :is(.pn-copy, .pn-start) a:not(.pn-button):hover {
+	.pn-landing section :is(p, dt) a:not(.pn-button):hover {
+		text-decoration: underline;
 		text-decoration-color: currentColor;
+		text-underline-offset: 0.22em;
 	}
 }
 .pn-landing strong {
@@ -878,124 +923,160 @@ pn-demo {
 	display: block;
 	max-width: 100%;
 	height: auto;
-	padding: 0.625rem;
-	border: 1px solid var(--og-line);
-	border-radius: 16px;
-	background: var(--pn-mat);
+}
+.pn-landing .pn-frame .pn-shot {
+	width: 100%;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
 }
 
-.pn-row {
+/* The library, the player, and the queue, standing in front of the hero's wave. */
+.pn-shelf {
+	position: relative;
+	z-index: 0;
 	display: grid;
-	gap: 2.25rem;
-	margin-block: 4.5rem;
+	grid-auto-flow: column;
+	grid-auto-columns: min(18rem, 78vw);
+	align-items: center;
+	gap: 1.25rem;
+	margin: 2.25rem calc(var(--pn-inset) * -1) 0;
+	padding: 2rem var(--pn-inset);
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scroll-padding-inline: var(--pn-inset);
+	scrollbar-width: none;
+	background:
+		radial-gradient(60% 90% at 50% 35%, var(--pn-stage-glow), transparent), var(--pn-stage);
+	--pn-far: var(--pn-stage-far);
+	--pn-mid: var(--pn-stage-mid);
 }
-.pn-wide {
+.pn-landing .pn-shelf .pn-shot {
+	width: 100%;
+	border: 1px solid var(--og-line-strong);
+	border-radius: 14px;
+	box-shadow: var(--pn-shadow);
+}
+.pn-shelf picture {
+	scroll-snap-align: center;
+}
+.pn-landing dl {
 	display: grid;
 	gap: 1.25rem;
-	margin-block: 4.5rem;
+	margin: 2.25rem 0 0;
 }
+.pn-landing dt a {
+	color: var(--og-ink);
+	font-weight: 620;
+	text-decoration: none;
+}
+.pn-landing dd {
+	margin: 0.25rem 0 0;
+	font-size: 0.9688rem;
+	line-height: 1.5;
+}
+
+/* A second ground, edge to edge. */
+.pn-landing .pn-band {
+	background:
+		radial-gradient(50rem 34rem at 78% 50%, var(--pn-stage-glow), transparent), var(--pn-band);
+}
+.pn-read {
+	display: grid;
+	gap: 2.25rem;
+}
+
+/* One track per speaker, and the transcript below. */
+.pn-tracks {
+	margin-top: 2.25rem;
+	border: 1px solid var(--og-line-strong);
+	border-radius: 16px;
+	overflow: hidden;
+	background: var(--og-surface);
+	box-shadow: var(--pn-shadow);
+}
+.pn-landing .pn-tracks ol {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.pn-tracks .voice-1 {
+	--voice: var(--pn-voice-1);
+}
+.pn-tracks .voice-2 {
+	--voice: var(--pn-voice-2);
+}
+.pn-ruler {
+	display: none;
+}
+.pn-clip-wave {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	height: 4.5rem;
+	padding: 0.625rem 0.75rem;
+	border: 1px solid color-mix(in srgb, var(--voice) 45%, transparent);
+	border-radius: 10px;
+	overflow: hidden;
+	background: color-mix(in srgb, var(--voice) 13%, var(--og-surface));
+}
+.pn-clip-wave i {
+	flex: 1;
+	max-width: 7px;
+	border-radius: 99px;
+	background: var(--voice);
+}
+.pn-tracks li {
+	padding: 1.25rem;
+}
+.pn-tracks li + li {
+	border-top: 1px solid var(--og-line);
+}
+.pn-said {
+	margin-top: 0.875rem;
+}
+.pn-tracks .pn-voice-who {
+	margin-bottom: 0.25rem;
+	color: var(--voice);
+	font-size: 0.9375rem;
+	font-weight: 650;
+}
+.pn-voice-who time {
+	margin-left: 0.375rem;
+	color: var(--og-ink-2);
+	font-weight: 450;
+	font-variant-numeric: tabular-nums;
+}
+
 .pn-frames {
 	display: grid;
 	gap: 2rem;
-	margin-top: 1.25rem;
+	margin-top: 2.25rem;
 }
 .pn-frames figure {
 	margin: 0;
 }
-.pn-frames .pn-shot {
-	width: 100%;
-}
 .pn-frames figcaption {
-	margin-top: 0.75rem;
+	margin-top: 1rem;
 	color: var(--og-ink-2);
 	font-size: 0.9375rem;
 }
 
-/* Sound on top, the transcript it becomes below. */
-.pn-landing .pn-voices {
-	display: grid;
-	gap: 1.75rem;
-	margin: 1.25rem 0 0;
-	padding: 1.75rem 1.5rem;
-	border: 1px solid var(--og-line);
-	border-radius: 16px;
-	background: var(--pn-mat);
-	list-style: none;
-}
-.pn-voices .voice-1 {
-	--voice: var(--og-accent);
-}
-.pn-voices .voice-2 {
-	--voice: var(--pn-voice-2);
-}
-.pn-voice-wave {
-	display: flex;
-	align-items: center;
-	gap: 3px;
-	height: 3.5rem;
-	overflow: hidden;
-}
-.pn-voice-wave i {
-	flex: 1;
-	max-width: 5px;
-	border-radius: 99px;
-	background: var(--voice);
-}
-.pn-voices .pn-voice-who {
-	display: flex;
-	align-items: center;
-	gap: 0.625rem;
-	margin: 0.875rem 0 0.375rem;
-	color: var(--og-ink);
-	font-size: 0.9375rem;
-	font-weight: 620;
-}
-.pn-voice-who time {
-	padding: 0.25rem 0.4375rem 0.625rem;
-	background: var(--voice);
-	color: var(--og-canvas);
-	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4375rem), 0 100%);
-	font-size: 0.75rem;
-	font-variant-numeric: tabular-nums;
-	line-height: 1.15;
-}
-.pn-pair {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 1rem;
-}
-/* Both sidebars show the same height, from the top. */
-.pn-landing .pn-pair .pn-shot {
-	width: 100%;
-	aspect-ratio: 0.737;
-	object-fit: cover;
-	object-position: top;
-}
-
-/* Phones, on the hero's own ground. */
+/* Phones, after dark in both themes. */
 .pn-landing .pn-phones {
-	margin-inline: 0;
-	padding: 4.5rem var(--pn-inset);
-	scroll-margin-top: -1.5rem;
-	background: var(--pn-hero);
-	color: var(--pn-hero-ink-2);
-}
-.pn-landing .pn-phones h2 {
-	color: var(--pn-hero-ink);
-}
-.pn-landing .pn-phones .pn-copy {
-	max-width: 36rem;
-}
-.pn-landing .pn-phones .pn-copy a {
-	color: var(--pn-hero-ink);
-	text-decoration-color: rgb(255 255 255 / 0.5);
+	--og-ink: #ffffff;
+	--og-accent: #ffa598;
+	--og-accent-line: rgb(255 165 152 / 0.5);
+	background:
+		radial-gradient(56rem 30rem at 50% 72%, rgb(226 46 38 / 0.5), transparent), #17181c;
+	color: #c9cacf;
 }
 .pn-handsets {
 	display: grid;
 	grid-auto-flow: column;
 	grid-auto-columns: min(17rem, 74vw);
 	gap: 1.5rem;
-	margin: 3rem calc(var(--pn-inset) * -1) 0;
+	margin: 2.5rem calc(var(--pn-inset) * -1) 0;
 	padding-inline: var(--pn-inset);
 	overflow-x: auto;
 	scroll-snap-type: x mandatory;
@@ -1007,49 +1088,38 @@ pn-demo {
 	scroll-snap-align: start;
 }
 .pn-handset {
-	padding: 0.5rem;
-	border-radius: 2.5rem;
-	background: #1c110c;
+	padding: 0.4375rem;
+	border-radius: 2.375rem;
+	background: #08090a;
 	box-shadow:
-		0 0 0 1px rgb(255 226 208 / 0.34),
-		0 24px 48px -20px rgb(40 12 2 / 0.6);
+		inset 0 0 0 1px rgb(240 243 250 / 0.34),
+		0 28px 48px -20px rgb(0 0 0 / 0.8);
 }
 .pn-landing .pn-handset .pn-shot {
-	padding: 0;
 	width: 100%;
 	max-width: none;
 	border: 0;
 	border-radius: 2rem;
+	box-shadow: none;
 }
 .pn-handsets figcaption {
-	margin-top: 1rem;
+	margin-top: 1.125rem;
 	font-size: 0.9375rem;
 	line-height: 1.4;
 }
 .pn-handsets figcaption strong {
 	display: block;
-	color: var(--pn-hero-ink);
 	font-size: 1.0625rem;
 }
 
-.pn-landing dl {
-	margin: 1.75rem 0 0;
-}
-.pn-landing .pn-copy dl > div {
-	padding-block: 0.875rem;
-	border-top: 1px solid var(--og-line-strong);
-}
-.pn-landing .pn-copy dt {
-	font-weight: 600;
-}
-.pn-landing .pn-copy dd {
-	margin: 0.125rem 0 0;
-	font-size: 0.9688rem;
-	line-height: 1.5;
-}
-
+/* The last word, in full color. */
 .pn-landing .pn-start {
-	margin-bottom: 4.5rem;
+	z-index: 0;
+	--og-ink: #ffffff;
+	--pn-far: var(--pn-closing-far);
+	--pn-mid: var(--pn-closing-mid);
+	background: var(--pn-closing);
+	color: #fff1ee;
 }
 .pn-start ol {
 	display: grid;
@@ -1068,21 +1138,21 @@ pn-demo {
 	content: counter(step);
 	position: absolute;
 	left: 0;
-	top: -0.125rem;
-	color: var(--og-accent);
+	top: 0;
+	color: #fff;
 	font-family: var(--pn-font-display);
 	font-size: 2rem;
 	font-weight: 660;
-	line-height: 1;
+	line-height: 0.9;
 }
 .pn-start li strong {
 	display: block;
 	font-size: 1.125rem;
 }
 .pn-start em {
-	color: var(--og-ink);
+	color: #fff;
 	font-style: normal;
-	font-weight: 500;
+	font-weight: 600;
 }
 .pn-actions {
 	display: flex;
@@ -1090,79 +1160,134 @@ pn-demo {
 	align-items: center;
 	gap: 0.875rem 1.5rem;
 }
-.pn-button {
-	background: var(--og-accent);
-	color: var(--og-canvas);
+.pn-start .pn-button {
+	background: #fff;
+	color: #942a22;
+}
+.pn-landing .pn-start .pn-actions a:not(.pn-button) {
+	color: #fff;
+	text-decoration-color: rgb(255 255 255 / 0.6);
+}
+.pn-start :focus-visible {
+	outline-color: #fff;
 }
 @media (hover: hover) {
-	.pn-button:hover {
-		background: var(--og-accent-strong);
-	}
-}
-@media (max-width: 40rem) {
-	/* Two sidebars side by side are too small to read here. */
-	.pn-pair {
-		grid-template-columns: minmax(0, 1fr);
-	}
-	.pn-landing .pn-pair .pn-shot {
-		aspect-ratio: auto;
-	}
-	.pn-pair picture:nth-of-type(n + 3) {
-		display: none;
+	.pn-start .pn-button:hover {
+		background: #fcd1ca;
 	}
 }
 
+@media (max-width: 59.99rem) {
+	/* The row scrolls, and the wave would scroll away with it. */
+	.pn-shelf .pn-skyline {
+		display: none;
+	}
+	.pn-shelf picture:nth-of-type(n + 3):nth-of-type(-n + 4) {
+		order: -1;
+	}
+}
+@media (max-width: 40rem) {
+	/* These shots are phone screens here. */
+	.pn-frame .pn-tabs {
+		display: none;
+	}
+}
 @media (min-width: 60rem) {
-	.pn-row {
-		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-		align-items: center;
-		gap: 4.5rem;
-		margin-block: 6rem;
+	.pn-landing section {
+		padding-block: 7rem;
 	}
-	.pn-landing .pn-wide {
-		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+	.pn-head-row {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		align-items: start;
-		gap: 0 4.5rem;
-		margin-block: 6rem;
+		gap: 1.5rem;
 	}
-	.pn-frames,
-	.pn-landing .pn-voices {
-		grid-column: 1 / -1;
-		margin-top: 3rem;
+	.pn-shelf {
+		grid-auto-flow: row;
+		grid-template-columns: repeat(3, 20rem);
+		justify-content: space-between;
+		margin: 3.5rem 0 0;
+		padding: 3.5rem 4rem;
+		border-radius: 24px;
+		overflow: hidden;
+	}
+	.pn-landing dl {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 2.5rem;
+	}
+	.pn-read {
+		grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+		align-items: center;
+		gap: 4rem;
+	}
+	.pn-tracks {
+		margin-top: 3.5rem;
+	}
+	/* The ruler, a lane for each speaker, and the text in line with the sound. */
+	.pn-ruler {
+		display: block;
+		position: relative;
+		height: 2.25rem;
+		margin-inline: 1.5rem;
+	}
+	.pn-ruler i {
+		position: absolute;
+		bottom: 0;
+		height: 0.5rem;
+		padding-left: 0.375rem;
+		border-left: 1px solid var(--og-line-strong);
+		color: var(--og-ink-2);
+		font-size: 0.75rem;
+		font-style: normal;
+		font-variant-numeric: tabular-nums;
+		line-height: 0;
+	}
+	.pn-landing .pn-tracks ol {
+		display: grid;
+		grid-template: 6.5rem 6.5rem auto / repeat(26, minmax(0, 1fr));
+		padding-inline: 1.5rem;
+		background: linear-gradient(
+			var(--pn-lane) 6.5rem,
+			var(--og-line-strong) 6.5rem calc(6.5rem + 1px),
+			var(--pn-lane) calc(6.5rem + 1px) 13rem,
+			var(--og-line-strong) 13rem calc(13rem + 1px),
+			transparent 0
+		);
+		border-top: 1px solid var(--og-line-strong);
+	}
+	.pn-tracks li {
+		display: contents;
+	}
+	.pn-clip-wave {
+		grid-column: var(--from) / var(--to);
+		height: auto;
+		margin: 0.625rem 2px;
+	}
+	.voice-1 .pn-clip-wave {
+		grid-row: 1;
+	}
+	.voice-2 .pn-clip-wave {
+		grid-row: 2;
+	}
+	.pn-said {
+		grid-area: 3 / var(--from) / auto / var(--to);
+		margin: 0;
+		padding: 1.5rem 1.75rem 1.75rem 0.25rem;
 	}
 	.pn-frames {
 		grid-template-columns: 1fr 1fr;
 		gap: 1.5rem;
-	}
-	.pn-landing .pn-voices {
-		grid-template-columns: 8fr 11fr 7fr;
-		gap: 0 1.75rem;
-		padding: 2.25rem 2.25rem 2rem;
-	}
-	.pn-voice-wave {
-		height: 5.5rem;
-	}
-	.pn-landing .pn-phones {
-		padding-block: 6.5rem;
-	}
-	.pn-landing .pn-phones {
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr);
-		align-items: center;
-		gap: 3.5rem;
+		margin-top: 3.5rem;
 	}
 	.pn-handsets {
 		grid-auto-columns: minmax(0, 1fr);
-		gap: 1.25rem;
-		margin: 0;
+		gap: 2rem;
+		margin: 4rem 0 0;
 		padding: 0;
 		overflow: visible;
 	}
 	.pn-start ol {
 		grid-template-columns: repeat(3, 1fr);
 		gap: 3rem;
-	}
-	.pn-landing section:not(.pn-phones) {
-		padding-top: 5.5rem;
+		margin-block: 3rem;
 	}
 }

@@ -1,0 +1,30 @@
+---
+// Two far waves, like hills, behind whatever stands in front. They climb to the right,
+// clear of the text. The hero, the library, and the last section stand on them.
+import { noise } from "../noise.mjs";
+
+interface Props {
+	/** Heights in pixels at the left and the right edge, for the far and the near wave. */
+	far?: [number, number];
+	mid?: [number, number];
+}
+
+const { far = [70, 470], mid = [60, 300] } = Astro.props;
+const hills = (count: number, seed: number, [low, high]: [number, number]) =>
+	Array.from({ length: count }, (_, i) => {
+		const x = i / (count - 1);
+		const swell = 0.5 + 0.5 * Math.sin(x * 9 + seed) * Math.sin(x * 23 + seed * 2);
+		return Math.round(
+			(low + (high - low) * x ** 2.1) * (0.45 + 0.4 * swell + 0.25 * noise(i + seed * 50)),
+		);
+	});
+---
+
+<div class="pn-skyline" aria-hidden="true">
+	<svg class="far" width="1960" height="480" viewBox="0 0 1960 480">
+		{hills(70, 1.2, far).map((h, i) => <rect x={i * 28 + 3} y={480 - h} width="22" height={h + 20} rx="11" />)}
+	</svg>
+	<svg class="mid" width="1920" height="320" viewBox="0 0 1920 320">
+		{hills(96, 4.1, mid).map((h, i) => <rect x={i * 20 + 2.5} y={320 - h} width="15" height={h + 20} rx="7.5" />)}
+	</svg>
+</div>

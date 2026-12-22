@@ -11,8 +11,8 @@
 	border: 1px solid var(--og-line-strong);
 	border-radius: 12px;
 	box-shadow:
-		0 1px 2px rgb(60 30 14 / 0.06),
-		0 12px 32px -16px rgb(60 30 14 / 0.3);
+		0 1px 2px rgb(36 26 22 / 0.06),
+		0 12px 32px -16px rgb(36 26 22 / 0.3);
 }
 .sl-markdown-content .pn-shot.narrow {
 	max-width: min(100%, 21rem);
@@ -25,11 +25,11 @@
 	padding: 0.4375rem;
 	border: 0;
 	border-radius: 2rem;
-	background: #1c110c;
+	background: #0b0c0e;
 	box-shadow:
-		0 0 0 1px rgb(255 226 208 / 0.34),
+		0 0 0 1px rgb(235 238 246 / 0.3),
 		0 0 0 2px var(--og-line-strong),
-		0 16px 36px -18px rgb(60 30 14 / 0.45);
+		0 16px 36px -18px rgb(36 26 22 / 0.45);
 }
 
 /* A clip waits behind a play button. */
@@ -52,7 +52,7 @@
 	padding: 0;
 	border: 0;
 	border-radius: 50%;
-	background: var(--pn-hero);
+	background: var(--pn-red);
 	color: #fff;
 	cursor: pointer;
 	box-shadow:

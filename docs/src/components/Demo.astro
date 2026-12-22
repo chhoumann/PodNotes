@@ -3,6 +3,10 @@
 // docs' fixture episode. Play it, capture a timestamp, and select one to jump back.
 // Every control does what PodNotes' own does, and it captures once by itself, so the point
 // shows without a click. The real screens follow it on the page.
+import { noise } from "../noise.mjs";
+import cover from "../../screenshots/covers/field-notes.svg?url";
+import Skyline from "./Skyline.astro";
+
 const START = 2172;
 const END = 2340;
 const AT = 2277;
@@ -61,12 +65,6 @@ const clock = (s: number, hours = true) => {
 	return hours ? `${pad(Math.floor(s / 3600))}:${rest}` : rest;
 };
 
-/** A repeatable random number from 0 to 1. */
-const noise = (n: number) => {
-	const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-	return x - Math.floor(x);
-};
-
 // Speech rises at the start of a line, wavers, and drops to a breath before the next.
 const BARS = 192;
 const bars = Array.from({ length: BARS }, (_, i) => {
@@ -80,38 +78,21 @@ const bars = Array.from({ length: BARS }, (_, i) => {
 	return Math.round(8 + 92 * envelope * level * (0.72 + 0.28 * noise(cue * 9 + 4)));
 });
 
-// Two far waves behind it, like hills. They climb to the right, clear of the text.
-const hills = (count: number, seed: number, low: number, high: number) =>
-	Array.from({ length: count }, (_, i) => {
-		const x = i / (count - 1);
-		const swell = 0.5 + 0.5 * Math.sin(x * 9 + seed) * Math.sin(x * 23 + seed * 2);
-		return Math.round((low + (high - low) * x ** 2.1) * (0.45 + 0.4 * swell + 0.25 * noise(i + seed * 50)));
-	});
-const far = hills(70, 1.2, 70, 470);
-const mid = hills(96, 4.1, 60, 300);
-
-/** The height, in percent, of the bar under a time, where its flag's stem ends. */
+/** The height, in percent, of the bar under a time, where its marker's stem ends. */
 const barAt = (t: number) => bars[Math.min(BARS - 1, Math.floor((position(t) / 100) * BARS))];
 const position = (t: number) => ((t - START) / (END - START)) * 100;
 ---
 
 <div class="pn-stage not-content" data-pagefind-ignore>
-	<div class="pn-scenery" aria-hidden="true">
-		<svg class="far" width="1960" height="480" viewBox="0 0 1960 480">
-			{far.map((h, i) => <rect x={i * 28 + 3} y={480 - h} width="22" height={h + 20} rx="11" />)}
-		</svg>
-		<svg class="mid" width="1920" height="320" viewBox="0 0 1920 320">
-			{mid.map((h, i) => <rect x={i * 20 + 2.5} y={320 - h} width="15" height={h + 20} rx="7.5" />)}
-		</svg>
-	</div>
+	<Skyline far={[70, 350]} mid={[60, 250]} />
 
 	<pn-demo data-start={START} data-end={END} data-at={AT} data-capture-at={CAPTURE_AT} data-cues={JSON.stringify(cues.map(([t]) => t))} data-thoughts={JSON.stringify(thoughts)}>
-		<div class="pn-wave" aria-hidden="true" data-wave>
+		<div class="pn-wave" aria-hidden="true" data-wave style={`--x:${position(AT)}%`}>
 			{bars.map((h, i) => <i class:list={{ on: START + ((i + 0.5) / BARS) * (END - START) <= AT }} style={`height:${h}%`} />)}
 			<div class="pn-pins" data-pins>
 				{captured.map(([t]) => <b style={`left:${position(t)}%;--bar:${barAt(t)}`} data-pin={t}><span>{clock(t, false)}</span></b>)}
 			</div>
-			<span class="pn-head" data-head style={`left:${position(AT)}%`}><span data-head-time>{clock(AT, false)}</span></span>
+			<span class="pn-head" data-head><span data-head-time>{clock(AT, false)}</span></span>
 		</div>
 
 		<div class="pn-window" role="group" aria-label="Demo of PodNotes in Obsidian">
@@ -122,6 +103,11 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 
 			<div class="pn-note" data-note>
 				<p class="pn-title">How to remember everything you read</p>
+				<dl class="pn-props">
+					<div><dt>podcast</dt><dd>Field Notes</dd></div>
+					<div><dt>status</dt><dd>listening</dd></div>
+					<div><dt>date</dt><dd>2026-10-02</dd></div>
+				</dl>
 				<p class="pn-sub">Notes</p>
 				<ul data-list>
 					{captured.map(([t, text]) => (
@@ -141,8 +127,11 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 					))}
 				</div>
 				<div class="pn-deck">
-					<p class="pn-ep">#213 How to remember everything you read</p>
-					<p class="pn-show">Field Notes</p>
+					<div class="pn-now">
+						<img src={cover} alt="" width="44" height="44" />
+						<p class="pn-ep">#213 How to remember everything you read</p>
+						<p class="pn-show">Field Notes</p>
+					</div>
 					<input type="range" data-scrub min={START} max={END} step="1" value={AT} aria-label="Position in the episode" style={`--at:${position(AT)}%`} />
 					<div class="pn-times"><span data-now>{clock(AT, false)}</span><span>The method of loci in practice</span><span>{clock(END, false)}</span></div>
 					<div class="pn-controls">
@@ -204,13 +193,24 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 			let shownSecond = -1;
 			// Set once the reader uses the demo, or once it has captured by itself.
 			let touched = false;
+			// A phone shows the note below the player, so the demo waits until the reader can see it.
+			let noteInSight = false;
 			let undo = () => {};
 			let noticeTimer = 0;
 
 			const share = (t: number) => (t - start) / (end - start);
 			const draw = () => {
 				const x = share(at);
-				head.style.left = `${x * 100}%`;
+				wave.style.setProperty("--x", `${x * 100}%`);
+				// Two times too close to read: the captured one stays.
+				const width = wave.clientWidth;
+				head.toggleAttribute(
+					"data-quiet",
+					[...pins.children].some((pin) => {
+						const gap = share(Number((pin as HTMLElement).dataset.pin)) - x;
+						return Math.abs(gap) * width < 56;
+					}),
+				);
 				for (const [i, bar] of bars.entries()) bar.classList.toggle("on", (i + 0.5) / bars.length <= x);
 				const second = Math.floor(at);
 				if (second !== shownSecond) {
@@ -237,7 +237,7 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 				last = time;
 				if (at >= end) at = start;
 				draw();
-				if (!touched && at >= captureAt) {
+				if (!touched && noteInSight && at >= captureAt) {
 					touched = true;
 					button.classList.add("pressed");
 					setTimeout(() => button.classList.remove("pressed"), 260);
@@ -346,6 +346,9 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 				},
 				{ threshold: 0.1 },
 			).observe(this);
+			new IntersectionObserver(([entry]) => (noteInSight = entry!.isIntersecting), {
+				threshold: 0.6,
+			}).observe(list);
 		}
 	}
 	customElements.define("pn-demo", Demo);
