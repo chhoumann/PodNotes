@@ -12,6 +12,7 @@ import { isEpisodeFinished } from "src/utility/episodeStatus";
 import { isLocalFile } from "src/utility/isLocalFile";
 import { PLAYBACK_RATES } from "src/utility/playbackRate";
 import { isCredentialBearingUrl } from "src/utility/privateFeedUrl";
+import { episodeDescription, showDescription } from "../episodeDescription";
 import type { ShellServices } from "./context";
 import { availabilityOf, isCurrentEpisode } from "./episodeRow";
 
@@ -183,7 +184,7 @@ export function episodeMenu(
 	services: ShellServices,
 	{ place, at, resolved = true, playedKey }: EpisodeMenuOptions,
 ): MenuEntry[] {
-	const { library, actions, player, downloads, device } = services;
+	const { app, library, actions, player, downloads, device } = services;
 	const item = (title: string, icon: IconType, onClick: () => void): MenuEntry => ({
 		title,
 		icon,
@@ -220,7 +221,13 @@ export function episodeMenu(
 			actions.setQueued(episode, !queued),
 		),
 	);
-	entries.push("separator", noteEntry(episode, services));
+	entries.push("separator");
+	if (episodeDescription(episode, here)) {
+		entries.push(
+			item("Show description", "align-left", () => showDescription(app, episode, device())),
+		);
+	}
+	entries.push(noteEntry(episode, services));
 	if (isLocalFile(episode)) {
 		if (downloaded) {
 			// Removing a local file forgets it and never trashes it.

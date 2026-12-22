@@ -19,6 +19,8 @@ export type FixtureEpisode = Readonly<{
 	pubDate?: string;
 	omitTitle?: boolean;
 	description?: string;
+	/** The item's `<content:encoded>`. */
+	content?: string;
 	guid?: string;
 	transcripts?: readonly FixtureTranscript[];
 	/** Serves the episode as an MP3 whose ID3 tag carries these chapters. */
@@ -392,6 +394,9 @@ function rss(
 			episode.description
 				? `\t\t\t<description>${escapeXml(episode.description)}</description>`
 				: "",
+			episode.content
+				? `\t\t\t<content:encoded>${escapeXml(episode.content)}</content:encoded>`
+				: "",
 			media
 				? `\t\t\t<enclosure url="${escapeXml(media.url)}" type="${media.type}" length="${media.bytes}"/>`
 				: "",
@@ -405,7 +410,7 @@ function rss(
 			.join("\n");
 	});
 	return `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:podcast="https://podcastindex.org/namespace/1.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 	<channel>
 		<title>${escapeXml(feed.title)}</title>
 		<description>Journey fixture feed ${escapeXml(feed.title)}.</description>

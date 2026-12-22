@@ -17,6 +17,7 @@ import type { PodcastSegmentTimes } from "./utility/podcastSegment";
 import type { Chapter } from "./types/Chapter";
 import { normalizeChapters } from "./utility/normalizeChapters";
 import { isFetchableUrl } from "./utility/assertFetchableUrl";
+import { parseFeedHtml, redactFeedHtml } from "./utility/feedHtml";
 import {
 	type Device,
 	vaultSafeLinkTarget,
@@ -294,27 +295,21 @@ function neutralizeMarkdownEmbeds(markdown: string): string {
  * rewritten here to avoid mangling legitimate inline code in programming show
  * notes.
  */
-function feedHtmlToMarkdown(html: string, source: object, device: Device): string {
-	const document = new DOMParser().parseFromString(html, "text/html");
-	for (const element of document.querySelectorAll(
-		"img, audio, video, source, iframe, object, embed, link",
+function feedHtmlToMarkdown(
+	html: string,
+	source: Pick<Episode, "feedUrl" | "podcastName">,
+	device: Device,
+): string {
+	const body = parseFeedHtml(html);
+	// htmlToMarkdown drops a script, a style and a title itself, after the redaction.
+	for (const element of body.querySelectorAll(
+		"img, audio, video, source, iframe, object, embed, link, script, style, title",
 	)) {
 		const alt = element.tagName === "IMG" ? (element.getAttribute("alt") ?? "").trim() : "";
-		element.replaceWith(document.createTextNode(alt));
+		element.replaceWith(alt);
 	}
-	// Entities can spell out a private feed address, so redact the decoded text.
-	const nodes = [document.body, ...document.body.querySelectorAll("*")].flatMap((element) => [
-		...element.attributes,
-		...element.childNodes,
-	]);
-	const [, values] = withoutPrivateFeedAddresses(
-		[source, nodes.map((node) => node.nodeValue)],
-		device,
-	);
-	nodes.forEach((node, index) => (node.nodeValue = values[index]));
-	return neutralizeMarkdownEmbeds(
-		neutralizeExecutableCodeBlocks(htmlToMarkdown(document.body.innerHTML)),
-	);
+	redactFeedHtml(body, source, device);
+	return neutralizeMarkdownEmbeds(neutralizeExecutableCodeBlocks(htmlToMarkdown(body.innerHTML)));
 }
 
 function joinLines(lines: string[], prependToLines?: string): string {

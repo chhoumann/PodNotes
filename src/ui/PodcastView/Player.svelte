@@ -2,6 +2,7 @@
 	import { tick, untrack } from "svelte";
 	import type { Chapter } from "src/types/Chapter";
 	import type { Episode } from "src/types/Episode";
+	import { episodeDescription, showDescription } from "../episodeDescription";
 	import { icon } from "../obsidian/icon";
 	import { cachedChapters, loadChapters } from "./chapters";
 	import ChaptersPanel from "./ChaptersPanel.svelte";
@@ -52,6 +53,7 @@
 	const playing = $derived(isPlaying($playerState.status));
 	const failed = $derived($playerState.status === "error");
 	const video = $derived($playerState.mediaType === "video");
+	const described = $derived(!video && !!episodeDescription(episode, services.device()));
 	const elapsed = $derived(Math.min($playerState.currentTime, $playerState.duration));
 	const panels = $derived<PanelKind[]>(
 		chapters.length > 0 ? ["chapters", "transcript", "queue"] : ["transcript", "queue"],
@@ -159,6 +161,10 @@
 		(isFullscreen = !!videoFrame && viewRoot.doc.fullscreenElement === videoFrame)}
 />
 
+{#snippet artwork()}
+	<Cover src={episode.artworkUrl} title={episode.podcastName} tile={tileOf(episode)} />
+{/snippet}
+
 {#snippet panelView(kind: PanelKind)}
 	{#if kind === "chapters"}
 		<ChaptersPanel {chapters} position={elapsed} onseek={playFrom} />
@@ -258,12 +264,16 @@
 							{@attach icon(isFullscreen ? "minimize" : "maximize")}
 						></button>
 					</div>
+				{:else if described}
+					<button
+						type="button"
+						class="pn-bare pn-art"
+						aria-label="Show description"
+						onclick={() => showDescription(services.app, episode, services.device())}
+						>{@render artwork()}</button
+					>
 				{:else}
-					<Cover
-						src={episode.artworkUrl}
-						title={episode.podcastName}
-						tile={tileOf(episode)}
-					/>
+					{@render artwork()}
 				{/if}
 			</div>
 			<Deck
@@ -337,10 +347,19 @@
 		}
 
 		/* The stage's own artwork, not the covers of a panel's rows shown in it. */
-		.pn-stage > .pn-cover {
+		:is(.pn-stage, .pn-art) > .pn-cover {
 			width: min(100cqw, 100cqh - 8px, 300px);
 			border-radius: 12px;
 			box-shadow: var(--shadow-s);
+		}
+
+		.pn-art {
+			display: block;
+			flex: none;
+			height: auto;
+			padding: 0;
+			border-radius: 12px;
+			white-space: normal;
 		}
 
 		.pn-stage > .pn-filetile {
@@ -507,7 +526,7 @@
 		}
 
 		.is-phone & {
-			.pn-stage > .pn-cover {
+			:is(.pn-stage, .pn-art) > .pn-cover {
 				width: min(100cqw, 100cqh - 8px, 358px);
 			}
 

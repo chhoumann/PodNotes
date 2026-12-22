@@ -113,6 +113,40 @@ describe("the full player", () => {
 		expect(player.querySelector(".pn-stage")).toHaveTextContent(episode.podcastName);
 	});
 
+	test("the artwork opens the episode's description without touching playback", async () => {
+		const { player } = await openPlayer({ ...episode, content: "<p>Method of loci</p>" });
+		const art = button("Show description");
+		expect(art).toHaveAttribute("type", "button");
+		expect(art.querySelector("img")).toHaveAttribute("src", episode.artworkUrl);
+		expect(player.querySelectorAll(".pn-stage img")).toHaveLength(1);
+
+		await fireEvent.click(art);
+
+		onTestFinished(() => document.querySelector(".pn-description")?.parentElement?.remove());
+		expect(screen.getByText("Method of loci")).toBeInTheDocument();
+		expect(get(services.player.state)).toMatchObject({ status: "playing", currentTime: 600 });
+	});
+
+	test.each(["", "<p></p>", '<img src="https://t.test/p.gif">'])(
+		"the artwork is no button when the description is %j",
+		async (html) => {
+			const { player } = await openPlayer({ ...episode, content: html, description: html });
+
+			expect(player.querySelector(".pn-stage img")).not.toBeNull();
+			expect(player.querySelector(".pn-stage button")).toBeNull();
+		},
+	);
+
+	test("the artwork follows the episode it belongs to", async () => {
+		await openPlayer({ ...episode, content: "<p>Notes</p>" });
+		expect(button("Show description")).toBeInTheDocument();
+
+		services.player.play(queued("Without notes"));
+		await tick();
+
+		expect(screen.queryByRole("button", { name: "Show description" })).toBeNull();
+	});
+
 	test("a local file shows a file tile, and its folder links to Local files", async () => {
 		const local: Episode = {
 			...episode,
@@ -411,7 +445,12 @@ describe("the full player", () => {
 	});
 
 	test("the video frame plays and pauses on its own, as it does in fullscreen", async () => {
-		const { player } = await openPlayer({ ...episode, mediaType: "video" });
+		const { player } = await openPlayer({
+			...episode,
+			mediaType: "video",
+			content: "<p>Notes</p>",
+		});
+		expect(screen.queryByRole("button", { name: "Show description" })).toBeNull();
 		const frame = within(player.querySelector<HTMLElement>(".pn-video")!);
 
 		await fireEvent.click(frame.getByRole("button", { name: "Pause" }));
@@ -426,13 +465,17 @@ describe("the full player", () => {
 
 	test("a video in a popout shows its artwork, since the video plays in the main window", async () => {
 		const popout = openPopout();
-		const { container, player } = await openPlayer({ ...episode, mediaType: "video" });
+		const { container, player } = await openPlayer({
+			...episode,
+			mediaType: "video",
+			content: "<p>Notes</p>",
+		});
 
 		popout.moveIn(container);
 		await tick();
 
 		expect(player.querySelector(".pn-video")).toBeNull();
-		expect(player.querySelector(".pn-stage img")).not.toBeNull();
+		expect(player.querySelector(".pn-stage > img"), "no button around it").not.toBeNull();
 	});
 });
 
