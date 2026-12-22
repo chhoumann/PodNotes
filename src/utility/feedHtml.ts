@@ -110,6 +110,8 @@ function wordsIn(root: ParentNode): Word[] {
 				node.data.split("").forEach((character, at) => {
 					if (INVISIBLE.test(character)) return;
 					if (/\s/.test(character)) {
+						// Plain text shows its own line ends.
+						if (character === "\n") endLine();
 						word = undefined;
 						return;
 					}

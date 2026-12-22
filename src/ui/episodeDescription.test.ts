@@ -279,6 +279,7 @@ describe("a private feed's address", () => {
 			`<p>${address.replace("s3cret", "s3&#8203;cret")}</p>`,
 			`<p>${PLACEHOLDER}\u200B</p>`,
 		],
+		["a line end of plain text", `Feed: ${one}\n${two}\nNext`, `Feed: ${PLACEHOLDER}\n\nNext`],
 	])("split by %s, is redacted", (_name, content, expected) => {
 		expect(notes({ content }, device)).toBe(expected);
 	});
