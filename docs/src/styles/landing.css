@@ -285,7 +285,8 @@ pn-demo {
 	background: radial-gradient(closest-side, var(--pn-glow), transparent);
 	pointer-events: none;
 }
-.pn-head[data-quiet] span {
+.pn-head[data-quiet] span,
+.pn-head[data-merged] {
 	visibility: hidden;
 }
 /* A time on a stem, like the one a scrubber shows. */
@@ -309,7 +310,7 @@ pn-demo {
 	background: var(--pn-head);
 	color: var(--pn-head-ink);
 }
-/* A captured moment. Its stem reaches down to the bar it marks. */
+/* A captured moment, on a stem down to the window. */
 .pn-pins {
 	position: absolute;
 	z-index: 2;
@@ -320,7 +321,7 @@ pn-demo {
 	pointer-events: auto;
 	position: absolute;
 	top: 0;
-	bottom: calc((100% - 2.25rem) * var(--bar) / 100);
+	bottom: 0;
 	width: 2px;
 	margin-left: -1px;
 	background: var(--pn-stem);
@@ -507,7 +508,7 @@ pn-demo {
 	display: flex;
 	align-items: center;
 	gap: 0.4375rem;
-	padding: 0.75rem 1rem 0.5rem;
+	padding: 0.625rem 1rem 0.25rem;
 	color: var(--w-ink-2);
 	font-size: 0.8125rem;
 }
@@ -530,15 +531,15 @@ pn-demo {
 	position: relative;
 	flex: 1;
 	min-height: 0;
-	padding: 0 0.625rem 0.5rem;
+	/* The space at the end is a tall line and the fade, so the last line always shows. */
+	padding: 0 0.625rem 5.5rem;
 	overflow-y: auto;
 	scrollbar-width: none;
 	overscroll-behavior: contain;
-	mask-image: linear-gradient(transparent, #000 1rem calc(100% - 1.75rem), transparent);
+	mask-image: linear-gradient(transparent, #000 0.375rem calc(100% - 1.75rem), transparent);
 }
 .pn-who {
-	margin: 0.5rem 0 0.125rem;
-	padding-left: 3.25rem;
+	padding: 0.25rem 0 0 3.25rem;
 	font-size: 0.8125rem;
 	font-weight: 650;
 }
@@ -566,7 +567,7 @@ pn-demo {
 }
 
 .pn-deck {
-	padding: 0.75rem 1rem 1rem;
+	padding: 0.625rem 1rem 0.875rem;
 	border-top: 1px solid var(--w-line);
 	text-align: center;
 }
@@ -650,7 +651,7 @@ pn-demo {
 	grid-template-columns: 1fr auto auto auto 1fr;
 	align-items: center;
 	gap: 0.875rem;
-	margin: 0.5rem 0 0.75rem;
+	margin: 0.375rem 0 0.625rem;
 }
 .pn-window .pn-rate {
 	justify-self: start;

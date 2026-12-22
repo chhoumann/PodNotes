@@ -57,8 +57,8 @@ html:root[data-theme="dark"] {
 	--pn-voice-2: #d9b36a;
 	--pn-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 32px 64px -24px rgb(0 0 0 / 0.85);
 	--pn-closing: #a5322a;
-	--pn-closing-far: #b03b32;
-	--pn-closing-mid: #c04a40;
+	--pn-closing-far: #992d25;
+	--pn-closing-mid: #88261f;
 }
 
 html:root[data-theme="light"] {
@@ -114,8 +114,8 @@ html:root[data-theme="light"] {
 	--pn-voice-2: #8a6420;
 	--pn-shadow: 0 1px 2px rgb(50 32 26 / 0.14), 0 28px 56px -24px rgb(50 32 26 / 0.42);
 	--pn-closing: #c24136;
-	--pn-closing-far: #ca4e43;
-	--pn-closing-mid: #d56256;
+	--pn-closing-far: #b83a30;
+	--pn-closing-mid: #a83228;
 }
 
 :root {
