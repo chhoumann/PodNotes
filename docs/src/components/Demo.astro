@@ -1,10 +1,13 @@
 ---
 // The landing page's working model of PodNotes in Obsidian: a silent stretch of the
 // docs' fixture episode. Play it, capture a timestamp, and select one to jump back.
-// Every control does what PodNotes' own does. The real screens follow it on the page.
+// Every control does what PodNotes' own does, and it captures once by itself, so the point
+// shows without a click. The real screens follow it on the page.
 const START = 2172;
 const END = 2340;
-const AT = 2273;
+const AT = 2277;
+/** The demo captures its first timestamp here on its own, unless the reader takes over. */
+const CAPTURE_AT = 2283;
 
 /** [second, speaker, line] */
 const cues: [number, string, string][] = [
@@ -87,6 +90,8 @@ const hills = (count: number, seed: number, low: number, high: number) =>
 const far = hills(70, 1.2, 70, 470);
 const mid = hills(96, 4.1, 60, 300);
 
+/** The height, in percent, of the bar under a time, where its flag's stem ends. */
+const barAt = (t: number) => bars[Math.min(BARS - 1, Math.floor((position(t) / 100) * BARS))];
 const position = (t: number) => ((t - START) / (END - START)) * 100;
 ---
 
@@ -100,13 +105,13 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 		</svg>
 	</div>
 
-	<pn-demo data-start={START} data-end={END} data-at={AT} data-cues={JSON.stringify(cues.map(([t]) => t))} data-thoughts={JSON.stringify(thoughts)}>
+	<pn-demo data-start={START} data-end={END} data-at={AT} data-capture-at={CAPTURE_AT} data-cues={JSON.stringify(cues.map(([t]) => t))} data-thoughts={JSON.stringify(thoughts)}>
 		<div class="pn-wave" aria-hidden="true" data-wave>
 			{bars.map((h, i) => <i class:list={{ on: START + ((i + 0.5) / BARS) * (END - START) <= AT }} style={`height:${h}%`} />)}
 			<div class="pn-pins" data-pins>
-				{captured.map(([t]) => <b style={`left:${position(t)}%`} data-pin={t}>{clock(t, false)}</b>)}
+				{captured.map(([t]) => <b style={`left:${position(t)}%;--bar:${barAt(t)}`} data-pin={t}><span>{clock(t, false)}</span></b>)}
 			</div>
-			<span class="pn-head" data-head style={`left:${position(AT)}%`}></span>
+			<span class="pn-head" data-head style={`left:${position(AT)}%`}><span data-head-time>{clock(AT, false)}</span></span>
 		</div>
 
 		<div class="pn-window" role="group" aria-label="Demo of PodNotes in Obsidian">
@@ -117,11 +122,6 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 
 			<div class="pn-note" data-note>
 				<p class="pn-title">How to remember everything you read</p>
-				<dl class="pn-props">
-					<div><dt>podcast</dt><dd><span class="pn-ilink">Field Notes</span></dd></div>
-					<div><dt>date</dt><dd>2026-10-02</dd></div>
-					<div><dt>status</dt><dd>listening</dd></div>
-				</dl>
 				<p class="pn-sub">Notes</p>
 				<ul data-list>
 					{captured.map(([t, text]) => (
@@ -136,7 +136,7 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 					{cues.map(([t, speaker, text], i) => (
 						<Fragment>
 							{speaker !== cues[i - 1]?.[1] && <p class="pn-who">{speaker}</p>}
-							<button type="button" class:list={["pn-line", { now: t === AT }]} data-seek={t}><time>{clock(t, false)}</time><span>{text}</span></button>
+							<button type="button" class:list={["pn-line", { now: cues.findLast(([start]) => start <= AT)?.[0] === t }]} data-seek={t}><time>{clock(t, false)}</time><span>{text}</span></button>
 						</Fragment>
 					))}
 				</div>
@@ -161,7 +161,7 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 			<div class="pn-notice" role="status" data-notice hidden><span>Timestamp added to How to remember everything you read</span><button type="button" data-undo>Undo</button></div>
 		</div>
 	</pn-demo>
-	<p class="pn-hint">A silent demo. Press <strong>Timestamp</strong>, then select a time in the note to jump back to it.</p>
+	<p class="pn-hint">A silent demo. Press <strong>Timestamp</strong> yourself, then select a time in the note to jump back.</p>
 </div>
 
 <script>
@@ -176,6 +176,8 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 			const find = <T extends Element>(name: string) => this.querySelector<T>(`[data-${name}]`)!;
 			const start = Number(this.dataset.start);
 			const end = Number(this.dataset.end);
+			const captureAt = Number(this.dataset.captureAt);
+			const button = find<HTMLButtonElement>("capture");
 			const cues: number[] = JSON.parse(this.dataset.cues!);
 			const thoughts: [number, string][] = JSON.parse(this.dataset.thoughts!);
 			const wave = find<HTMLElement>("wave");
@@ -188,6 +190,7 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 			const list = find<HTMLElement>("list");
 			const scrub = find<HTMLInputElement>("scrub");
 			const now = find<HTMLElement>("now");
+			const headTime = find<HTMLElement>("head-time");
 			const play = find<HTMLButtonElement>("play");
 			const rate = find<HTMLButtonElement>("rate");
 			const notice = find<HTMLElement>("notice");
@@ -199,6 +202,8 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 			let last = 0;
 			let shownCue = -1;
 			let shownSecond = -1;
+			// Set once the reader uses the demo, or once it has captured by itself.
+			let touched = false;
 			let undo = () => {};
 			let noticeTimer = 0;
 
@@ -210,7 +215,7 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 				const second = Math.floor(at);
 				if (second !== shownSecond) {
 					shownSecond = second;
-					now.textContent = short(at);
+					now.textContent = headTime.textContent = short(at);
 					scrub.value = String(second);
 					scrub.setAttribute("aria-valuetext", short(at));
 				}
@@ -232,6 +237,12 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 				last = time;
 				if (at >= end) at = start;
 				draw();
+				if (!touched && at >= captureAt) {
+					touched = true;
+					button.classList.add("pressed");
+					setTimeout(() => button.classList.remove("pressed"), 260);
+					capture();
+				}
 				frame = requestAnimationFrame(tick);
 			};
 			const setPlaying = (on: boolean) => {
@@ -267,7 +278,11 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 				pin.dataset.pin = String(second);
 				pin.className = "new";
 				pin.style.left = `${share(second) * 100}%`;
-				pin.textContent = short(second);
+				const bar = bars[Math.min(bars.length - 1, Math.floor(share(second) * bars.length))]!;
+				pin.style.setProperty("--bar", String(Number.parseFloat(bar.style.height)));
+				const flag = document.createElement("span");
+				flag.textContent = short(second);
+				pin.append(flag);
 				pins.append(pin);
 
 				let typing = 0;
@@ -303,7 +318,9 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 				rate.setAttribute("aria-label", `Speed, ${speed}×`);
 			});
 			scrub.addEventListener("input", () => seek(Number(scrub.value)));
-			find("capture").addEventListener("click", capture);
+			button.addEventListener("click", capture);
+			this.addEventListener("pointerdown", () => (touched = true), { capture: true });
+			this.addEventListener("keydown", () => (touched = true), { capture: true });
 			find("undo").addEventListener("click", () => undo());
 			this.addEventListener("click", (event) => {
 				const target = event.target as Element;
@@ -327,7 +344,7 @@ const position = (t: number) => ((t - START) / (END - START)) * 100;
 					observer.disconnect();
 					if (!still.matches) setPlaying(true);
 				},
-				{ threshold: 0.2 },
+				{ threshold: 0.1 },
 			).observe(this);
 		}
 	}

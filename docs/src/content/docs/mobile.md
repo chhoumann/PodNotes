@@ -12,7 +12,7 @@ To install it, follow [Install PodNotes](/getting-started/#install-podnotes). Th
 
 ## Open the player
 
-PodNotes opens in the sidebar on the right.
+PodNotes opens in the sidebar on the right. The pictures here show only PodNotes, without the strip of your note beside it.
 
 1. Pull down on a note to open the command palette.
 2. Run **PodNotes: Show player**.
@@ -27,11 +27,11 @@ The down arrow at the top left closes the full player and shows your library. To
 
 Obsidian shows a toolbar above the keyboard while you edit. Put PodNotes in it once:
 
-1. In **Settings → Interface**, select **Configure mobile toolbar**.
-2. Under **Manage toolbar options**, select **Add a command...**.
+1. Open **Settings → Interface** and select **Configure mobile toolbar**.
+2. Select **Add a command...** under **Manage toolbar options**.
 3. Select **PodNotes: Capture Timestamp**. Its button is a clock.
 
-Now play an episode, tap into a note, and tap the clock. PodNotes inserts the time as a link at your cursor, and the notice has **Undo**.
+Now play an episode, tap into a note, and tap the clock, which has a ring around it here. PodNotes inserts the time as a link at your cursor, and the notice has **Undo**.
 
 ![An episode note on a phone, with captured timestamps and the clock button first in the editor toolbar](/screenshots/phone-note.webp)
 
@@ -97,14 +97,14 @@ Run **PodNotes: Copy universal episode link to clipboard** while an episode is l
 Transcripts that a podcast publishes work with no setup. To transcribe audio:
 
 - Add your API key on the phone too, under **Transcripts** in **Settings → PodNotes**. Keys stay on each device.
-- To save mobile data, pick **ElevenLabs** or **Deepgram**. They fetch a public episode themselves. Most other models need your phone to download and upload the audio. [Provider and model reference](/transcription-providers/#provider-and-model-reference) says which.
+- To save mobile data, pick **ElevenLabs** or **Deepgram**. They fetch a public episode themselves. Most other models need your phone to download and upload the audio. [Who fetches the audio](/transcription-reference/#who-fetches-the-audio) says which.
 - If you run your own server, enter your computer's network address, such as `http://192.168.1.20:8000/v1`. On a phone, `localhost` means the phone.
 
 ## Set up a second device
 
 Your podcasts, progress, queue, and settings arrive with your vault if you sync plugin data. Two things stay on each device, so add them on the phone once:
 
-- [API keys](/transcription-providers/#api-keys-across-devices-and-backups)
+- [API keys](/transcription-reference/#api-keys-across-devices-and-backups)
 - [Private feed addresses](/private-feeds/#use-a-private-feed-on-another-device)
 
 Before you switch devices, pause and let sync finish. See [Use PodNotes on two devices](/sync/#use-podnotes-on-two-devices).

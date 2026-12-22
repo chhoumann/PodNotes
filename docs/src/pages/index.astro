@@ -4,45 +4,35 @@
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
 import Demo from "../components/Demo.astro";
 import Shot from "../components/Shot.astro";
+import Voices from "../components/Voices.astro";
 import "../styles/landing.css";
 
 const INSTALL = "obsidian://show-plugin?id=podnotes";
-
-/** From src/services/transcription/providers in the plugin, in the order its settings list them. */
-const providers: { name: string; models: string[]; times: boolean; speakers: boolean }[] = [
-	{ name: "ElevenLabs", models: ["Scribe v3"], times: true, speakers: true },
-	{ name: "Deepgram", models: ["Nova-3"], times: true, speakers: true },
-	{
-		name: "OpenRouter",
-		models: ["Grok STT 2.0", "ElevenLabs Scribe v3", "MAI-Transcribe 2.5"],
-		times: true,
-		speakers: true,
-	},
-	{ name: "OpenRouter", models: ["Voxtral Mini Transcribe 3", "Qwen3 ASR 1.7B"], times: true, speakers: false },
-	{ name: "OpenAI", models: ["GPT Transcribe"], times: false, speakers: false },
-	{ name: "Your own server", models: ["Any OpenAI-compatible model, such as Whisper"], times: true, speakers: false },
-];
 
 const phones = [
 	{
 		name: "phone-player",
 		alt: "The full player on a phone, with artwork, chapters, and the Timestamp button",
-		text: "Play from Obsidian's right sidebar.",
+		title: "Play",
+		text: "The whole player, with chapters and speed.",
 	},
 	{
 		name: "phone-note",
-		alt: "An episode note on a phone, with a clock button in the editor toolbar that captures a timestamp",
-		text: "Capture with the clock in the editor toolbar.",
+		alt: "An episode note on a phone, with a ring around the clock button in the editor toolbar",
+		title: "Capture",
+		text: "Tap the clock to save the moment.",
 	},
 	{
 		name: "phone-transcript",
 		alt: "The transcript panel on a phone, with the line being spoken highlighted",
-		text: "Follow the transcript line by line.",
+		title: "Read along",
+		text: "Tap a line to hear it again.",
 	},
 ];
 ---
 
 <StarlightPage
+	hasSidebar={true}
 	frontmatter={{
 		title: "PodNotes, a podcast player for Obsidian",
 		description:
@@ -53,9 +43,9 @@ const phones = [
 		next: false,
 		editUrl: false,
 		hero: {
-			title: "Podcasts, with<br> your notes open",
+			title: "Podcasts, with your notes open",
 			tagline:
-				"PodNotes plays podcasts in Obsidian, beside whatever you are writing. One command links your note to the moment you just heard, so you can hear it again next month.",
+				"A podcast player inside Obsidian. One press links your note to the moment you just heard, so you can play it again next month.",
 			actions: [
 				{ text: "Add to Obsidian", link: INSTALL, variant: "primary" },
 				{ text: "Get started", link: "/getting-started/", variant: "secondary" },
@@ -66,6 +56,7 @@ const phones = [
 >
 	<div class="pn-landing not-content">
 		<span id="podnotes"></span><span id="demo"></span>
+		<p class="pn-trust">Free, MIT licensed, plain Markdown files in your vault</p>
 		<Demo />
 
 		<section class="pn-row" id="features">
@@ -87,32 +78,17 @@ const phones = [
 			</div>
 		</section>
 
-		<section class="pn-providers">
+		<section class="pn-wide">
+			<h2>Turn talk into text</h2>
 			<div class="pn-copy">
-				<h2>Transcribe the rest with your own key</h2>
 				<p>
-					Many shows publish no transcript. For those, PodNotes sends the audio to the service you
-					pick, or to a server you run. You pay that service, and PodNotes charges nothing.
+					A transcript is free when the show publishes one. Otherwise, connect a transcription
+					service, which you pay directly, and PodNotes writes down who spoke, when, and what they
+					said.
 				</p>
 				<p class="pn-more"><a href="/transcription-providers/">Compare the providers</a></p>
 			</div>
-			<table>
-				<thead>
-					<tr><th scope="col">Service</th><th scope="col">Models</th><th scope="col">Times</th><th scope="col">Speakers</th></tr>
-				</thead>
-				<tbody>
-					{
-						providers.map(({ name, models, times, speakers }) => (
-							<tr>
-								<th scope="row">{name}</th>
-								<td>{models.map((model) => <span>{model}</span>)}</td>
-								<td data-label="Times" class:list={{ no: !times }}>{times ? "Yes" : "No"}</td>
-								<td data-label="Speakers" class:list={{ no: !speakers }}>{speakers ? "Yes" : "No"}</td>
-							</tr>
-						))
-					}
-				</tbody>
-			</table>
+			<Voices />
 		</section>
 
 		<section class="pn-wide" id="episode-notes">
@@ -122,18 +98,27 @@ const phones = [
 				<p>
 					<strong>Create note</strong> fills in the show, the date, the artwork, and a link that
 					picks up where you stopped. Change the template until it looks like the rest of your
-					vault. Then open the lot as a table with Obsidian Bases.
+					vault, then browse your episodes with Obsidian Bases.
 				</p>
 				<p class="pn-more"><a href="/notes/">Create episode notes</a></p>
 			</div>
-			<div class="pn-pic">
-				<div class="pn-main">
+			<div class="pn-frames">
+				<figure>
 					<Shot
-						name="hero"
-						alt="Obsidian with an episode note in the middle, its timestamps and links, and PodNotes playing the episode in the right sidebar"
+						name="note-page"
+						phone="hero-phone"
+						alt="An episode note with its artwork, a Resume in PodNotes link, and four timestamps, each with a thought next to it"
 					/>
-				</div>
-				<div class="pn-over"><Shot name="bases" alt="A Bases table of five episode notes, grouped by status" /></div>
+					<figcaption>One episode, and what you thought of it</figcaption>
+				</figure>
+				<figure>
+					<Shot
+						name="note-table"
+						phone="bases-phone"
+						alt="A Bases table of episode notes with their podcast, status, and rating, grouped by status"
+					/>
+					<figcaption>All of them, sorted by what you finished</figcaption>
+				</figure>
 			</div>
 		</section>
 
@@ -142,17 +127,16 @@ const phones = [
 				<h2>The same notes on your phone</h2>
 				<p>
 					PodNotes runs on iOS and Android. Download an episode before you leave, and capture on the
-					walk. If your vault syncs, your notes and your place in the episode are on your desk when
-					you get back.
+					walk. If your vault syncs, the notes are on your desk when you get back.
 				</p>
 				<p class="pn-more"><a href="/mobile/">Use PodNotes on your phone</a></p>
 			</div>
 			<div class="pn-handsets">
 				{
-					phones.map(({ name, alt, text }) => (
+					phones.map(({ name, alt, title, text }) => (
 						<figure>
 							<div class="pn-handset"><Shot name={name} alt={alt} /></div>
-							<figcaption>{text}</figcaption>
+							<figcaption><strong>{title}</strong>{text}</figcaption>
 						</figure>
 					))
 				}
@@ -162,7 +146,7 @@ const phones = [
 		<section class="pn-row" id="player">
 			<span id="podcast-search"></span><span id="podcast-grid"></span><span id="episode-list"></span>
 			<div class="pn-copy">
-				<h2>Still a proper podcast app</h2>
+				<h2>A proper podcast app, too</h2>
 				<dl>
 					<div>
 						<dt><a href="/podcasts/">Any show with a feed</a></dt>
@@ -186,14 +170,14 @@ const phones = [
 					</div>
 				</dl>
 			</div>
-			<div class="pn-pic pn-pair">
+			<div class="pn-pair">
 				<Shot
 					name="podcast-grid"
-					alt="The Library, with Latest episodes, Queue, Playlists, Local files, and Played above a grid of podcast covers"
+					alt="The Library, with Latest episodes, Queue, Playlists, Local files, and Played above six podcast covers"
 				/>
 				<Shot
-					name="queue"
-					alt="The Queue page with three episodes, each with a grip to drag it and a cross to remove it"
+					name="episode-list"
+					alt="A podcast's page with its newest episodes, a search field, and the progress of each episode"
 				/>
 			</div>
 		</section>
@@ -212,16 +196,12 @@ const phones = [
 				</li>
 				<li>
 					<strong>Capture a moment</strong>
-					Play an episode, then run <em>PodNotes: Capture Timestamp</em> in any note.
+					Play an episode, then press <em>Timestamp</em>.
 				</li>
 			</ol>
 			<p class="pn-actions">
 				<a class="pn-button" href={INSTALL}>Add to Obsidian</a>
 				<a href="/getting-started/">Read the five-minute guide</a>
-			</p>
-			<p class="pn-fine">
-				Free and MIT licensed. Your notes are Markdown files in your own vault. Coming from an older
-				version? <a href="/upgrade/">Read the upgrade notes</a>.
 			</p>
 		</section>
 	</div>

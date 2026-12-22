@@ -38,6 +38,9 @@ html:root[data-theme="dark"] {
 	--pn-hero-ink-2: #f7cfb8;
 	--pn-wave: #c26640;
 	--pn-wave-on: #ffd9c0;
+	--pn-glow: rgb(255 140 84 / 0.42);
+	--pn-mat: #261a14;
+	--pn-voice-2: #e3b45e;
 }
 
 html:root[data-theme="light"] {
@@ -74,6 +77,9 @@ html:root[data-theme="light"] {
 	--pn-hero-ink-2: #ffe6d8;
 	--pn-wave: #e88f69;
 	--pn-wave-on: #fff3e8;
+	--pn-glow: rgb(255 176 122 / 0.38);
+	--pn-mat: #f1e4d6;
+	--pn-voice-2: #7a5510;
 }
 
 :root {

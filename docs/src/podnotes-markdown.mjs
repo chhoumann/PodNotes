@@ -3,24 +3,31 @@
 import { readFileSync } from "node:fs";
 import { escape, media } from "./media.mjs";
 
-// Clips play on a loop for readers who allow motion. Readers who prefer reduced
-// motion get the poster and the controls. Only the clip the theme shows plays,
-// so its twin for the other theme never downloads.
-const CLIP_SCRIPT = `<script>{
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-const clips = document.querySelectorAll("video.pn-clip");
-const sync = () => {
-	for (const clip of clips) {
-		const shown = clip.getClientRects().length > 0;
-		clip.controls = still.matches;
-		if (!shown || still.matches) clip.pause();
-		else clip.play().catch(() => (clip.controls = true));
-	}
+// A clip shows its poster and a play button, and loops once a reader starts it.
+const CLIP_SCRIPT = `<script>
+for (const clip of document.querySelectorAll(".pn-clip")) {
+	const video = clip.querySelector("video");
+	const button = clip.querySelector("button");
+	video.controls = false;
+	button.hidden = false;
+	button.addEventListener("click", () => video.play());
+	video.addEventListener("click", () => video.pause());
+	video.addEventListener("play", () => clip.classList.add("is-playing"));
+	video.addEventListener("pause", () => clip.classList.remove("is-playing"));
+}
+</script>`;
+
+/** Keeps a short piece of code, such as `faster-whisper`, on one line. */
+export const podnotesShortCode = {
+	name: "podnotes-short-code",
+	element: {
+		filter: ["code"],
+		visit(node, ctx) {
+			if (ctx.textContent(node).length <= 28)
+				ctx.setProperty(node, "className", ["pn-short"]);
+		},
+	},
 };
-sync();
-still.addEventListener("change", sync);
-new MutationObserver(sync).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-}</script>`;
 
 export const podnotesMedia = {
 	name: "podnotes-media",

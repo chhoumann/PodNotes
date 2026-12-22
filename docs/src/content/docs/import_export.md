@@ -67,4 +67,4 @@ With **Include API keys** on, the file contains your ElevenLabs, Deepgram, OpenR
 - If a selected key is missing on this device, the export stops with a notice. Select or create the key under **Transcripts**, then export again.
 - An import saves the file's keys, including plain-text keys from older files, to secret storage on this device only. It never overwrites an existing secret, and an import without keys keeps the keys you selected.
 
-See [API keys across devices and backups](/transcription-providers/#api-keys-across-devices-and-backups) and [API keys and private feeds on each device](/sync/#api-keys-and-private-feeds-on-each-device).
+See [API keys across devices and backups](/transcription-reference/#api-keys-across-devices-and-backups) and [API keys and private feeds on each device](/sync/#api-keys-and-private-feeds-on-each-device).

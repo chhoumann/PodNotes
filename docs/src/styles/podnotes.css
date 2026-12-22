@@ -1,47 +1,124 @@
-/* Screenshots and clips from src/podnotes-markdown.mjs. Never set `display`
- * on them: the light and dark twins rely on Starlight's sl-hidden utilities. */
+/* Screenshots and clips from src/media.mjs. Never set `display` on what holds a
+ * twin: the light and dark twins rely on Starlight's sl-hidden utilities. */
 .sl-markdown-content p:has(.pn-shot, .pn-clip) {
 	text-align: center;
 }
-.sl-markdown-content :is(.pn-shot, .pn-clip) {
+.sl-markdown-content .pn-shot,
+.sl-markdown-content .pn-clip video {
 	max-width: 100%;
 	height: auto;
-	margin-inline: auto;
+	margin: 0 auto;
 	border: 1px solid var(--og-line-strong);
 	border-radius: 12px;
 	box-shadow:
-		0 1px 2px rgb(0 0 0 / 0.06),
-		0 12px 32px -16px rgb(0 0 0 / 0.28);
+		0 1px 2px rgb(60 30 14 / 0.06),
+		0 12px 32px -16px rgb(60 30 14 / 0.3);
 }
-.sl-markdown-content :is(.pn-shot, .pn-clip).narrow {
+.sl-markdown-content .pn-shot.narrow {
 	max-width: min(100%, 21rem);
 }
 
-/* A whole phone screen sits in a plain dark handset. */
-.sl-markdown-content .pn-shot.phone {
+/* A whole phone screen sits in a plain dark handset with a light edge. */
+.sl-markdown-content .pn-shot.phone,
+.sl-markdown-content .pn-clip.phone video {
 	max-width: min(100%, 17.5rem);
 	padding: 0.4375rem;
 	border: 0;
-	border-radius: 2.25rem;
+	border-radius: 2rem;
 	background: #1c110c;
-	box-shadow: 0 0 0 1px var(--og-line-strong);
+	box-shadow:
+		0 0 0 1px rgb(255 226 208 / 0.34),
+		0 0 0 2px var(--og-line-strong),
+		0 16px 36px -18px rgb(60 30 14 / 0.45);
+}
+
+/* A clip waits behind a play button. */
+.sl-markdown-content .pn-clip {
+	position: relative;
+	max-width: 100%;
+	line-height: 0;
+}
+.sl-markdown-content .pn-clip:not(.dark\:sl-hidden, .light\:sl-hidden),
+:root[data-theme="light"] .sl-markdown-content .pn-clip.dark\:sl-hidden,
+:root[data-theme="dark"] .sl-markdown-content .pn-clip.light\:sl-hidden {
+	display: inline-block;
+}
+.pn-clip button {
+	position: absolute;
+	inset: 0;
+	margin: auto;
+	width: 4rem;
+	height: 4rem;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: var(--pn-hero);
+	color: #fff;
+	cursor: pointer;
+	box-shadow:
+		0 0 0 3px rgb(255 255 255 / 0.85),
+		0 8px 24px rgb(0 0 0 / 0.35);
+	transition: var(--og-press);
+}
+.pn-clip button:active {
+	transform: scale(0.95);
+}
+.pn-clip button svg {
+	display: block;
+	width: 2rem;
+	margin: auto;
+	fill: currentColor;
+	transform: translateX(2px);
+}
+.pn-clip.is-playing button {
+	display: none;
 }
 
 /* Two screenshots in one paragraph sit side by side. Each has a light and a dark twin. */
 .sl-markdown-content p:has(picture:nth-of-type(3)) {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
+	align-items: start;
 	gap: clamp(0.75rem, 3vw, 2rem);
 	justify-items: center;
+	max-width: none;
 }
 .sl-markdown-content p > picture {
 	margin-top: 0;
 }
 @media (max-width: 40rem) {
+	.sl-markdown-content p:has(picture:nth-of-type(3)):not(:has(.phone)) {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	.sl-markdown-content p:has(picture:nth-of-type(3)) .pn-shot.phone {
 		padding: 0.25rem;
-		border-radius: 1.375rem;
+		border-radius: 1.25rem;
 	}
+}
+
+/* Checklists, to tick off by eye. */
+.sl-markdown-content ul:has(> li > input[type="checkbox"], > li > p > input[type="checkbox"]) {
+	padding-inline-start: 0;
+	list-style: none;
+}
+.sl-markdown-content li:has(> input[type="checkbox"]) {
+	position: relative;
+	padding-inline-start: 1.875rem;
+}
+.sl-markdown-content li > input[type="checkbox"] {
+	appearance: none;
+	position: absolute;
+	top: 0.2em;
+	left: 0;
+	width: 1.125rem;
+	height: 1.125rem;
+	margin: 0;
+	border: 1.5px solid var(--og-accent);
+	border-radius: 4px;
+}
+
+.sl-markdown-content code.pn-short.pn-short {
+	white-space: nowrap;
 }
 
 /* Tables with three or more columns (labeled by src/podnotes-markdown.mjs)
@@ -70,6 +147,9 @@
 		padding: 0;
 		border: 0;
 		overflow-wrap: anywhere;
+	}
+	.sl-markdown-content .og-table table.pn-stack.pn-stack td:empty {
+		display: none;
 	}
 	.sl-markdown-content .og-table table.pn-stack.pn-stack td + td {
 		margin-top: 0.375rem;

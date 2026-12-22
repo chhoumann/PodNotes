@@ -82,6 +82,7 @@ other than the home page.
       one that matches the reader's theme.
 - [ ] The crop shows the part that matters and enough context to find it.
 - [ ] A page about settings or the phone shows the real screen before it explains it.
+      List settings as table rows, and picture one only when words cannot carry it.
 - [ ] A shot whose text is unreadable at 390 px wide gets a `-phone` crop
       captured in Obsidian's phone layout. The site shows it on narrow screens.
 - [ ] Alt text says what the screenshot shows in under 150 characters.

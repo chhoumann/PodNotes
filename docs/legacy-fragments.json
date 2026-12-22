@@ -144,5 +144,15 @@
 		"how-your-2240-settings-migrate",
 		"get-speaker-labels-and-timestamps-after-using-openai",
 		"devices-still-on-2240"
-	]
+	],
+	"/transcription-providers/": [
+		"set-up-elevenlabs",
+		"set-up-deepgram",
+		"set-up-openai",
+		"provider-comparison",
+		"provider-and-model-reference",
+		"openrouter-models",
+		"api-keys-across-devices-and-backups"
+	],
+	"/settings/": ["settings-that-moved-or-were-removed"]
 }

@@ -7,6 +7,7 @@ import { wrapTables } from "./src/obsidian-guide-theme/lib/wrap-tables.ts";
 import {
 	podnotesLegacyAnchors,
 	podnotesMedia,
+	podnotesShortCode,
 	podnotesStackedTables,
 } from "./src/podnotes-markdown.mjs";
 
@@ -26,7 +27,7 @@ const theme = createObsidianDocsConfig({
 	sidebar: [
 		{
 			label: "Start here",
-			items: ["index", "getting-started", "mobile", "upgrade"],
+			items: ["index", "getting-started", "mobile"],
 		},
 		{
 			label: "Listen",
@@ -41,12 +42,23 @@ const theme = createObsidianDocsConfig({
 			],
 		},
 		{ label: "Take notes", items: ["timestamps", "notes"] },
-		{ label: "Your library", items: ["sync", "save-problems", "import_export"] },
+		{ label: "Your library", items: ["sync", "import_export"] },
 		{ label: "Automate", items: ["QuickAdd", "api"] },
-		{ label: "Reference", items: ["commands", "settings", "templates"] },
-		{ label: "Help", items: ["faq"] },
+		{
+			label: "Reference",
+			items: ["settings", "commands", "templates", "transcription-reference"],
+		},
+		{ label: "Help", items: ["faq", "save-problems", "upgrade"] },
 	],
 	head: [
+		{
+			// A page low in the sidebar opens with its entry in sight.
+			tag: "script",
+			attrs: { type: "module" },
+			content: `const pane = document.querySelector(".sidebar-pane");
+const here = pane?.querySelector('[aria-current="page"]');
+if (here && here.getBoundingClientRect().bottom > innerHeight - 24) pane.scrollTop += here.getBoundingClientRect().top - innerHeight / 2;`,
+		},
 		// Before the theme's own, so these win.
 		{
 			tag: "meta",
@@ -71,12 +83,35 @@ const theme = createObsidianDocsConfig({
 	],
 });
 
-/** Adds PodNotes' colors, headings, and screenshot styles to every page, after the theme's. */
-const podnotesStyles = {
-	name: "podnotes-styles",
+const header = fileURLToPath(new URL("./src/components/Header.astro", import.meta.url));
+
+/**
+ * Adds PodNotes' colors, headings, and screenshot styles to every page, after the theme's,
+ * and wraps the theme's header.
+ * @type {import("astro").AstroIntegration}
+ */
+const podnotesSite = {
+	name: "podnotes-site",
 	hooks: {
-		/** @param {{ injectScript: (stage: "page-ssr", content: string) => void }} options */
-		"astro:config:setup": ({ injectScript }) => {
+		"astro:config:setup": ({ injectScript, updateConfig }) => {
+			updateConfig({
+				vite: {
+					plugins: [
+						{
+							name: "podnotes-header",
+							enforce: "pre",
+							resolveId: (id) =>
+								id === "virtual:starlight/components/Header"
+									? "\0podnotes-header"
+									: undefined,
+							load: (id) =>
+								id === "\0podnotes-header"
+									? `export { default } from ${JSON.stringify(header)};`
+									: undefined,
+						},
+					],
+				},
+			});
 			for (const file of ["palette", "podnotes"]) {
 				const css = fileURLToPath(new URL(`./src/styles/${file}.css`, import.meta.url));
 				injectScript("page-ssr", `import ${JSON.stringify(css)};`);
@@ -96,10 +131,16 @@ const config = {
 		...theme.markdown,
 		processor: satteri({
 			mdastPlugins: [renderMermaid],
-			hastPlugins: [podnotesStackedTables, wrapTables, podnotesMedia, podnotesLegacyAnchors],
+			hastPlugins: [
+				podnotesStackedTables,
+				wrapTables,
+				podnotesMedia,
+				podnotesShortCode,
+				podnotesLegacyAnchors,
+			],
 		}),
 	},
-	integrations: [...(theme.integrations ?? []), podnotesStyles],
+	integrations: [...(theme.integrations ?? []), podnotesSite],
 };
 
 export default config;

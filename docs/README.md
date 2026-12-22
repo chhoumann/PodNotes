@@ -19,6 +19,7 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   `src/styles/podnotes.css`, for screenshots and tables.
 - `src/pages/index.astro` is the home page, with its styles in
   `src/styles/landing.css` and its working demo in `src/components/Demo.astro`.
+  `src/components/Header.astro` adds its **Docs** link to the theme's header.
   `src/content/docs/index.md` holds the same facts as text, for `/index.md` and
   `llms.txt`. When you change one, change the other.
 - `src/content/docs/` holds the pages as markdown. Each page sets `slug:`
@@ -64,7 +65,8 @@ screenshots have them. Pass clip names to record only those, such as
 `node docs/scripts/videos.mjs transcript`.
 
 The shots named `phone-*` are whole phone screens, and the site draws a handset
-around them. The scripts set Obsidian's accent color to match the site.
+around them. The scripts set Obsidian's accent color to match the
+site, and show the podcast covers in `screenshots/covers/`.
 
 To show a screenshot on a page, write
 `![What it shows](/screenshots/<name>.webp)`. The site adds the size, lazy
@@ -73,8 +75,8 @@ paragraph sit side by side. Astro caches rendered pages, so after you add a
 `-dark` or `-phone` file for a shot a page already uses, delete
 `node_modules/.astro` before you build. To show a clip,
 write `![What it shows](/videos/<name>.mp4)` after a sentence that says what
-the clip shows. The site plays it muted on a loop, or shows its poster with
-controls to readers who prefer reduced motion.
+the clip shows. The site shows its poster and a play button, and
+plays it muted on a loop once the reader starts it.
 
 ## Brand
 

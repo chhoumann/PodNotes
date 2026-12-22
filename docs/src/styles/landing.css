@@ -5,6 +5,7 @@
 	--pn-wide: 75rem;
 	--pn-inset: max(var(--pn-gutter), calc((100% - var(--pn-wide)) / 2));
 	--sl-mobile-toc-height: 0rem;
+	--sl-content-inline-start: 0rem;
 	/* The hero runs to the window's edge. */
 	scrollbar-gutter: auto;
 }
@@ -14,13 +15,58 @@
 	}
 }
 
+/* The sidebar is the phone's menu here. On a computer, Docs in the bar leads to it. */
+@media (min-width: 50rem) {
+	:root[data-has-hero] .sidebar {
+		display: none;
+	}
+}
+
 /* The bar on top belongs to the hero. Its dialogs keep the page's own colors. */
 :root[data-has-hero] .page > .header {
 	border-bottom-color: transparent;
 	background-color: var(--pn-hero);
 	-webkit-backdrop-filter: none;
 	backdrop-filter: none;
-	padding-inline: var(--pn-gutter);
+}
+@media (min-width: 50rem) {
+	:root[data-has-hero] .page > .header {
+		padding-inline: var(--pn-gutter);
+	}
+}
+:root[data-has-hero] .header > .sl-menu-button,
+:root[data-has-hero] .sidebar .sl-menu-button {
+	color: var(--pn-hero-ink);
+}
+/* The mark without its tile, which is the bar's own color. */
+:root[data-has-hero] .og-site-icon-img {
+	content: url("/brand/podnotes-glyph.svg");
+	width: 1.375rem;
+	height: 1.375rem;
+}
+.pn-docs-link {
+	position: absolute;
+	top: 0;
+	right: calc(var(--sl-menu-button-size) * 3 + 0.75rem);
+	display: flex;
+	align-items: center;
+	height: 100%;
+	padding-inline: 0.625rem;
+	color: var(--pn-hero-ink);
+	font-size: 0.9375rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+@media (min-width: 50rem) {
+	.pn-docs-link {
+		right: calc(var(--pn-gutter) + 7.25rem);
+	}
+}
+@media (hover: hover) {
+	.pn-docs-link:hover {
+		text-decoration: underline;
+		text-underline-offset: 0.3em;
+	}
 }
 :root[data-has-hero] .header :is(.og-brand, .og-icon-btn, .og-search-trigger) {
 	--og-ink: var(--pn-hero-ink);
@@ -56,34 +102,34 @@
 :root[data-has-hero] .hero {
 	display: block;
 	position: relative;
-	z-index: 1;
-	padding: clamp(2.25rem, 5.5vh, 4rem) var(--pn-inset) 1.75rem;
+	z-index: 2;
+	padding: clamp(1.25rem, 4.2vh, 3rem) var(--pn-inset) 0;
 	pointer-events: none;
 }
 :root[data-has-hero] .hero > * {
 	pointer-events: auto;
 	width: fit-content;
 	text-align: start;
-	gap: 1.75rem;
+	gap: 1.25rem;
 }
 :root[data-has-hero] .hero .copy {
 	align-items: flex-start;
-	gap: 1.25rem;
+	gap: 0.875rem;
 }
 :root[data-has-hero] .hero h1 {
 	max-width: none;
 	color: var(--pn-hero-ink);
 	font-family: var(--pn-font-display);
-	font-size: clamp(2.625rem, 1.4rem + 4.3vw, 4.75rem);
+	font-size: clamp(2.5rem, 1.55rem + 3.6vw, 4.5rem);
 	font-weight: 660;
 	letter-spacing: -0.035em;
 	line-height: 0.98;
 }
 :root[data-has-hero] .hero .tagline {
-	max-width: 35rem;
+	max-width: 41rem;
 	color: var(--pn-hero-ink-2);
-	font-size: clamp(1.0625rem, 0.98rem + 0.35vw, 1.25rem);
-	line-height: 1.5;
+	font-size: clamp(1.0625rem, 0.98rem + 0.3vw, 1.25rem);
+	line-height: 1.45;
 	text-wrap: pretty;
 }
 :root[data-has-hero] .hero .actions {
@@ -130,10 +176,20 @@
 	outline-color: #fff;
 }
 
+.pn-landing .pn-trust {
+	position: relative;
+	z-index: 2;
+	margin: 0.75rem var(--pn-inset) 0;
+	color: var(--pn-hero-ink-2);
+	font-size: clamp(0.8125rem, 0.77rem + 0.2vw, 0.875rem);
+	line-height: 1.4;
+}
+
 /* The wave and the window ---------------------------------------------------- */
 
 .pn-stage {
 	position: relative;
+	margin-top: 0.5rem;
 	padding-bottom: 1.5rem;
 }
 /* The hero's ground, from the top of the page to the middle of the window. */
@@ -141,7 +197,7 @@
 	content: "";
 	position: absolute;
 	z-index: -2;
-	inset: -60rem 0 16rem;
+	inset: -60rem 0 12rem;
 	background: var(--pn-hero);
 }
 .pn-scenery {
@@ -167,7 +223,9 @@
 	fill: var(--pn-hero-mid);
 }
 .pn-stage {
-	--pn-wave-height: 10.5rem;
+	--pn-wave-height: 11.5rem;
+	/* The window rises into the wave by this much. */
+	--pn-rise: 3rem;
 }
 
 pn-demo {
@@ -194,33 +252,78 @@ pn-demo {
 }
 .pn-head {
 	position: absolute;
-	top: 2.25rem;
+	z-index: 1;
+	top: 0;
 	bottom: 0;
 	width: 2px;
 	margin-left: -1px;
 	background: #fff;
-	box-shadow: 0 0 0 1px rgb(80 25 5 / 0.35);
 }
-/* A captured moment: the ribbon from the PodNotes mark, with its time. */
-.pn-pins b {
+/* The studio light on whoever is speaking. */
+.pn-head::before {
+	content: "";
 	position: absolute;
-	top: 0;
+	z-index: -2;
+	bottom: -14rem;
+	left: 50%;
+	width: 52rem;
+	height: 34rem;
 	transform: translateX(-50%);
-	padding: 0.3125rem 0.4375rem 0.6875rem;
-	background: #2a1810;
-	color: #ffe6d8;
+	background: radial-gradient(closest-side, var(--pn-glow), transparent);
+	pointer-events: none;
+}
+.pn-wave > i {
+	position: relative;
+}
+/* A flag is the ribbon from the PodNotes mark, with a time on it. */
+.pn-flag,
+.pn-head span,
+.pn-pins span {
+	padding: 0.25rem 0.4375rem 0.625rem;
 	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4375rem), 0 100%);
 	font-size: 0.75rem;
-	font-weight: 600;
+	font-weight: 650;
 	font-variant-numeric: tabular-nums;
-	line-height: 1.1;
+	line-height: 1.15;
+}
+.pn-head span,
+.pn-pins span {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	transform: translateX(-50%);
+}
+.pn-head span {
+	background: #fff;
+	color: #7a2b13;
+}
+/* A captured moment. Its stem reaches down to the bar it marks. */
+.pn-pins {
+	position: absolute;
+	z-index: 2;
+	inset: 0;
+	pointer-events: none;
+}
+.pn-pins b {
+	pointer-events: auto;
+	position: absolute;
+	top: 0;
+	bottom: calc((100% - 2.25rem) * var(--bar) / 100);
+	width: 2px;
+	margin-left: -1px;
+	background: #2a1810;
+	cursor: pointer;
+}
+.pn-pins span {
+	background: #2a1810;
+	color: #ffe6d8;
 }
 .pn-pins b.new {
 	animation: pn-drop 420ms var(--og-ease-out);
 }
 @keyframes pn-drop {
 	from {
-		transform: translate(-50%, -1.75rem);
+		transform: translateY(-1.75rem);
 		opacity: 0;
 	}
 }
@@ -237,9 +340,10 @@ pn-demo {
 	--w-button: #c04a22;
 
 	position: relative;
+	z-index: 2;
 	display: grid;
-	grid-template: auto 27.5rem / minmax(0, 1fr) 21.5rem;
-	margin-inline: var(--pn-inset);
+	grid-template: auto 23.5rem / minmax(0, 1fr) 21.5rem;
+	margin: calc(var(--pn-rise) * -1) var(--pn-inset) 0;
 	border: 1px solid var(--w-line);
 	border-radius: 12px;
 	overflow: hidden;
@@ -280,7 +384,7 @@ pn-demo {
 	display: flex;
 	align-items: flex-end;
 	gap: 1.25rem;
-	height: 2.5rem;
+	height: 2.25rem;
 	padding: 0 1rem;
 	background: var(--w-bar);
 	font-size: 0.8125rem;
@@ -298,7 +402,7 @@ pn-demo {
 }
 .pn-tab {
 	min-width: 0;
-	padding: 0.4375rem 0.875rem;
+	padding: 0.3125rem 0.875rem;
 	border-radius: 8px 8px 0 0;
 	background: var(--w-bg);
 	overflow: hidden;
@@ -317,28 +421,8 @@ pn-demo {
 	letter-spacing: -0.015em;
 	line-height: 1.25;
 }
-.pn-window .pn-props {
-	margin: 1rem 0 1.5rem;
-	font-size: 0.875rem;
-}
-.pn-props div {
-	display: flex;
-	padding-block: 0.1875rem;
-}
-.pn-props dt {
-	width: 6.5rem;
-	color: var(--w-ink-2);
-	font-weight: 400;
-}
-.pn-props dd {
-	margin: 0;
-}
-.pn-ilink {
-	color: var(--w-accent);
-	text-decoration: underline;
-	text-underline-offset: 0.18em;
-}
-.pn-sub {
+.pn-window .pn-sub {
+	margin-top: 1.25rem;
 	margin-bottom: 0.625rem;
 	font-size: 1.125rem;
 	font-weight: 650;
@@ -591,6 +675,10 @@ pn-demo {
 	font-weight: 550;
 	transition: var(--og-press);
 }
+.pn-window .pn-capture.pressed {
+	transform: scale(0.96);
+	filter: brightness(1.25);
+}
 .pn-window .pn-capture:active {
 	transform: scale(0.98);
 }
@@ -633,10 +721,11 @@ pn-demo {
 
 @media (max-width: 52rem) {
 	.pn-stage {
-		--pn-wave-height: 7.5rem;
+		--pn-wave-height: 6.25rem;
+		--pn-rise: 0.75rem;
 	}
 	.pn-stage::before {
-		bottom: 34rem;
+		bottom: 11rem;
 	}
 	.pn-wave > i:not(:nth-child(3n + 1)) {
 		display: none;
@@ -648,32 +737,74 @@ pn-demo {
 		right: -20rem;
 		opacity: 0.6;
 	}
+	/* Only the pair that matters: the button, and the line it writes. */
 	.pn-window {
-		grid-template: auto 23.5rem 17rem / minmax(0, 1fr);
+		grid-template: auto 11.25rem / minmax(0, 1fr);
 		margin-inline: 0.75rem;
 	}
+	.pn-tabs,
+	.pn-feed,
+	.pn-who,
+	.pn-ep,
+	.pn-show,
+	.pn-times {
+		display: none;
+	}
 	.pn-player {
-		grid-row: 2;
 		border: 0;
 		border-bottom: 1px solid var(--w-line);
 	}
 	.pn-note {
-		padding: 1.125rem 1.125rem 1.25rem;
+		grid-row: 2;
+		padding: 0.875rem 1rem 1rem;
 	}
-	.pn-title {
-		font-size: 1.1875rem;
+	.pn-lines {
+		flex: none;
+		height: 3.625rem;
+		margin-top: 0.5rem;
+		padding-block: 0;
+		mask-image: none;
 	}
-	.pn-props {
-		display: none;
+	.pn-window .pn-line:not(.now) {
+		visibility: hidden;
 	}
-	.pn-sub {
-		margin-top: 0.625rem;
+	.pn-window .pn-line.now {
+		background: none;
+	}
+	.pn-deck {
+		padding: 0 0.875rem 0.875rem;
+		border: 0;
+	}
+	.pn-deck input {
+		margin: 0;
+	}
+	.pn-controls {
+		margin: 0.125rem 0 0.625rem;
+	}
+	.pn-window .pn-play {
+		width: 2.5rem;
+		height: 2.5rem;
+	}
+	.pn-window .pn-capture {
+		height: 2.75rem;
 		font-size: 1rem;
 	}
+	.pn-title {
+		font-size: 1.0625rem;
+	}
+	.pn-sub {
+		display: none;
+	}
+	.pn-note ul {
+		margin-top: 0.5rem;
+	}
+	.pn-note li:first-child {
+		display: none;
+	}
 	.pn-notice {
-		top: auto;
-		bottom: 0.75rem;
-		left: 0.75rem;
+		top: 0.5rem;
+		right: 0.5rem;
+		left: 0.5rem;
 		max-width: none;
 		justify-content: space-between;
 	}
@@ -690,6 +821,21 @@ pn-demo {
 	position: relative;
 	margin-inline: var(--pn-inset);
 	scroll-margin-top: 1rem;
+}
+/* Each section starts at a rule with a bookmark hanging from it. */
+.pn-landing section:not(.pn-phones) {
+	padding-top: 4.5rem;
+	border-top: 1px solid var(--og-line-strong);
+}
+.pn-landing section:not(.pn-phones)::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 1.125rem;
+	height: 2.125rem;
+	background: var(--og-accent);
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4375rem), 0 100%);
 }
 .pn-landing section > span[id] {
 	position: absolute;
@@ -732,69 +878,98 @@ pn-demo {
 	display: block;
 	max-width: 100%;
 	height: auto;
-	border: 1px solid var(--og-line-strong);
-	border-radius: 12px;
+	padding: 0.625rem;
+	border: 1px solid var(--og-line);
+	border-radius: 16px;
+	background: var(--pn-mat);
 }
 
 .pn-row {
 	display: grid;
 	gap: 2.25rem;
-	margin-block: 5rem;
+	margin-block: 4.5rem;
 }
 .pn-wide {
 	display: grid;
 	gap: 1.25rem;
-	margin-block: 5rem;
+	margin-block: 4.5rem;
 }
-.pn-wide .pn-pic {
+.pn-frames {
 	display: grid;
-	gap: 1rem;
-	margin-top: 1.5rem;
+	gap: 2rem;
+	margin-top: 1.25rem;
+}
+.pn-frames figure {
+	margin: 0;
+}
+.pn-frames .pn-shot {
+	width: 100%;
+}
+.pn-frames figcaption {
+	margin-top: 0.75rem;
+	color: var(--og-ink-2);
+	font-size: 0.9375rem;
+}
+
+/* Sound on top, the transcript it becomes below. */
+.pn-landing .pn-voices {
+	display: grid;
+	gap: 1.75rem;
+	margin: 1.25rem 0 0;
+	padding: 1.75rem 1.5rem;
+	border: 1px solid var(--og-line);
+	border-radius: 16px;
+	background: var(--pn-mat);
+	list-style: none;
+}
+.pn-voices .voice-1 {
+	--voice: var(--og-accent);
+}
+.pn-voices .voice-2 {
+	--voice: var(--pn-voice-2);
+}
+.pn-voice-wave {
+	display: flex;
+	align-items: center;
+	gap: 3px;
+	height: 3.5rem;
+	overflow: hidden;
+}
+.pn-voice-wave i {
+	flex: 1;
+	max-width: 5px;
+	border-radius: 99px;
+	background: var(--voice);
+}
+.pn-voices .pn-voice-who {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	margin: 0.875rem 0 0.375rem;
+	color: var(--og-ink);
+	font-size: 0.9375rem;
+	font-weight: 620;
+}
+.pn-voice-who time {
+	padding: 0.25rem 0.4375rem 0.625rem;
+	background: var(--voice);
+	color: var(--og-canvas);
+	clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.4375rem), 0 100%);
+	font-size: 0.75rem;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.15;
 }
 .pn-pair {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
-	align-items: start;
 	gap: 1rem;
 }
-
-.pn-providers {
-	margin-block: 5rem;
-	display: grid;
-	gap: 2rem;
-}
-.pn-providers table {
+/* Both sidebars show the same height, from the top. */
+.pn-landing .pn-pair .pn-shot {
 	width: 100%;
-	border-collapse: collapse;
-	font-size: 0.9375rem;
-	line-height: 1.45;
-}
-.pn-providers :is(th, td) {
-	padding: 0.8125rem 1rem 0.8125rem 0;
-	border-bottom: 1px solid var(--og-line-strong);
-	text-align: left;
-	vertical-align: top;
-}
-.pn-providers thead th {
-	padding-top: 0;
-	color: var(--og-ink-2);
-	font-size: 0.8125rem;
-	font-weight: 500;
-}
-.pn-providers td span {
-	display: block;
-}
-.pn-providers .no {
-	color: var(--og-ink-2);
-}
-.pn-providers td:not(.no)[data-label] {
-	color: var(--og-ink);
-	font-weight: 600;
-}
-.pn-providers tbody th {
-	color: var(--og-ink);
-	font-weight: 620;
-	white-space: nowrap;
+	aspect-ratio: 0.737;
+	object-fit: cover;
+	object-position: top;
 }
 
 /* Phones, on the hero's own ground. */
@@ -836,7 +1011,7 @@ pn-demo {
 	border-radius: 2.5rem;
 	background: #1c110c;
 	box-shadow:
-		inset 0 0 0 1px rgb(255 255 255 / 0.12),
+		0 0 0 1px rgb(255 226 208 / 0.34),
 		0 24px 48px -20px rgb(40 12 2 / 0.6);
 }
 .pn-landing .pn-handset .pn-shot {
@@ -850,8 +1025,11 @@ pn-demo {
 	margin-top: 1rem;
 	font-size: 0.9375rem;
 	line-height: 1.4;
-	text-align: center;
-	text-wrap: balance;
+}
+.pn-handsets figcaption strong {
+	display: block;
+	color: var(--pn-hero-ink);
+	font-size: 1.0625rem;
 }
 
 .pn-landing dl {
@@ -872,8 +1050,6 @@ pn-demo {
 
 .pn-landing .pn-start {
 	margin-bottom: 4.5rem;
-	padding-top: 4rem;
-	border-top: 1px solid var(--og-line-strong);
 }
 .pn-start ol {
 	display: grid;
@@ -923,45 +1099,16 @@ pn-demo {
 		background: var(--og-accent-strong);
 	}
 }
-.pn-landing .pn-fine {
-	margin-top: 1.75rem;
-	color: var(--og-ink-2);
-	font-size: 0.9375rem;
-}
-
 @media (max-width: 40rem) {
 	/* Two sidebars side by side are too small to read here. */
 	.pn-pair {
-		grid-template-columns: minmax(0, 21rem);
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.pn-landing .pn-pair .pn-shot {
+		aspect-ratio: auto;
 	}
 	.pn-pair picture:nth-of-type(n + 3) {
 		display: none;
-	}
-	.pn-providers thead {
-		position: absolute;
-		clip-path: inset(50%);
-	}
-	.pn-providers tr {
-		display: grid;
-		grid-template-columns: auto 1fr;
-		column-gap: 1.25rem;
-		padding-block: 0.875rem;
-		border-bottom: 1px solid var(--og-line-strong);
-	}
-	.pn-providers tbody :is(th, td) {
-		padding: 0;
-		border: 0;
-	}
-	.pn-providers tbody :is(th, td:nth-child(2)) {
-		grid-column: 1 / -1;
-	}
-	.pn-providers td[data-label] {
-		margin-top: 0.25rem;
-		color: var(--og-ink-2);
-		font-size: 0.875rem;
-	}
-	.pn-providers td[data-label]::before {
-		content: attr(data-label) ": ";
 	}
 }
 
@@ -970,34 +1117,30 @@ pn-demo {
 		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 		align-items: center;
 		gap: 4.5rem;
-		margin-block: 7.5rem;
+		margin-block: 6rem;
 	}
 	.pn-landing .pn-wide {
 		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
 		align-items: start;
 		gap: 0 4.5rem;
-		margin-block: 7.5rem;
+		margin-block: 6rem;
 	}
-	/* The table overlaps the notes it lists. */
-	.pn-wide .pn-pic {
+	.pn-frames,
+	.pn-landing .pn-voices {
 		grid-column: 1 / -1;
-		position: relative;
-		margin-top: 3.25rem;
-		padding-bottom: 6.5rem;
+		margin-top: 3rem;
 	}
-	.pn-over {
-		position: absolute;
-		left: -1.5rem;
-		bottom: 0;
-		width: 47%;
+	.pn-frames {
+		grid-template-columns: 1fr 1fr;
+		gap: 1.5rem;
 	}
-	.pn-over .pn-shot {
-		box-shadow: 0 24px 48px -18px rgb(40 18 8 / 0.5);
+	.pn-landing .pn-voices {
+		grid-template-columns: 8fr 11fr 7fr;
+		gap: 0 1.75rem;
+		padding: 2.25rem 2.25rem 2rem;
 	}
-	.pn-providers {
-		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-		gap: 4.5rem;
-		margin-block: 7.5rem;
+	.pn-voice-wave {
+		height: 5.5rem;
 	}
 	.pn-landing .pn-phones {
 		padding-block: 6.5rem;
@@ -1019,7 +1162,7 @@ pn-demo {
 		grid-template-columns: repeat(3, 1fr);
 		gap: 3rem;
 	}
-	.pn-landing .pn-start {
+	.pn-landing section:not(.pn-phones) {
 		padding-top: 5.5rem;
 	}
 }

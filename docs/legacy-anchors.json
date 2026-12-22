@@ -50,10 +50,15 @@
 		"Episode menu reference": ["context-menu"]
 	},
 	"settings": {
+		"Find a setting by its old name": [
+			"settings-that-moved-or-were-removed",
+			"search-podcasts",
+			"playlists",
+			"performance"
+		],
 		"Notes": ["episode-notes", "feed-notes"],
 		"Library": ["importexport"],
-		"Import and export": ["preferences--templates"],
-		"Settings that moved or were removed": ["search-podcasts", "playlists", "performance"]
+		"Import and export": ["preferences--templates"]
 	},
 	"sync": {
 		"What PodNotes saves": ["plugin-data-and-notes"],
@@ -81,7 +86,12 @@
 			"set-up-deepgram",
 			"set-up-openai"
 		],
-		"Provider and model reference": ["provider-comparison"]
+		"Compare models and limits": [
+			"provider-and-model-reference",
+			"provider-comparison",
+			"openrouter-models"
+		],
+		"Use your key on another device": ["api-keys-across-devices-and-backups"]
 	},
 	"transcripts": {
 		"": ["transcripts"],
@@ -101,9 +111,13 @@
 		"Limits": ["limits-and-error-messages"]
 	},
 	"upgrade": {
-		"Set private feed addresses again": ["set-private-feed-addresses-on-your-other-devices"],
+		"Check these once": [
+			"set-private-feed-addresses-on-your-other-devices",
+			"check-your-settings",
+			"check-your-notes-and-templates",
+			"check-your-backups"
+		],
 		"Find your way around": ["find-your-way-around-the-new-view"],
-		"Check your notes": ["check-your-notes-and-templates"],
 		"Transcription in 2.25.0": [
 			"why-openai-transcription-changed",
 			"how-your-2240-settings-migrate",

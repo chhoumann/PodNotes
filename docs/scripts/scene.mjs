@@ -37,6 +37,41 @@ export async function cdp(/** @type {string} */ method, params = {}) {
 	return JSON.parse(stdout);
 }
 
+/**
+ * Shows the covers in screenshots/covers in place of the fixture library's plain ones,
+ * wherever Obsidian draws them, until the window reloads.
+ */
+export async function drawCovers() {
+	const dir = path.join(seedDir, "covers");
+	const covers = Object.fromEntries(
+		fs
+			.readdirSync(dir)
+			.map((file) => [
+				`/library/${file}`,
+				`data:image/svg+xml;base64,${fs.readFileSync(path.join(dir, file), "base64")}`,
+			]),
+	);
+	await evaluate(`
+		if (window.__docsCovers) return true;
+		const covers = window.__docsCovers = ${jsLiteral(covers)};
+		const draw = (img) => {
+			const cover = Object.entries(covers).find(([file]) => img.src.startsWith("http") && img.src.endsWith(file));
+			if (cover) img.src = cover[1];
+		};
+		for (const img of document.images) draw(img);
+		new MutationObserver((changes) => {
+			for (const { target, addedNodes } of changes) {
+				if (target.tagName === "IMG") draw(target);
+				for (const node of addedNodes) {
+					if (node.tagName === "IMG") draw(node);
+					else node.querySelectorAll?.("img").forEach(draw);
+				}
+			}
+		}).observe(document.body, { subtree: true, childList: true, attributeFilter: ["src"] });
+		return true;
+	`);
+}
+
 /** @param {Awaited<ReturnType<typeof import("../../.claude/skills/verify/screens/scenes.mjs").library>>} lib @param {string} podcast @param {string} title */
 export function episode(lib, podcast, title) {
 	const found = lib.feeds
@@ -47,12 +82,14 @@ export function episode(lib, podcast, title) {
 }
 
 /**
- * The verify skill's listening library without its podcast whose feed answers
- * 404, and with the docs' note template.
+ * The verify skill's listening library with six podcasts whose feeds load, and
+ * with the docs' note template.
  * @type {import("../../.claude/skills/verify/screens/scenes.mjs").Ingredient}
  */
 export function docsLibrary(data, lib) {
 	const missing = new Set(lib.feeds.filter((feed) => feed.missing).map(({ feed }) => feed.title));
+	// Six covers fill two rows of the sidebar's grid.
+	missing.add("Small Rooms");
 	const kept = (/** @type {{ podcastName: string }} */ item) => !missing.has(item.podcastName);
 	for (const title of missing) delete data.savedFeeds[title];
 	data.queue.episodes = data.queue.episodes.filter(kept);

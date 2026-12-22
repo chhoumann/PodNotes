@@ -8,7 +8,7 @@ editUrl: false
 prev: false
 ---
 
-PodNotes plays podcasts in Obsidian, beside whatever you are writing. One command drops a link to the moment you just heard. Select it later to hear it again.
+PodNotes is a podcast player inside Obsidian. One press links your note to the moment you just heard, so you can play it again next month. It is free, MIT licensed, and your notes are plain Markdown files in your vault.
 
 ## What you can do
 

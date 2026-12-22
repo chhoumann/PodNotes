@@ -1,0 +1,33 @@
+---
+// The landing page's picture of a transcription: sound on top, and what it becomes below.
+const turns = [
+	{ at: "00:00", seconds: 8, speaker: 1, text: "Why do so many writers say the sentence only came together once they stood up from the desk?" },
+	{ at: "00:08", seconds: 11, speaker: 2, text: "At a desk your eyes stay fixed on the page, and the argument narrows to whatever is already in front of you." },
+	{ at: "00:19", seconds: 7, speaker: 1, text: "And ten minutes into a walk, the knot comes undone on its own." },
+];
+const noise = (n: number) => {
+	const x = Math.sin(n * 91.7 + 47.3) * 43758.5453;
+	return x - Math.floor(x);
+};
+const wave = (turn: number, count: number) =>
+	Array.from({ length: count }, (_, i) => {
+		const phase = (i + 0.5) / count;
+		const words = 0.55 + 0.45 * Math.abs(Math.sin(phase * count * 0.42 + turn * 2));
+		const envelope = Math.min(1, phase * 7 + 0.15) * Math.min(1, (1 - phase) * 6 + 0.1);
+		return Math.round(8 + 92 * envelope * words * (0.4 + 0.6 * noise(turn * 60 + i)));
+	});
+---
+
+<ol class="pn-voices" aria-label="An example: three stretches of speech, and the transcript they become">
+	{
+		turns.map(({ at, seconds, speaker, text }, turn) => (
+			<li class={`voice-${speaker}`} style={`--seconds:${seconds}`}>
+				<div class="pn-voice-wave" aria-hidden="true">
+					{wave(turn, seconds * 5).map((h) => <i style={`height:${h}%`} />)}
+				</div>
+				<p class="pn-voice-who"><time>{at}</time>Speaker {speaker}</p>
+				<p>{text}</p>
+			</li>
+		))
+	}
+</ol>
