@@ -82,6 +82,11 @@ describe("media and markup", () => {
 		).toBe("<p>Text</p><p></p><p>End</p>");
 	});
 
+	// jsdom gives a form no such names, so the e2e test covers those.
+	test("shows notes whose images take the name of the document's body", () => {
+		expect(notes({ content: '<img name="body"><img name="body">Text' })).toBe("Text");
+	});
+
 	test("removes every attribute but a safe link's address", () => {
 		expect(
 			notes({
@@ -155,6 +160,25 @@ describe("a private feed's address", () => {
 	])("written %s, is no link", (_name, spelled) => {
 		expect(notes({ content: `<p><a href="${spelled}">Your feed</a></p>` }, device)).toBe(
 			"<p>Your feed</p>",
+		);
+	});
+
+	test.each([
+		[
+			"a tag",
+			`<p>Your <i>feed</i>: ${address.replace("s3cret", "<b>s3cret</b>")}. Enjoy</p><p><b>End</b></p>`,
+		],
+		[
+			"a break opportunity",
+			`<p>Your feed: ${address.replace("/feeds", "<wbr>/feeds")}. Enjoy</p><p><b>End</b></p>`,
+		],
+		[
+			"a comment",
+			`<p>Your feed: ${address.replace("s3cret", "s3<!-- -->cret")}. Enjoy</p><p><b>End</b></p>`,
+		],
+	])("split by %s, is redacted in its own paragraph", (_name, content) => {
+		expect(notes({ content }, device)).toBe(
+			"<p>Your feed: podnotes-private-feed:Paid. Enjoy</p><p><b>End</b></p>",
 		);
 	});
 

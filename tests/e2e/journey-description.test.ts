@@ -85,6 +85,8 @@ async function openShow(place: Parameters<typeof placePodNotes>[1]): Promise<Fix
 <p>Sources: ${LONG_URL}</p>
 <iframe src="${pixel}-frame"></iframe><script>window.descriptionRan = true</script>
 <p>Your private feed: ${address}. Again: ${encoded}.</p>
+<p>Split: ${address.replace(SENTINEL, `<b>${SENTINEL}</b>`)}</p>
+<form><input name="attributes"><input name="matches"></form><img name="body"><img name="body">
 ${"<p>Every episode has a transcript, and members get the full interview a week early.</p>".repeat(12)}
 <p>The end.</p>`;
 	server.retitle(show, episodes[0], episodes[0].title);
@@ -183,6 +185,7 @@ function expectSafe({ title, text, html, links }: Shown): void {
 	expect(text).toContain("Safe, Mail, Vault, Script");
 	expect(html).not.toMatch(/style=|onclick|<img|<iframe|<script|obsidian:|javascript:/);
 	expect(html).not.toContain(SENTINEL);
+	expect(text).toContain("Split: podnotes-private-feed:Street%20Level\n");
 	expect(text).toContain(
 		"Your private feed: podnotes-private-feed:Street%20Level. Again: podnotes-private-feed:Street%20Level.",
 	);

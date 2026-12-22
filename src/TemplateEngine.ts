@@ -295,7 +295,11 @@ function neutralizeMarkdownEmbeds(markdown: string): string {
  * rewritten here to avoid mangling legitimate inline code in programming show
  * notes.
  */
-function feedHtmlToMarkdown(html: string, source: object, device: Device): string {
+function feedHtmlToMarkdown(
+	html: string,
+	source: Pick<Episode, "feedUrl" | "podcastName">,
+	device: Device,
+): string {
 	const body = parseFeedHtml(html, source, device);
 	for (const element of body.querySelectorAll(
 		"img, audio, video, source, iframe, object, embed, link",
