@@ -1,3 +1,4 @@
+import { escapeRegExp } from "src/utility/escapeRegExp";
 import { DEFAULT_SETTINGS } from "src/constants";
 import {
 	collapseWhitespace,
@@ -102,8 +103,4 @@ function speakerReader(template: string): (text: string) => { speaker?: string; 
 
 function unescape(text: string): string {
 	return text.replace(ESCAPE, "$1");
-}
-
-function escapeRegExp(text: string): string {
-	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

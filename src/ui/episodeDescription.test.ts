@@ -104,6 +104,8 @@ describe("media and markup", () => {
 		'<p><a href="https://show.test"> <img src="https://t.test/a.png"></a><br></p>',
 		'<p><a href="https://show.test"></a></p>',
 		'<figure><a href="https://show.test"><img src="https://t.test/a.png"></a></figure>',
+		'<figure><p><img src="https://t.test/a.png"></p></figure>',
+		'<figure><a href="https://show.test"><p><img src="https://t.test/a.png"></p></a> </figure>',
 	])("leaves no gap for %s", (html) => {
 		expect(notes({ content: `<p>One</p>${html}<p>&nbsp;</p><p>Two</p>` })).toBe(
 			"<p>One</p><p>&nbsp;</p><p>Two</p>",
@@ -180,6 +182,8 @@ describe("a private feed's address", () => {
 		privateAddresses: new Map([[address, "podnotes-private-feed:Paid"]]),
 	};
 	const encoded = address.replaceAll(":", "&#58;").replaceAll("/", "&#x2F;");
+	const [one, two] = [address.slice(0, 20), address.slice(20)];
+	const PLACEHOLDER = "podnotes-private-feed:Paid";
 	const twice = address.replaceAll(":", "&amp;#58;").replaceAll("/", "&amp;#x2F;");
 
 	test.each([
@@ -232,12 +236,10 @@ describe("a private feed's address", () => {
 		["a closed dialog", "<dialog>x</dialog>"],
 		["an element only the sanitizer removes", "<xmp>x</xmp>"],
 	])("whose halves %s stood between, is redacted alone", (_name, between) => {
-		const [start, end] = [address.slice(0, 20), address.slice(20)];
-
 		expect(
 			notes(
 				{
-					content: `<div>See <b>us</b><br><i>${start}</i>${between}<i>${end}</i><br>Next</div>`,
+					content: `<div>See <b>us</b><br><i>${one}</i>${between}<i>${two}</i><br>Next</div>`,
 				},
 				device,
 			),
@@ -245,24 +247,56 @@ describe("a private feed's address", () => {
 	});
 
 	test("is redacted without a paragraph of its own, whatever follows it", () => {
-		const [start, end] = [address.slice(0, 20), address.slice(20)];
-
 		expect(
-			notes({ content: `<span>${start}</span><span>${end}</span><p>Next</p>` }, device),
+			notes({ content: `<span>${one}</span><span>${two}</span><p>Next</p>` }, device),
 		).toBe("<span>podnotes-private-feed:Paid</span><span></span><p>Next</p>");
 	});
 
 	test.each([
-		["<p>Feed: %<br>%</p>", "<p>Feed: podnotes-private-feed:Paid<br></p>"],
-		["<p>Feed: %<br>%<br>Next</p>", "<p>Feed: podnotes-private-feed:Paid<br><br>Next</p>"],
+		["a line break", `<p>${one}<br>${two}</p>`, `<p>${PLACEHOLDER}<br></p>`],
 		[
-			"<div>Feed: %</div><div>%</div><p>Next</p>",
-			"<div>Feed: podnotes-private-feed:Paid</div><div></div><p>Next</p>",
+			"a line break, with more after it",
+			`<p>${one}<br>${two}<br>Next</p>`,
+			`<p>${PLACEHOLDER}<br><br>Next</p>`,
 		],
-	])("split over the lines of %s, is redacted", (html, expected) => {
-		const content = html.replace("%", address.slice(0, 20)).replace("%", address.slice(20));
-
+		[
+			"a line break and the source's own",
+			`<p>${one}<br>\n\t${two}</p>`,
+			`<p>${PLACEHOLDER}<br>\n\t</p>`,
+		],
+		[
+			"blocks",
+			`<div>${one}</div>\n<div>${two}</div>\n<p>Next</p>`,
+			`<div>${PLACEHOLDER}</div>\n<div></div>\n<p>Next</p>`,
+		],
+		[
+			"three lines",
+			`<p>${one}<br>${two.slice(0, 5)}<br>${two.slice(5)} now</p>`,
+			`<p>${PLACEHOLDER}<br><br> now</p>`,
+		],
+		["a space", `<p>${one} ${two} now</p>`, `<p>${PLACEHOLDER}  now</p>`],
+		[
+			"a zero-width space",
+			`<p>${address.replace("s3cret", "s3&#8203;cret")}</p>`,
+			`<p>${PLACEHOLDER}\u200B</p>`,
+		],
+	])("split by %s, is redacted", (_name, content, expected) => {
 		expect(notes({ content }, device)).toBe(expected);
+	});
+
+	test("split and written another way, is redacted", () => {
+		const content =
+			"<p>feed://PRIV3.supercast.com/<b>feeds/s3cret</b> or priv3.supercast.com/<b>feeds/s3cret</b></p>";
+
+		expect(notes({ content }, device)).toBe(
+			`<p>${PLACEHOLDER}<b></b> or ${PLACEHOLDER}<b></b></p>`,
+		);
+	});
+
+	test("leaves another address that only starts like it", () => {
+		const content = `<p>${address}-public and <b>more</b></p>`;
+
+		expect(notes({ content }, device)).toBe(content);
 	});
 
 	test("keeps its placeholder whole when both end in the same letter", () => {

@@ -12,7 +12,7 @@ main.js raw: 307131 bytes; budget 330000 bytes; 22869 bytes remaining
 main.js gzip (level 9): 97161 bytes; budget 100000 bytes; 2839 bytes remaining
 ```
 
-The gzip budget is now 115,183 bytes, and the raw budget 350,506. On 2026-10-14 it rose from 100,000 for
+The gzip budget is now 115,237 bytes, and the raw budget 350,576. On 2026-10-14 it rose from 100,000 for
 the full player's Transcript panel, which the owner approved at about 1.9 KB
 and which measured 2,576 bytes. The coordinator set 103,000 to keep the
 panel's Find and Follow chip and to leave room for fixes in flight. The
@@ -249,11 +249,11 @@ main.js gzip (level 9): 113967 bytes; budget 113967 bytes; 0 bytes remaining
 On 2026-12-22 both rose for #615, the episode description: a modal opened from the
 episode menu and the player's artwork, the cleanup that makes a feed's HTML safe to
 show in it and in notes, and the artwork's button. Against `master` at `e4009ea0`, which measured
-347,492 raw and 113,964 gzip bytes, it adds 3,014 raw and 1,219 gzip bytes. With it:
+347,492 raw and 113,964 gzip bytes, it adds 3,084 raw and 1,273 gzip bytes. With it:
 
 ```text
-main.js raw: 350506 bytes; budget 350506 bytes; 0 bytes remaining
-main.js gzip (level 9): 115183 bytes; budget 115183 bytes; 0 bytes remaining
+main.js raw: 350576 bytes; budget 350576 bytes; 0 bytes remaining
+main.js gzip (level 9): 115237 bytes; budget 115237 bytes; 0 bytes remaining
 ```
 
 Gzip uses Node's `gzipSync` at level 9, without a filename or timestamp.
