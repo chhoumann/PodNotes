@@ -1,0 +1,227 @@
+---
+// The home page. content/docs/index.md holds the same facts as text, for
+// /index.md, llms.txt, and search's page list.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import Demo from "../components/Demo.astro";
+import Frame from "../components/Frame.astro";
+import Shot from "../components/Shot.astro";
+import Skyline from "../components/Skyline.astro";
+import Voices from "../components/Voices.astro";
+import "../styles/landing.css";
+
+const INSTALL = "obsidian://show-plugin?id=podnotes";
+
+const phones = [
+	{
+		name: "phone-player",
+		alt: "The full player on a phone, with artwork, chapters, and the Timestamp button",
+		title: "Play",
+		text: "Chapters and speed included.",
+	},
+	{
+		name: "phone-queue",
+		alt: "The queue on a phone, with three episodes and a handle to drag each one",
+		title: "Line up",
+		text: "Drag what you want to hear next.",
+	},
+	{
+		name: "phone-note",
+		alt: "An episode note on a phone, with a ring around the clock button in the editor toolbar",
+		title: "Capture",
+		text: "Tap the clock to save the moment.",
+	},
+	{
+		name: "phone-transcript",
+		alt: "The transcript panel on a phone, with the line being spoken highlighted",
+		title: "Read along",
+		text: "Tap a line to hear it again.",
+	},
+];
+---
+
+<StarlightPage
+	hasSidebar={true}
+	frontmatter={{
+		title: "PodNotes, a podcast player for Obsidian",
+		description:
+			"A podcast player for Obsidian that plays beside your notes, captures timestamp links, and creates a note for every episode.",
+		slug: "index",
+		template: "splash",
+		prev: false,
+		next: false,
+		editUrl: false,
+		hero: {
+			title: "Podcasts, with your notes open",
+			tagline:
+				"Play your shows inside Obsidian, read along with the transcript, and save any moment to your notes with one press.",
+			actions: [
+				{ text: "Add to Obsidian", link: INSTALL, variant: "primary" },
+				{ text: "Get started", link: "/getting-started/", variant: "secondary" },
+			],
+		},
+		head: [{ tag: "title", content: "PodNotes, a podcast player for Obsidian" }],
+	}}
+>
+	<div class="pn-landing not-content">
+		<span id="podnotes"></span><span id="demo"></span>
+		<Demo />
+
+		<section class="pn-library" id="player">
+			<span id="podcast-search"></span><span id="podcast-grid"></span><span id="episode-list"></span>
+			<div class="pn-head-row">
+				<h2>All your shows, one pane away</h2>
+				<p>
+					Find a show by name, line up a queue, and pick up any episode where you left it. PodNotes
+					keeps chapters, speed, and playlists in Obsidian's sidebar, next to whatever you have open.
+				</p>
+			</div>
+			<div class="pn-shelf">
+				<Skyline far={[120, 420]} mid={[90, 260]} />
+				<Shot
+					name="podcast-grid"
+					alt="The Library, with Latest episodes, Queue, Playlists, Local files, and Played above six podcast covers"
+				/>
+				<Shot
+					name="player"
+					alt="The player, with artwork, a progress bar split into chapters, speed, and the Timestamp button"
+				/>
+				<Shot
+					name="queue"
+					alt="The queue, with three episodes, the time they take, and a handle to drag each one"
+				/>
+			</div>
+			<dl>
+				<div>
+					<dt><a href="/podcasts/">Any show with a feed</a></dt>
+					<dd>Search Apple Podcasts, paste an RSS address, or import OPML from your old app.</dd>
+				</div>
+				<div>
+					<dt><a href="/private-feeds/">Private feeds</a></dt>
+					<dd>Paid shows work, and their address stays out of your synced vault.</dd>
+				</div>
+				<div>
+					<dt><a href="/local_files/">Your own recordings</a></dt>
+					<dd>Play lectures, interviews, and video from your vault.</dd>
+				</div>
+				<div>
+					<dt><a href="/api/">Room to tinker</a></dt>
+					<dd>Build your own capture with commands, a JavaScript API, and QuickAdd.</dd>
+				</div>
+			</dl>
+		</section>
+
+		<section class="pn-band pn-read" id="features">
+			<span id="transcripts-with-speaker-labels"></span>
+			<div class="pn-copy">
+				<h2>Read along while you listen</h2>
+				<p>
+					When a podcast publishes a transcript, PodNotes shows it beside the player and follows
+					along. Select a line to jump to it, search for the part you half remember, or save the
+					whole thing as a note.
+				</p>
+				<p><a href="/transcripts/">How transcripts work</a></p>
+			</div>
+			<Frame
+				tab="PodNotes"
+				name="transcript"
+				alt="The full player with the feed's transcript beside it: speaker names, times, and the current line highlighted"
+			/>
+		</section>
+
+		<section>
+			<div class="pn-head-row">
+				<h2>Transcribe the rest</h2>
+				<div class="pn-copy">
+					<p>
+						No transcript in the feed? Connect a transcription service, which you pay directly, and
+						PodNotes writes down who spoke, when, and what they said.
+					</p>
+					<p><a href="/transcription-providers/">Compare the providers</a></p>
+				</div>
+			</div>
+			<Voices />
+		</section>
+
+		<section class="pn-notes" id="episode-notes">
+			<span id="timestamps"></span><span id="browse-your-library-with-bases"></span>
+			<div class="pn-head-row">
+				<h2>Every episode gets a page</h2>
+				<div class="pn-copy">
+					<p>
+						<strong>Create note</strong> fills in the show, the date, the artwork, and a link that
+						picks up where you stopped. Change the template until it looks like the rest of your
+						vault, then browse your episodes with Obsidian Bases.
+					</p>
+					<p><a href="/notes/">Create episode notes</a></p>
+				</div>
+			</div>
+			<div class="pn-frames">
+				<figure>
+					<Frame
+						tab="How to remember everything you read"
+						name="note-page"
+						phone="hero-phone"
+						alt="An episode note with its artwork, a Resume in PodNotes link, and four timestamps, each with a thought next to it"
+					/>
+					<figcaption>One episode, and what you thought of it</figcaption>
+				</figure>
+				<figure>
+					<Frame
+						tab="Podcasts"
+						name="note-table"
+						phone="bases-phone"
+						alt="A Bases table of episode notes with their podcast, status, and rating, grouped by status"
+					/>
+					<figcaption>All of them, grouped by status</figcaption>
+				</figure>
+			</div>
+		</section>
+
+		<section class="pn-phones" id="screenshots">
+			<div class="pn-head-row">
+				<h2>Take the queue with you</h2>
+				<div class="pn-copy">
+					<p>
+						PodNotes runs on iOS and Android. Download an episode before you leave, and take notes on
+						the walk. If your vault syncs, they are on your desk when you get back.
+					</p>
+					<p><a href="/mobile/">Use PodNotes on your phone</a></p>
+				</div>
+			</div>
+			<div class="pn-handsets">
+				{
+					phones.map(({ name, alt, title, text }) => (
+						<figure>
+							<div class="pn-handset"><Shot name={name} alt={alt} /></div>
+							<figcaption><strong>{title}</strong>{text}</figcaption>
+						</figure>
+					))
+				}
+			</div>
+		</section>
+
+		<section class="pn-start" id="installation">
+			<span id="installation-with-brat"></span><span id="manual-installation"></span>
+			<Skyline far={[90, 420]} mid={[60, 250]} />
+			<h2>Start with the show you're behind on</h2>
+			<ol>
+				<li>
+					<strong>Install PodNotes</strong>
+					Find it in Obsidian under <em>Settings → Community plugins → Browse</em>.
+				</li>
+				<li>
+					<strong>Add the show</strong>
+					Type its name in the PodNotes view, and select it.
+				</li>
+				<li>
+					<strong>Press play</strong>
+					When something is worth keeping, press <em>Timestamp</em>.
+				</li>
+			</ol>
+			<p class="pn-actions">
+				<a class="pn-button" href={INSTALL}>Add to Obsidian</a>
+				<a href="/getting-started/">Read the five-minute guide</a>
+			</p>
+		</section>
+	</div>
+</StarlightPage>

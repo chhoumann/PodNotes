@@ -14,8 +14,14 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   the light and dark themes, **Copy Markdown**, and the LLM files below.
 - `astro.config.mjs` describes the site: its name, links, and sidebar, passed to
   the theme's `createObsidianDocsConfig`. It also adds PodNotes' Markdown
-  plugins from `src/podnotes-markdown.mjs` and the screenshot styles in
-  `src/styles/podnotes.css`.
+  plugins from `src/podnotes-markdown.mjs` and two stylesheets, which load after
+  the theme's: `src/styles/palette.css`, the site's colors and heading font, and
+  `src/styles/podnotes.css`, for screenshots and tables.
+- `src/pages/index.astro` is the home page, with its styles in
+  `src/styles/landing.css` and its working demo in `src/components/Demo.astro`.
+  `src/components/Header.astro` adds its **Docs** link to the theme's header.
+  `src/content/docs/index.md` holds the same facts as text, for `/index.md` and
+  `llms.txt`. When you change one, change the other.
 - `src/content/docs/` holds the pages as markdown. Each page sets `slug:`
   frontmatter to its URL path. For example, `slug: commands` serves
   `/commands/`, and `slug: index` serves `/`. The build fails if a page has no
@@ -29,7 +35,8 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   linked to, add its old id there and to `legacy-fragments.json`.
 - After every build, `scripts/legacy-fragments.mjs` fails it if an id in
   `legacy-fragments.json` has no target, and `scripts/check-links.mjs` fails it
-  if a page links to a page or `#fragment` that does not exist.
+  if a page links to a page or `#fragment` that does not exist. The home page's
+  old ids are in `src/pages/index.astro`.
 - `public/` holds static assets served as-is. Older images live in
   `public/resources/` and stay for existing links.
 
@@ -50,27 +57,35 @@ node docs/scripts/videos.mjs
 creates episode notes and captures timestamps with PodNotes' own commands, as
 `screenshots/seed.json` plans them, and writes each shot at 2x as
 `<name>.webp` and `<name>-dark.webp`. Where the desktop shot is unreadable on a
-phone, it adds a `<name>-phone.webp` crop. It also writes the README demo GIFs
-and the social preview `og.png`, which `astro.config.mjs` sets as the
-`og:image`.
+phone, it adds a `<name>-phone.webp` crop. It also writes the README demo GIFs.
 
 `videos.mjs` records each clip with real mouse or touch input at 2x, and writes
 `<name>.mp4`, a `<name>.webp` poster, and `-dark` twins for pages whose
 screenshots have them. Pass clip names to record only those, such as
 `node docs/scripts/videos.mjs transcript`.
 
+The shots named `phone-*` are whole phone screens, and the site draws a handset
+around them. The scripts set Obsidian's accent color to match the
+site, and show the podcast covers in `screenshots/covers/`.
+
 To show a screenshot on a page, write
 `![What it shows](/screenshots/<name>.webp)`. The site adds the size, lazy
-loading, the dark twin, and the phone crop if there is one. To show a clip,
+loading, the dark twin, and the phone crop if there is one. Two screenshots in one
+paragraph sit side by side. Astro caches rendered pages, so after you add a
+`-dark` or `-phone` file for a shot a page already uses, delete
+`node_modules/.astro` before you build. To show a clip,
 write `![What it shows](/videos/<name>.mp4)` after a sentence that says what
-the clip shows. The site plays it muted on a loop, or shows its poster with
-controls to readers who prefer reduced motion.
+the clip shows. The site shows its poster and a play button, and
+plays it muted on a loop once the reader starts it.
 
 ## Brand
 
-The theme draws the site's header mark and favicon. The PodNotes mark,
-`public/brand/podnotes-mark.svg`, is the README logo and the source of the
-Apple touch icon. After you change it, run from the repo root:
+The PodNotes mark, `public/brand/podnotes-mark.svg`, is the headphones and bookmark from
+the obsidian.guide icon suite, painted in PodNotes' crimson. It is the site's header mark
+and favicon, and the source of the Apple touch icon. `readme/hero-light.svg` and
+`readme/hero-dark.svg` are the header of the repository's README. `public/brand/og.svg`
+is the source of the social preview, `public/screenshots/og.png`. After you change the
+mark or the preview, run from the repo root:
 
 ```sh
 node docs/scripts/brand.mjs

@@ -1,0 +1,138 @@
+/* PodNotes' own colors and headings, on top of the shared obsidian.guide tokens:
+ * studio crimson, the red of a recording light, on warm white and stone by day and on
+ * charcoal by night. */
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
+
+html:root,
+html:root[data-theme="dark"] {
+	--og-canvas: #111215;
+	--og-chrome: rgb(17 18 21 / 0.82);
+	--og-sidebar: #141519;
+	--og-surface: #191b1f;
+	--og-raised: #212329;
+	--og-well: #1f2126;
+	--og-well-strong: #2a2d33;
+
+	--og-ink: #f5f4f2;
+	--og-ink-body: #cfcfd0;
+	--og-ink-2: #a0a2a8;
+	--og-ink-3: #84878e;
+
+	--og-line: rgb(228 234 248 / 0.09);
+	--og-line-strong: rgb(228 234 248 / 0.16);
+
+	--og-accent: #f27365;
+	--og-accent-strong: #ffa598;
+	--og-accent-soft: rgb(242 115 101 / 0.12);
+	--og-accent-line: rgb(242 115 101 / 0.42);
+
+	--og-success: #6fd09a;
+	--og-caution: #e5b455;
+	--og-danger: #f58a84;
+	--og-backdrop: rgb(6 7 9 / 0.68);
+
+	--pn-hero: #17181c;
+	--pn-hero-end: #1e191c;
+	--pn-hero-far: #221f23;
+	--pn-hero-mid: #431d1b;
+	--pn-hero-ink: #ffffff;
+	--pn-hero-ink-2: #c6c7cb;
+	--pn-hero-line: rgb(255 255 255 / 0.26);
+	--pn-wave: #7d2a22;
+	--pn-wave-on: #ee5e4f;
+	--pn-head: #ffffff;
+	--pn-head-ink: #17181c;
+	--pn-pin: #fcd1ca;
+	--pn-pin-ink: #4a120d;
+	--pn-stem: #fcd1ca;
+	--pn-glow: rgb(236 52 42 / 0.42);
+
+	--pn-band: #191b20;
+	--pn-stage: #1a1b20;
+	--pn-stage-far: #26282e;
+	--pn-stage-mid: #4a1f1d;
+	--pn-stage-glow: rgb(236 52 42 / 0.2);
+	--pn-lane: #15161a;
+	--pn-voice-1: #ee6253;
+	--pn-voice-2: #d9b36a;
+	--pn-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 32px 64px -24px rgb(0 0 0 / 0.85);
+	--pn-closing: #a5322a;
+	--pn-closing-far: #992d25;
+	--pn-closing-mid: #88261f;
+}
+
+html:root[data-theme="light"] {
+	--og-canvas: #fcfaf7;
+	--og-chrome: rgb(252 250 247 / 0.84);
+	--og-sidebar: #f8f5f1;
+	--og-surface: #ffffff;
+	--og-raised: #ffffff;
+	--og-well: #f2eee8;
+	--og-well-strong: #e7e1d9;
+
+	--og-ink: #1b1a1c;
+	--og-ink-body: #3c3a3b;
+	--og-ink-2: #625e5d;
+	--og-ink-3: #78736f;
+
+	--og-line: rgb(38 30 26 / 0.11);
+	--og-line-strong: rgb(38 30 26 / 0.19);
+
+	--og-accent: #b83a2f;
+	--og-accent-strong: #942a22;
+	--og-accent-soft: rgb(194 65 54 / 0.08);
+	--og-accent-line: rgb(194 65 54 / 0.38);
+
+	--og-success: #16764a;
+	--og-caution: #8f5c06;
+	--og-danger: #b52f35;
+	--og-backdrop: rgb(32 28 27 / 0.28);
+
+	--pn-hero: #f1ece5;
+	--pn-hero-end: #ebdfd7;
+	--pn-hero-far: #ebe3da;
+	--pn-hero-mid: #ecd2c9;
+	--pn-hero-ink: #1b1a1c;
+	--pn-hero-ink-2: #4f4a49;
+	--pn-hero-line: rgb(27 26 28 / 0.3);
+	--pn-wave: #e5aaa0;
+	--pn-wave-on: #c24136;
+	--pn-head: #1b1a1c;
+	--pn-head-ink: #ffffff;
+	--pn-pin: #ffffff;
+	--pn-pin-ink: #942a22;
+	--pn-stem: #942a22;
+	--pn-glow: rgb(255 252 249 / 0.95);
+
+	--pn-band: #f3eee8;
+	--pn-stage: #ece5dd;
+	--pn-stage-far: #e4dbd1;
+	--pn-stage-mid: #e8c9bf;
+	--pn-stage-glow: rgb(255 255 255 / 0.8);
+	--pn-lane: #f6f2ed;
+	--pn-voice-1: #c24136;
+	--pn-voice-2: #8a6420;
+	--pn-shadow: 0 1px 2px rgb(50 32 26 / 0.14), 0 28px 56px -24px rgb(50 32 26 / 0.42);
+	--pn-closing: #c24136;
+	--pn-closing-far: #b83a30;
+	--pn-closing-mid: #a83228;
+}
+
+:root {
+	/* The recording light: buttons, sliders, and white text on red. */
+	--pn-red: #c24136;
+	--pn-font-display: "Bricolage Grotesque Variable", var(--og-font-sans);
+}
+
+.og-title-row h1,
+.sl-markdown-content :is(h2, h3) {
+	font-family: var(--pn-font-display);
+}
+.sl-markdown-content h2:not(:where(.not-content *)) {
+	font-size: 1.625rem;
+	font-weight: 640;
+}
+.sl-markdown-content h3:not(:where(.not-content *)) {
+	font-size: 1.1875rem;
+	font-weight: 640;
+}

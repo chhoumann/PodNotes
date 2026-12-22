@@ -29,7 +29,17 @@ import {
 	waitFor,
 } from "../../.claude/skills/verify/screens/instance.mjs";
 import { library, seed } from "../../.claude/skills/verify/screens/scenes.mjs";
-import { API, cdp, docsLibrary, episode, instance, plan, writeNote } from "./scene.mjs";
+import {
+	ACCENT,
+	API,
+	cdp,
+	docsLibrary,
+	drawCovers,
+	episode,
+	instance,
+	plan,
+	writeNote,
+} from "./scene.mjs";
 import { jsLiteral } from "../../scripts/js-literal.mjs";
 
 const outDir = fileURLToPath(new URL("../public/videos", import.meta.url));
@@ -283,6 +293,7 @@ async function record(name, clip, lib) {
 			document.querySelectorAll(".tooltip, .notice").forEach((el) => el.remove());
 			return ${POINTER};
 		`);
+		await drawCovers();
 		await clip.ready?.();
 		/** @type {Rect} */
 		const rect = await evaluate(`return (${clip.frame})();`);
@@ -575,10 +586,23 @@ const CLIPS = {
 		async setup() {
 			await seed("lists", docsLibrary);
 			await place("phone");
+			// Show player's path on a phone: the view in the right sidebar's drawer.
+			await evaluate(`
+				app.workspace.detachLeavesOfType("podcast_player_view");
+				await app.plugins.plugins.podnotes.showPlayer();
+				app.plugins.plugins.podnotes.navigation.collapse();
+				return true;
+			`);
 			await go({ kind: "queue" });
 			await waitForText("Ep. 88");
+			await sleep(600);
 		},
-		frame: `() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight })`,
+		// The drawer's part that PodNotes fills, in a phone's proportions.
+		frame: `() => {
+			const view = document.querySelector(".workspace-drawer.mod-right .podcast-view").getBoundingClientRect();
+			const height = view.width / 0.4875;
+			return { x: view.x, y: view.bottom - height, width: view.width, height };
+		}`,
 		async act(input, mark) {
 			await sleep(1200);
 			await input.drag(
@@ -648,6 +672,7 @@ async function main() {
 	const unknown = names.filter((name) => !(name in CLIPS));
 	if (unknown.length > 0) throw new Error(`No clip named ${unknown.join(", ")}.`);
 	const lib = await library();
+	await evaluate(`app.vault.setConfig("accentColor", ${jsLiteral(ACCENT)}); return true;`);
 	for (const [name, clip] of Object.entries(CLIPS)) {
 		if (names.length > 0 && !names.includes(name)) continue;
 		for (const themeName of clip.themes) {

@@ -1,0 +1,21 @@
+---
+// A screenshot from public/screenshots with its dark twin and phone crop, for
+// pages that are not Markdown.
+import { media } from "../media.mjs";
+
+interface Props {
+	name: string;
+	alt: string;
+	/** The shot to show on phones, when it is not `<name>-phone`. */
+	phone?: string;
+}
+
+const { name, alt, phone } = Astro.props;
+const html = await media(
+	`/screenshots/${name}.webp`,
+	alt,
+	phone && `/screenshots/${phone}.webp`,
+);
+---
+
+<Fragment set:html={html} />

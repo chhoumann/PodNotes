@@ -1,11 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-	<rect width="64" height="64" rx="14" fill="#1d1b2e"/>
-	<g fill="#8b7bf7">
-		<rect x="12" y="24" width="4" height="16" rx="2"/>
-		<rect x="20" y="16" width="4" height="32" rx="2"/>
-		<rect x="40" y="20" width="4" height="24" rx="2"/>
-		<rect x="48" y="24" width="4" height="16" rx="2"/>
-	</g>
-	<rect x="28" y="16" width="8" height="36" rx="4" fill="#fff"/>
-	<circle cx="32" cy="16" r="8" fill="#f5c84c"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="PodNotes">
+	<path fill="#eb6456" d="M6 24V21A18 18 0 0 1 24 3V9A12 12 0 0 0 12 21V24Z"/>
+	<path fill="#d5463a" d="M42 24V21A18 18 0 0 0 24 3V9A12 12 0 0 1 36 21V24Z"/>
+	<path fill="#d5463a" d="M3 27A3 3 0 0 1 6 24H12V39H6A3 3 0 0 1 3 36Z"/>
+	<path fill="#b4372d" d="M45 27A3 3 0 0 0 42 24H36V39H42A3 3 0 0 0 45 36Z"/>
+	<path fill="#eb6456" d="M17.25 15H30.75V46.5L24 40.5L17.25 46.5Z"/>
+	<path fill="#f48a7c" d="M17.25 15H24V40.5L17.25 46.5Z"/>
 </svg>

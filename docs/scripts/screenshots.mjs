@@ -26,6 +26,7 @@ import sharp from "sharp";
 import {
 	evaluate,
 	go,
+	offline,
 	place,
 	playback,
 	press,
@@ -37,7 +38,18 @@ import {
 	waitFor,
 } from "../../.claude/skills/verify/screens/instance.mjs";
 import { library, seed } from "../../.claude/skills/verify/screens/scenes.mjs";
-import { API, cdp, docsLibrary, episode, instance, plan, seedDir, writeNote } from "./scene.mjs";
+import {
+	ACCENT,
+	API,
+	cdp,
+	docsLibrary,
+	drawCovers,
+	episode,
+	instance,
+	plan,
+	seedDir,
+	writeNote,
+} from "./scene.mjs";
 import { jsLiteral } from "../../scripts/js-literal.mjs";
 
 const outDir = fileURLToPath(new URL("../public/screenshots", import.meta.url));
@@ -47,6 +59,11 @@ const THEMES = /** @type {const} */ (["light", "dark"]);
 const HERO = { width: 1440, height: 900, sidebar: 360 };
 const DEMO = { width: 1200, height: 900, sidebar: 360 };
 const SETTINGS_WINDOW = { width: 1120, height: 1200, sidebar: 360 };
+const SETTINGS_OVERVIEW = { width: 1120, height: 800, sidebar: 360 };
+/** The landing page shows the note and the table as two frames of this size. */
+const FRAME = { width: 600, height: 572 };
+/** Leaves the note and the table exactly the frame's width beside Obsidian's ribbon. */
+const NOTE_WINDOW = FRAME.width + 44;
 // Linux draws scrollbars that macOS hides until you scroll, and window buttons
 // that belong to the operating system, not to Obsidian.
 const CAPTURE_CSS = "::-webkit-scrollbar, .titlebar-button-container { display: none; }";
@@ -91,6 +108,23 @@ async function desktop({ width, height, sidebar }) {
 	await hiDpi();
 }
 
+/** A phone screen tall enough to show a whole settings group. @param {number} height */
+async function tallPhone(height) {
+	await cdp("Emulation.setDeviceMetricsOverride", {
+		width: 390,
+		height,
+		deviceScaleFactor: 2,
+		mobile: true,
+		screenWidth: 390,
+		screenHeight: height,
+	});
+	await waitFor(
+		`return innerHeight === ${height} && devicePixelRatio === 2;`,
+		"The phone window did not grow for the settings",
+		5000,
+	);
+}
+
 /** Opens a vault file in the one main-area tab and shows it in the file explorer. */
 async function openFile(/** @type {string} */ file) {
 	await evaluate(`
@@ -132,6 +166,7 @@ const wanted = (/** @type {string} */ name) => only.size === 0 || only.has(name)
 async function capture(name, rect, { css = "", focus = false } = {}) {
 	if (!wanted(name)) return;
 	fs.mkdirSync(work, { recursive: true });
+	await drawCovers();
 	for (const name_ of THEMES) {
 		await theme(name_);
 		await cdp("Input.dispatchMouseEvent", { type: "mouseMoved", x: -10, y: -10 });
@@ -184,6 +219,7 @@ async function webp(png, name, themeName) {
 async function viewShot(name, text, crop) {
 	if (!wanted(name)) return;
 	fs.mkdirSync(work, { recursive: true });
+	await drawCovers();
 	for (const name_ of THEMES) {
 		await theme(name_);
 		const png = path.join(work, `${name}-${name_}.png`);
@@ -257,41 +293,27 @@ const CALLOUT = `(blocks) => blocks.find((el) => el.matches(".callout"))`;
 const NOTES_HEADING = `(blocks) => blocks.find((el) => el.textContent.trim() === "Notes")`;
 const LAST_LINE = `(blocks) => blocks.filter((el) => el.matches(".cm-line") && el.textContent.trim()).at(-1)`;
 const LAST_TIMESTAMP = `(blocks) => blocks.filter((el) => /\\d\\d:\\d\\d:\\d\\d/.test(el.textContent)).at(-1)`;
-const VIEWPORT = `() => ({ x: 0, y: 0, width: innerWidth, height: innerHeight })`;
-const TRANSCRIPT_GROUP = `[...app.setting.activeTab.containerEl.querySelectorAll(".setting-group")]
-	.find((el) => el.querySelector(".setting-item-heading")?.innerText.includes("Transcripts"))`;
-const TRANSCRIPT_SETTINGS = `() => {
-	const group = ${TRANSCRIPT_GROUP};
-	const box = group.getBoundingClientRect();
-	const pad = app.isMobile ? 12 : 16;
-	const x = Math.max(0, box.x - pad);
-	const right = Math.min(innerWidth, box.right + pad);
-	return { x, y: box.y - pad, width: right - x, height: box.height + pad * 2 };
+/** Width over height of the phone screens. */
+const PHONE_RATIO = 0.4875;
+/** The settings group with this heading, as page source. */
+const settingsGroup = (/** @type {string} */ heading) =>
+	`[...app.setting.activeTab.containerEl.querySelectorAll(".setting-group")]
+	.find((el) => el.querySelector(".setting-item-heading")?.innerText.trim() === ${jsLiteral(heading)})`;
+const TRANSCRIPT_GROUP = settingsGroup("Transcripts");
+/** A crop of the Transcripts group between two of its rows, or of one row of another group, as page source. */
+const rowsCrop = (
+	/** @type {string} */ group,
+	/** @type {string} */ from,
+	/** @type {string} */ to = from,
+) => `() => {
+	const group = ${settingsGroup(group)};
+	const row = (name) => [...group.querySelectorAll(".setting-item")]
+		.find((el) => el.offsetParent && el.querySelector(".setting-item-name")?.innerText === name).getBoundingClientRect();
+	const { x, right } = group.getBoundingClientRect();
+	const top = row(${jsLiteral(from)}).top;
+	return { x, y: top, width: right - x, height: row(${jsLiteral(to)}).bottom - top };
 }`;
-const OPENROUTER_MODELS = `() => {
-	const group = ${TRANSCRIPT_GROUP};
-	const box = group.getBoundingClientRect();
-	const pad = app.isMobile ? 12 : 16;
-	const x = Math.max(0, box.x - pad);
-	const right = Math.min(innerWidth, box.right + pad);
-	const y = Math.max(0, box.y - pad);
-	const pathRow = [...group.querySelectorAll(".setting-item")]
-		.find((el) => el.querySelector(".setting-item-name")?.innerText === "Transcript path")
-		.getBoundingClientRect();
-	return { x, y, width: right - x, height: pathRow.bottom - y };
-}`;
-const OPENROUTER_MODELS_PHONE = `() => {
-	const group = ${TRANSCRIPT_GROUP};
-	const box = group.getBoundingClientRect();
-	const pad = 12;
-	const x = Math.max(0, box.x - pad);
-	const right = Math.min(innerWidth, box.right + pad);
-	const y = Math.max(0, box.y - pad);
-	const formatRow = [...group.querySelectorAll(".setting-item")]
-		.find((el) => el.querySelector(".setting-item-name")?.innerText === "Speaker label format")
-		.getBoundingClientRect();
-	return { x, y, width: right - x, height: formatRow.bottom + pad - y };
-}`;
+const SETTINGS_MODAL = `() => document.querySelector(".modal.mod-settings").getBoundingClientRect().toJSON()`;
 const BASES_TABLE = `() => {
 	const box = document.querySelector('.workspace-leaf-content[data-type="bases"]').getBoundingClientRect();
 	const rows = [...document.querySelectorAll('.workspace-leaf-content[data-type="bases"] .bases-tr')];
@@ -308,6 +330,20 @@ const DRAWER_PLAYER = `() => {
 			const panels = document.querySelector(".workspace-drawer.mod-right section.pn-player .pn-switch").getBoundingClientRect();
 			return { x: view.x, y: view.y, width: view.width, height: panels.bottom + 4 - view.y };
 		}`;
+/**
+ * The drawer's part that PodNotes fills, in a phone's proportions. The drawer leaves a
+ * strip of the note at its left, and its tab switcher and file details sit below.
+ */
+const DRAWER_SCREEN = `() => {
+	const view = document.querySelector(".workspace-drawer.mod-right .podcast-view").getBoundingClientRect();
+	const height = view.width / ${PHONE_RATIO};
+	return { x: view.x, y: view.bottom - height, width: view.width, height };
+}`;
+/** A note on a phone, from below the space the phone's status bar covers. */
+const NOTE_SCREEN = `() => {
+	const height = innerWidth / ${PHONE_RATIO};
+	return { x: 0, y: innerHeight - height, width: innerWidth, height };
+}`;
 // PodNotes' own properties hold the fixture server's address, which says nothing
 // to a reader, so the note's shots hide them.
 const HIDE_ID_PROPERTIES =
@@ -320,9 +356,9 @@ const EXAMPLE_SERVER_MODEL = "whisper-large-v3-turbo";
 /**
  * Opens Settings -> PodNotes and scrolls the Transcripts group to the top.
  * @param {"elevenlabs" | "openrouter" | "openai-compatible"} provider
- * @param {string} [serverUrl]
  */
-async function openTranscriptSettings(provider, serverUrl = "") {
+async function openTranscriptSettings(provider) {
+	const serverUrl = EXAMPLE_SERVER_URL;
 	const onServer = provider === "openai-compatible";
 	await evaluate(`
 		const plugin = app.plugins.plugins.podnotes;
@@ -373,139 +409,176 @@ async function openTranscriptSettings(provider, serverUrl = "") {
 	await sleep(300);
 }
 
-/**
- * Captures an open native `<select>` menu at 2x in both themes. Chromium draws a
- * `<select>` popup in its own window outside `Page.captureScreenshot`, so this
- * renders at 2x with Electron's zoom and grabs the window from X11 or macOS.
- * @param {string} name @param {string} rowName @param {string} rect
- * @param {{ width: number, height: number }} [windowSize]
- */
-async function captureOpenSelect(name, rowName, rect, windowSize = SETTINGS_WINDOW) {
-	if (!wanted(name)) return;
-	fs.mkdirSync(work, { recursive: true });
-	const { width, height } = windowSize;
-	await cdp("Emulation.clearDeviceMetricsOverride");
+/** Opens Settings -> PodNotes with the note template and speed PodNotes ships. */
+async function openSettings() {
 	await evaluate(`
-		const { remote, webFrame } = require("electron");
-		const win = remote.getCurrentWindow();
-		win.setPosition(80, 80);
-		win.setContentSize(${width * 2 + 2}, ${height * 2 + 2});
-		await new Promise((resolve) => setTimeout(resolve, 250));
-		win.setContentSize(${width * 2}, ${height * 2});
-		webFrame.setZoomFactor(2);
+		app.setting.close();
+		setTimeout(() => {
+			app.setting.open();
+			app.setting.openTabById("podnotes");
+		}, 0);
 		return true;
 	`);
 	await waitFor(
-		`return devicePixelRatio === 2 && innerWidth === ${width} && innerHeight === ${height};`,
-		"The window did not zoom to 2x for the select capture",
-		5000,
+		`return Boolean(${settingsGroup("Import and export")});`,
+		"The PodNotes settings did not render",
+		10000,
 	);
-	try {
-		for (const themeName of THEMES) {
-			await theme(themeName);
-			await openTranscriptSettings("openrouter");
-			const target = await evaluate(`
-				const { remote } = require("electron");
-				const win = remote.getCurrentWindow();
-				win.focus();
-				document.getElementById("docs-capture")?.remove();
-				document.head.createEl("style", { attr: { id: "docs-capture" },
-					text: ${jsLiteral(`${CAPTURE_CSS} .status-bar { display: none; } ${SETTINGS_CAPTURE_CSS}`)} });
-				document.querySelectorAll(".tooltip, .notice").forEach((el) => el.remove());
-				const group = ${TRANSCRIPT_GROUP};
-				const select = [...group.querySelectorAll(".setting-item")]
-					.find((el) => el.querySelector(".setting-item-name")?.innerText === ${jsLiteral(rowName)})
-					.querySelector("select.dropdown")
-					.getBoundingClientRect()
-					.toJSON();
-				return {
-					platform: process.platform,
-					display: process.env.DISPLAY ?? "",
-					xauthority: process.env.XAUTHORITY ?? "",
-					bounds: win.getContentBounds(),
-					select,
-					clip: (${rect})(),
-				};
-			`);
-			await sleep(400);
-			const clickX = Math.round(target.select.x + 24);
-			const clickY = Math.round(target.select.y + target.select.height / 2);
-			await cdp("Input.dispatchMouseEvent", {
-				type: "mousePressed",
-				x: clickX,
-				y: clickY,
-				button: "left",
-				buttons: 1,
-				clickCount: 1,
-			});
-			await cdp("Input.dispatchMouseEvent", {
-				type: "mouseReleased",
-				x: clickX,
-				y: clickY,
-				button: "left",
-				buttons: 0,
-				clickCount: 1,
-			});
-			await sleep(500);
-			const fullPng = path.join(work, `${name}-${themeName}-window.png`);
-			if (target.platform === "darwin") {
-				const { x, y, width: w, height: h } = target.bounds;
-				execFileSync("screencapture", ["-x", "-R", `${x},${y},${w},${h}`, fullPng]);
-			} else {
-				const { x, y, width: w, height: h } = target.bounds;
-				execFileSync(
-					"ffmpeg",
-					[
-						"-v",
-						"error",
-						"-y",
-						"-f",
-						"x11grab",
-						"-draw_mouse",
-						"0",
-						"-video_size",
-						`${w}x${h}`,
-						"-i",
-						`${target.display}+${x},${y}`,
-						"-frames:v",
-						"1",
-						fullPng,
-					],
-					{
-						env: {
-							...process.env,
-							DISPLAY: target.display,
-							...(target.xauthority && { XAUTHORITY: target.xauthority }),
-						},
-					},
-				);
-			}
-			await cdp("Input.dispatchKeyEvent", {
-				type: "keyDown",
-				key: "Escape",
-				code: "Escape",
-				windowsVirtualKeyCode: 27,
-			});
-			await cdp("Input.dispatchKeyEvent", {
-				type: "keyUp",
-				key: "Escape",
-				code: "Escape",
-				windowsVirtualKeyCode: 27,
-			});
-			const [left, top, cropW, cropH] = ["x", "y", "width", "height"].map(
-				(key) => Math.round(target.clip[key]) * 2,
-			);
-			const png = path.join(work, `${name}-${themeName}.png`);
-			await sharp(fullPng).extract({ left, top, width: cropW, height: cropH }).toFile(png);
-			await webp(png, name, themeName);
-		}
-	} finally {
+	// Each field's placeholder is its default.
+	await evaluate(`
+		const { note } = app.plugins.plugins.podnotes.settings;
+		const field = document.querySelector('textarea[name="Episode note template"]');
+		note.template = field.value = field.placeholder;
+		const speed = [...document.querySelectorAll(".mod-settings .setting-item")]
+			.find((el) => el.querySelector(".setting-item-name")?.innerText === "Default speed");
+		speed.querySelector("select").value = "1";
+		document.activeElement?.blur?.();
+		return true;
+	`);
+	await sleep(300);
+}
+
+/** Shoots the two settings whose field and result belong together. @param {string} [suffix] */
+async function templateRows(suffix = "") {
+	for (const [name, row] of [
+		["settings-timestamp", "Timestamp template"],
+		["settings-note-template", "Episode note template"],
+	]) {
+		if (!wanted(`${name}${suffix}`)) continue;
 		await evaluate(`
-			require("electron").webFrame.setZoomFactor(1);
-			document.getElementById("docs-capture")?.remove();
+			[...document.querySelectorAll(".mod-settings .setting-item")]
+				.find((el) => el.querySelector(".setting-item-name")?.innerText === ${jsLiteral(row)})
+				.scrollIntoView({ block: "center" });
 			return true;
 		`);
+		await capture(`${name}${suffix}`, rowsCrop("Notes", row), { css: SETTINGS_CAPTURE_CSS });
 	}
+}
+
+/** Puts back the docs' own note template, which openSettings replaces. */
+async function restoreTemplate() {
+	await evaluate(`
+		app.setting.close();
+		app.plugins.plugins.podnotes.settings.note.template = ${jsLiteral(plan.noteTemplate)};
+		return true;
+	`);
+}
+
+/** Shoots the rows that set up each transcription provider. @param {string} [suffix] */
+async function providerRows(suffix = "") {
+	const shots = /** @type {const} */ ({
+		"transcript-settings": ["elevenlabs", "Model"],
+		"openrouter-settings": ["openrouter", "Model"],
+		"openai-compatible-settings": ["openai-compatible", "Server model"],
+	});
+	for (const [name, [provider, last]] of Object.entries(shots)) {
+		if (!wanted(`${name}${suffix}`)) continue;
+		await openTranscriptSettings(provider);
+		await capture(`${name}${suffix}`, rowsCrop("Transcripts", "Transcription provider", last), {
+			css: SETTINGS_CAPTURE_CSS,
+		});
+	}
+	await evaluate(`app.setting.close(); return true;`);
+}
+
+/**
+ * Opens the Add secret dialog with an ID filled in. Link... opens it on a device with no
+ * secrets. With some, it opens a list first, whose Add secret... button leads here.
+ */
+async function openAddSecret() {
+	await openSettings();
+	await evaluate(`
+		const button = [...${TRANSCRIPT_GROUP}.querySelectorAll("button")].find((el) => /^(Link|Change)/.test(el.innerText));
+		button.scrollIntoView({ block: "center" });
+		button.click();
+		return true;
+	`);
+	await waitFor(
+		`const dialog = [...document.querySelectorAll(".modal")].at(-1);
+		const add = [...dialog.querySelectorAll("button")].find((el) => /^Add secret/.test(el.innerText));
+		if (add) add.click();
+		return dialog.innerText.startsWith("Add secret") && dialog.innerText.includes("Enter your secret");`,
+		"The Add secret dialog did not open",
+		5000,
+	);
+	await evaluate(`
+		const [id, secret] = [...document.querySelectorAll(".modal")].at(-1).querySelectorAll("input");
+		id.value = "elevenlabs-api-key";
+		secret.value = "sk-example-not-a-real-key";
+		return true;
+	`);
+}
+/** Numbers the first match of each selector in the PodNotes view, for a labelled picture. @param {string[]} selectors */
+async function number(selectors) {
+	await evaluate(`
+		const view = document.querySelector(".podcast-view");
+		for (const [i, selector] of ${jsLiteral(selectors)}.entries()) {
+			const el = view.querySelector(selector);
+			const box = el.getBoundingClientRect();
+			const badge = document.body.createDiv({ cls: "docs-number", text: String(i + 1) });
+			// Beside a button, before a row's count, on a cover's corner, or on the mini player's edge.
+			const [left, top] = {
+				button: [box.left - 28, box.top + box.height / 2 - 12],
+				row: [box.right - 64, box.top + box.height / 2 - 12],
+				corner: [box.left - 6, box.top - 10],
+			}[box.width < 60 ? "button" : box.height < 40 ? "row" : "corner"];
+			badge.style.cssText = "position:fixed;z-index:999;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;" +
+				"background:#2a1810;color:#fff;font:700 13px/1 sans-serif;box-shadow:0 0 0 2px #fff;" +
+				"left:" + Math.max(4, Math.round(left)) + "px;top:" + Math.round(top) + "px";
+		}
+		return true;
+	`);
+}
+
+/**
+ * Shoots the open note and the table of every note as two frames of one size, in a window
+ * narrow enough that both read at full size on the landing page.
+ * @param {string} note
+ */
+async function notePair(note) {
+	if (!wanted("note-page") && !wanted("note-table")) return;
+	await desktop({ width: NOTE_WINDOW, height: 900, sidebar: 360 });
+	await evaluate(
+		"app.workspace.leftSplit.collapse(); app.workspace.rightSplit.collapse(); return true;",
+	);
+	await openFile(note);
+	await showProperties(false);
+	await scrollNote("");
+	await capture(
+		"note-page",
+		`() => {
+			const view = app.workspace.getLeavesOfType("markdown")[0].view.contentEl;
+			const title = view.querySelector(".inline-title").getBoundingClientRect();
+			return { x: view.getBoundingClientRect().x, y: title.y - 28, width: ${FRAME.width}, height: ${FRAME.height} };
+		}`,
+		{ css: ".metadata-container { display: none !important; }" },
+	);
+	const file = "PodNotes/Frame.base";
+	await evaluate(`
+		const base = await app.vault.adapter.read("PodNotes/Episodes.base");
+		await app.vault.create(${jsLiteral(file)}, base
+			.replace("file.name: 400", "file.name: 270")
+			.replace("note.podcast: 210", "note.podcast: 170")
+			.replace("note.status: 100", "note.status: 90")
+			.replace("note.rating: 70", "note.rating: 70"));
+		return true;
+	`);
+	await openFile(file);
+	await sleep(1500);
+	await capture(
+		"note-table",
+		`() => {
+			const row = document.querySelector('.workspace-leaf-content[data-type="bases"] .bases-tr').getBoundingClientRect();
+			return { x: row.x, y: row.y, width: ${FRAME.width}, height: ${FRAME.height} };
+		}`,
+	);
+	await openFile(note);
+	await evaluate(`
+		await app.vault.delete(app.vault.getAbstractFileByPath(${jsLiteral(file)}));
+		app.workspace.leftSplit.expand();
+		app.workspace.rightSplit.expand();
+		return true;
+	`);
 }
 
 /** Transcribes `item` through the fixture provider and returns the opened note's path. */
@@ -552,6 +625,7 @@ async function prepareVault() {
 		}
 		app.vault.setConfig("showInlineTitle", true);
 		app.vault.setConfig("readableLineLength", true);
+		app.vault.setConfig("accentColor", ${jsLiteral(ACCENT)});
 		app.vault.setConfig("mobileToolbarCommands", ["podnotes:capture-timestamp",
 			"editor:toggle-bold", "editor:insert-wikilink", "editor:toggle-checklist-status", "editor:undo"]);
 		return true;
@@ -636,6 +710,7 @@ async function cursorAfterLastTimestamp() {
  * @param {string} heroNote @param {"light" | "dark"} themeName
  */
 async function recordDemo(heroNote, themeName) {
+	await drawCovers();
 	const text = await evaluate(`return await app.vault.adapter.read(${jsLiteral(heroNote)});`);
 	await theme(themeName);
 	await evaluate(`
@@ -681,15 +756,19 @@ async function recordDemo(heroNote, themeName) {
 				await sleep(700);
 				execFileSync(process.execPath, [UI, "key", "Enter"]);
 				await sleep(900);
+				// Types without holding the eval open, because a slow eval's answer comes with
+				// the CLI's own log lines.
 				await evaluate(`
 					const editor = app.workspace.getLeavesOfType("markdown")[0].view.editor;
-					for (const ch of ${jsLiteral(plan.demo.note)}) {
-						editor.replaceSelection(ch);
-						await new Promise((resolve) => setTimeout(resolve, 45));
-					}
+					const text = [...${jsLiteral(plan.demo.note)}];
+					const timer = setInterval(() => {
+						const ch = text.shift();
+						if (ch === undefined) clearInterval(timer);
+						else editor.replaceSelection(ch);
+					}, 45);
 					return true;
 				`);
-				await sleep(2200);
+				await sleep(plan.demo.note.length * 45 + 2200);
 			},
 			{ fps: 24, backend: "screencast" },
 		);
@@ -738,6 +817,37 @@ async function main() {
 	await hiDpi();
 	await show({ kind: "library" });
 	await viewShot("podcast-grid", "Podcasts", below(".podcast-view .pn-grid"));
+	if (wanted("new-view")) {
+		// Shorter than the other shots, so the library fills it.
+		await cdp("Emulation.clearDeviceMetricsOverride");
+		await evaluate(`
+			const win = require("electron").remote.getCurrentWindow();
+			const [width, height] = win.getContentSize();
+			win.setContentSize(width, height - 150);
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			return true;
+		`);
+		await hiDpi();
+		await number([
+			'[aria-label="Add podcast"]',
+			".pn-navitem:nth-of-type(2)",
+			".pn-gridcard",
+			".pn-mini-open",
+		]);
+		await capture(
+			"new-view",
+			`() => {
+				const view = document.querySelector(".podcast-view").getBoundingClientRect();
+				const player = document.querySelector(".podcast-view .pn-mini-open").getBoundingClientRect();
+				return { x: view.x, y: view.y, width: view.width, height: player.bottom + 10 - view.y };
+			}`,
+		);
+		await evaluate(
+			`document.querySelectorAll(".docs-number").forEach((el) => el.remove()); return true;`,
+		);
+		await place("sidebar");
+		await hiDpi();
+	}
 	await show({ kind: "feed", key: episode(lib, hero.podcast, hero.title).podcastName });
 	// The view keeps room below the mini player for Obsidian's status bar, which shots hide.
 	await viewShot("episode-list", hero.title, below(".podcast-view .pn-mini-open", 10));
@@ -765,18 +875,8 @@ async function main() {
 	await showProperties(true);
 	await scrollNote("");
 	await capture("episode-note", noteCrop(TITLE, CALLOUT), { css: HIDE_ID_PROPERTIES });
-	// The hero folds the properties away so the captured timestamps sit mid-window.
+	// Folded, so the captured timestamps sit mid-window.
 	await showProperties(false);
-	// The vault switcher shows the test vault's name.
-	await capture("hero", VIEWPORT, {
-		css: ".workspace-sidedock-vault-profile { visibility: hidden; }",
-	});
-	if (wanted("hero")) {
-		await sharp(path.join(work, "hero-light.png"))
-			.resize(1200, 630, { fit: "cover", position: "top" })
-			.png({ compressionLevel: 9, palette: true })
-			.toFile(path.join(outDir, "og.png"));
-	}
 	await scrollNote("## Notes");
 	await capture("timestamps", noteCrop(NOTES_HEADING, LAST_LINE));
 	await scrollNote("");
@@ -785,7 +885,7 @@ async function main() {
 	await openFile("PodNotes/Episodes.base");
 	await sleep(1500);
 	await capture("bases", BASES_TABLE);
-	await evaluate("app.workspace.rightSplit.expand(); return true;");
+	await notePair(heroNote);
 
 	if (wanted("demo")) {
 		await desktop(DEMO);
@@ -795,7 +895,7 @@ async function main() {
 		await playback(hero.playAt);
 	}
 
-	// Transcript settings, OpenRouter's model menu, OpenAI-compatible server, and a saved transcript note.
+	// Settings, and a saved transcript note.
 	const watchNet = () =>
 		execFileSync(
 			process.execPath,
@@ -803,13 +903,27 @@ async function main() {
 			{ stdio: "inherit" },
 		);
 	watchNet();
+	await desktop(SETTINGS_OVERVIEW);
+	await openSettings();
+	await capture("settings", SETTINGS_MODAL);
+	await openAddSecret();
+	await capture(
+		"add-secret",
+		`() => [...document.querySelectorAll(".modal")].at(-1).getBoundingClientRect().toJSON()`,
+		{
+			css: `${LINUX_SECRET_WARNING_CSS} .modal { border-radius: 0 !important; border: 0 !important; }`,
+		},
+	);
+	await evaluate(`
+		for (const dialog of [...document.querySelectorAll(".modal:not(.mod-settings)")].reverse())
+			for (const el of dialog.querySelectorAll("button")) if (el.innerText === "Cancel") el.click();
+		return true;
+	`);
 	await desktop(SETTINGS_WINDOW);
-	await openTranscriptSettings("elevenlabs");
-	await capture("transcript-settings", TRANSCRIPT_SETTINGS, { css: SETTINGS_CAPTURE_CSS });
-	await openTranscriptSettings("openai-compatible", EXAMPLE_SERVER_URL);
-	await capture("openai-compatible-settings", TRANSCRIPT_SETTINGS, { css: SETTINGS_CAPTURE_CSS });
-	await captureOpenSelect("openrouter-models", "Model", OPENROUTER_MODELS);
-	await evaluate(`app.setting.close(); return true;`);
+	await openSettings();
+	await templateRows();
+	await restoreTemplate();
+	await providerRows();
 	await evaluate("app.plugins.plugins.podnotes.setAutoQueue(false); return true;");
 	const transcriptNote = await transcribeEpisode(
 		episode(lib, plan.transcript.podcast, plan.transcript.title),
@@ -827,30 +941,13 @@ async function main() {
 	// Obsidian's phone layout. `place("phone")` reloads the window, so re-install the network mock.
 	await place("phone");
 	watchNet();
-	await cdp("Emulation.setDeviceMetricsOverride", {
-		width: 390,
-		height: 1500,
-		deviceScaleFactor: 2,
-		mobile: true,
-		screenWidth: 390,
-		screenHeight: 1500,
-	});
-	await waitFor(
-		`return innerHeight === 1500 && devicePixelRatio === 2;`,
-		"The phone window did not grow for transcript settings",
-		5000,
-	);
-	await openTranscriptSettings("elevenlabs");
-	await capture("transcript-settings-phone", TRANSCRIPT_SETTINGS, { css: SETTINGS_CAPTURE_CSS });
-	await openTranscriptSettings("openrouter");
-	await capture("openrouter-models-phone", OPENROUTER_MODELS_PHONE, {
-		css: SETTINGS_CAPTURE_CSS,
-	});
-	await openTranscriptSettings("openai-compatible", EXAMPLE_SERVER_URL);
-	await capture("openai-compatible-settings-phone", TRANSCRIPT_SETTINGS, {
-		css: SETTINGS_CAPTURE_CSS,
-	});
-	await evaluate(`app.setting.close(); return true;`);
+	await hiDpi();
+	await openSettings();
+	await capture("settings-phone", SETTINGS_MODAL);
+	await tallPhone(1500);
+	await templateRows("-phone");
+	await restoreTemplate();
+	await providerRows("-phone");
 	execFileSync(process.execPath, [NET, "unwatch"], { stdio: "inherit" });
 
 	await place("phone");
@@ -867,18 +964,14 @@ async function main() {
 	await scrollNote("## Notes");
 	await sleep(1500);
 	// The toolbar shows only while the editor has focus.
-	await capture(
-		"mobile-toolbar",
-		`() => {
-			const lines = [...app.workspace.getLeavesOfType("markdown")[0].view.contentEl.querySelectorAll(".cm-line")];
-			const top = lines.find((el) => el.textContent.trim() === "Notes").getBoundingClientRect().top - 16;
-			return { x: 0, y: top, width: innerWidth, height: innerHeight - top };
-		}`,
-		{
-			css: ".cm-cursorLayer { display: none; } .cm-content { caret-color: transparent !important; }",
-			focus: true,
-		},
-	);
+	await scrollNote("");
+	// The ring points at the capture button. It is not part of Obsidian.
+	await capture("phone-note", NOTE_SCREEN, {
+		css: `.cm-cursorLayer { display: none; } .cm-content { caret-color: transparent !important; }
+			.mobile-toolbar-option:first-child { border-radius: 50%; box-shadow: 0 0 0 3px ${ACCENT}; }
+			.mobile-toolbar *:has(.mobile-toolbar-option) { overflow: visible !important; }`,
+		focus: true,
+	});
 	await openFile(transcriptNote);
 	await scrollNote("");
 	await capture("transcript-note-phone", noteCrop(FIRST_LINE, LAST_LINE), {
@@ -893,6 +986,7 @@ async function main() {
 	await sleep(1500);
 	await capture("bases-phone", BASES_TABLE);
 	// Show player's path on a phone: the view in the right sidebar's drawer.
+	await openFile(heroNote);
 	await evaluate(`
 		app.workspace.detachLeavesOfType("podcast_player_view");
 		await app.plugins.plugins.podnotes.showPlayer();
@@ -902,9 +996,24 @@ async function main() {
 		`return document.querySelector(".workspace-drawer.mod-right section.pn-player")?.getBoundingClientRect().width > 0;`,
 		"The full player did not open in the right drawer",
 	);
-	await capture("mobile-player", DRAWER_PLAYER);
+	// The drawer slides in, and a tap on a moving button misses it.
+	await sleep(600);
+	await capture("phone-player", DRAWER_SCREEN);
 	await press("Transcript");
 	await capture("transcript-phone", DRAWER_PLAYER);
+	await capture("phone-transcript", DRAWER_SCREEN);
+	await show({ kind: "library" });
+	await capture("phone-library", DRAWER_SCREEN);
+	await show({ kind: "queue" });
+	await capture("phone-queue", DRAWER_SCREEN);
+	// What a listener without a connection sees, with two episodes downloaded.
+	if (wanted("phone-offline")) {
+		await seed("offline", docsLibrary);
+		await offline(true);
+		await show({ kind: "latest" });
+		await capture("phone-offline", DRAWER_SCREEN);
+		await offline(false);
+	}
 
 	// A new install: the empty library.
 	await evaluate(`

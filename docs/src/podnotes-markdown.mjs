@@ -1,82 +1,33 @@
 // PodNotes' additions to the shared theme's Markdown pipeline, as Sätteri hast
 // plugins (see astro.config.mjs).
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import sharp from "sharp";
+import { readFileSync } from "node:fs";
+import { escape, media } from "./media.mjs";
 
-// Astro runs this from the docs package root.
-const publicDir = path.resolve("public");
-
-const escape = (text) =>
-	String(text)
-		.replaceAll("&", "&amp;")
-		.replaceAll('"', "&quot;")
-		.replaceAll("<", "&lt;")
-		.replaceAll(">", "&gt;");
-
-/** The screenshots are captured at 2x, so they display at half their pixel size. */
-async function displaySize(file) {
-	const { width = 0, height = 0 } = await sharp(publicDir + file).metadata();
-	return { width: width / 2, height: height / 2 };
+// A clip shows its poster and a play button, and loops once a reader starts it.
+const CLIP_SCRIPT = `<script>
+for (const clip of document.querySelectorAll(".pn-clip")) {
+	const video = clip.querySelector("video");
+	const button = clip.querySelector("button");
+	video.controls = false;
+	button.hidden = false;
+	button.addEventListener("click", () => video.play());
+	video.addEventListener("click", () => video.pause());
+	video.addEventListener("play", () => clip.classList.add("is-playing"));
+	video.addEventListener("pause", () => clip.classList.remove("is-playing"));
 }
+</script>`;
 
-const twin = (file, suffix) => file.replace(/(\.\w+)$/, `${suffix}$1`);
-
-/**
- * `![alt](/screenshots/<name>.webp)` becomes a light and a dark `<picture>`,
- * each with its `<name>-phone.webp` crop for narrow screens when one exists,
- * and the reader's theme shows one of them. `![alt](/videos/<name>.mp4)`
- * becomes a muted, looping clip with its `<name>.webp` poster and dark twin.
- */
-async function media(src, alt) {
-	if (src.startsWith("/screenshots/") && src.endsWith(".webp")) {
-		const { width, height } = await displaySize(src);
-		// Sidebar-width shots display smaller, so they do not tower over the text.
-		const kind = width <= 480 ? "pn-shot narrow" : "pn-shot";
-		const phone = twin(src, "-phone");
-		const phoneSize = existsSync(publicDir + phone) ? await displaySize(phone) : undefined;
-		const picture = (suffix, hidden) => {
-			const source = phoneSize
-				? `<source media="(max-width: 40rem)" srcset="${twin(phone, suffix)}" width="${phoneSize.width}" height="${phoneSize.height}">`
-				: "";
-			return `<picture${hidden}>${source}<img src="${twin(src, suffix)}" alt="${escape(alt)}" width="${width}" height="${height}" loading="lazy" decoding="async" class="${kind}"></picture>`;
-		};
-		if (!existsSync(publicDir + twin(src, "-dark"))) return picture("", "");
-		return (
-			picture("", ' class="dark:sl-hidden"') + picture("-dark", ' class="light:sl-hidden"')
-		);
-	}
-	if (src.startsWith("/videos/") && src.endsWith(".mp4")) {
-		const base = src.slice(0, -".mp4".length);
-		const { width, height } = await displaySize(`${base}.webp`);
-		const kind = width <= 480 ? "pn-clip narrow" : "pn-clip";
-		// Without the script below, a reader gets the poster and the controls.
-		const video = (file, hidden) =>
-			`<video class="${kind}${hidden}" src="${file}.mp4" poster="${file}.webp" width="${width}" height="${height}" aria-label="${escape(alt)}" muted loop playsinline preload="none" controls></video>`;
-		if (!existsSync(`${publicDir}${base}-dark.mp4`)) return video(base, "");
-		return video(base, " dark:sl-hidden") + video(`${base}-dark`, " light:sl-hidden");
-	}
-	return undefined;
-}
-
-// Clips play on a loop for readers who allow motion. Readers who prefer reduced
-// motion get the poster and the controls. Only the clip the theme shows plays,
-// so its twin for the other theme never downloads.
-const CLIP_SCRIPT = `<script>{
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-const clips = document.querySelectorAll("video.pn-clip");
-const sync = () => {
-	for (const clip of clips) {
-		const shown = clip.getClientRects().length > 0;
-		clip.controls = still.matches;
-		if (!shown || still.matches) clip.pause();
-		else clip.play().catch(() => (clip.controls = true));
-	}
+/** Keeps a short piece of code, such as `faster-whisper`, on one line. */
+export const podnotesShortCode = {
+	name: "podnotes-short-code",
+	element: {
+		filter: ["code"],
+		visit(node, ctx) {
+			if (ctx.textContent(node).length <= 28)
+				ctx.setProperty(node, "className", ["pn-short"]);
+		},
+	},
 };
-sync();
-still.addEventListener("change", sync);
-new MutationObserver(sync).observe(document.documentElement, { attributeFilter: ["data-theme"] });
-}</script>`;
 
 export const podnotesMedia = {
 	name: "podnotes-media",

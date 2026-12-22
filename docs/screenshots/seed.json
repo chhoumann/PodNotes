@@ -1,6 +1,27 @@
 {
-	"noteTemplate": "---\ntype: podcastEpisode\npodcast: \"{{podcastlink}}\"\ndate: {{date:YYYY-MM-DD}}\nduration: \"{{duration}}\"\ntags:\n  - podcastEpisode\nstatus:\nrating:\n---\n![|96]({{artwork}})\n\n{{episodelink:Resume in PodNotes}}\n\n> [!summary]- Episode description\n{{description:> }}\n\n## Notes\n\n",
+	"noteTemplate": "---\ntype: podcastEpisode\npodcast: \"{{podcastlink}}\"\ndate: {{date:YYYY-MM-DD}}\nduration: \"{{duration}}\"\ntags:\n  - podcastEpisode\nstatus:\nrating:\n---\n![|96]({{artwork}})\n\n{{episodelink:Resume in PodNotes}}\n\n> [!quote]- Episode description\n{{description:> }}\n\n## Notes\n\n",
 	"episodes": [
+		{
+			"podcast": "Making Sense of Markets",
+			"title": "Rates",
+			"status": "next"
+		},
+		{
+			"podcast": "Field Notes",
+			"title": "#212",
+			"status": "next"
+		},
+		{
+			"podcast": "The Archive Hour",
+			"title": "Commonplace books",
+			"status": "finished",
+			"rating": 4
+		},
+		{
+			"podcast": "Slow Thinking",
+			"title": "Attention",
+			"status": "next"
+		},
 		{
 			"podcast": "Signal & Noise",
 			"title": "Ep. 87",
@@ -36,6 +57,7 @@
 		}
 	],
 	"feedNotes": [
+		"Making Sense of Markets",
 		"Field Notes",
 		"The Archive Hour",
 		"Slow Thinking",

@@ -26,30 +26,18 @@
 		"Export your settings": ["exporting-settings"],
 		"Import your settings": ["importing-settings"]
 	},
-	"index": {
-		"": ["podnotes"],
-		"What you can do": [
-			"features",
-			"screenshots",
-			"demo",
-			"podcast-search",
-			"podcast-grid",
-			"episode-list",
-			"player",
-			"timestamps",
-			"episode-notes",
-			"browse-your-library-with-bases",
-			"transcripts-with-speaker-labels"
-		],
-		"Start in three steps": ["installation", "installation-with-brat", "manual-installation"]
-	},
 	"local_files": {
 		"Find your files on the Local files page": ["find-your-files-in-local-files"]
 	},
 	"mobile": {
 		"Open the player": ["enable-podnotes-and-open-the-player"],
 		"Control playback from a headset or the lock screen": ["capture-with-a-headset"],
-		"Limits on phones": ["known-limits-and-verified-devices"]
+		"Limits on phones": ["known-limits-and-verified-devices"],
+		"Add a capture button to the editor toolbar": [
+			"set-up-the-button-once",
+			"capture-from-the-toolbar"
+		],
+		"Download an episode": ["play-your-own-audio-and-video"]
 	},
 	"notes": {
 		"Create a podcast note": ["create-a-feed-note-for-a-podcast"]
@@ -62,10 +50,15 @@
 		"Episode menu reference": ["context-menu"]
 	},
 	"settings": {
+		"Find a setting by its old name": [
+			"settings-that-moved-or-were-removed",
+			"search-podcasts",
+			"playlists",
+			"performance"
+		],
 		"Notes": ["episode-notes", "feed-notes"],
 		"Library": ["importexport"],
-		"Import and export": ["preferences--templates"],
-		"Settings that moved or were removed": ["search-podcasts", "playlists", "performance"]
+		"Import and export": ["preferences--templates"]
 	},
 	"sync": {
 		"What PodNotes saves": ["plugin-data-and-notes"],
@@ -93,7 +86,12 @@
 			"set-up-deepgram",
 			"set-up-openai"
 		],
-		"Provider and model reference": ["provider-comparison"]
+		"Compare models and limits": [
+			"provider-and-model-reference",
+			"provider-comparison",
+			"openrouter-models"
+		],
+		"Use your key on another device": ["api-keys-across-devices-and-backups"]
 	},
 	"transcripts": {
 		"": ["transcripts"],
@@ -111,5 +109,22 @@
 		"Change the speaker label format": ["speaker-label-format"],
 		"Change where transcripts go and what they contain": ["transcript-template"],
 		"Limits": ["limits-and-error-messages"]
+	},
+	"upgrade": {
+		"Check these once": [
+			"set-private-feed-addresses-on-your-other-devices",
+			"check-your-settings",
+			"check-your-notes-and-templates",
+			"check-your-backups"
+		],
+		"Find your way around": ["find-your-way-around-the-new-view"],
+		"Transcription in 2.25.0": [
+			"why-openai-transcription-changed",
+			"how-your-2240-settings-migrate",
+			"devices-still-on-2240"
+		],
+		"Get speaker labels back after OpenAI": [
+			"get-speaker-labels-and-timestamps-after-using-openai"
+		]
 	}
 }

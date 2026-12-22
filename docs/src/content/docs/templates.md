@@ -11,7 +11,7 @@ Look up every `{{tag}}` that PodNotes fills in when it creates a note, a downloa
 These rules apply to every template except **Speaker label format**:
 
 - Tag names ignore case. `{{currentDate}}` and `{{currentdate}}` are the same tag.
-- An unknown tag stays in the output as written. When PodNotes creates a note, a podcast note, a transcript, or a download, or captures a timestamp, it shows a notice for each unknown tag, with a similar tag when it finds one. The previews in **Settings → PodNotes** show no notice.
+- An unknown tag stays in the output as written. When PodNotes creates a note, a podcast note, a transcript, or a download, or captures a timestamp, it shows a notice for each unknown tag, with a similar tag when it finds one. The previews in **Settings → PodNotes** show no notice.
 - Some tags take an argument after a colon, as in `{{date:YYYY}}`. Everything after the first colon is one argument, commas included.
 - An empty argument, as in `{{date:}}`, gives the tag's default.
 
@@ -181,7 +181,11 @@ tags:
 
 ## Transcript and timestamp tags
 
-**Transcript template** accepts `{{title}}`, `{{podcast}}`, `{{date}}`, `{{currentDate}}`, `{{episodeNumber}}`, `{{duration}}`, `{{transcript}}`, `{{description}}`, `{{url}}`, and `{{artwork}}`. `{{transcript}}` is the transcript text. A transcript that the feed publishes starts each paragraph with its time when the feed gives times. An audio transcript from **ElevenLabs**, **OpenRouter**, **Deepgram**, or an **OpenAI-compatible server** that returns times starts each speaker turn or paragraph with its time. An audio transcript from **OpenAI** (or an **OpenAI-compatible server** that returns plain text only) has no times. `{{title}}` and `{{podcast}}` give names cleaned for a file name, as in paths, and accept a whitespace replacement. The other tags follow the episode note rules. `{{stream}}`, `{{chapters}}`, and `{{episodelink}}` are not available in transcripts.
+**Transcript template** accepts `{{title}}`, `{{podcast}}`, `{{date}}`, `{{currentDate}}`, `{{episodeNumber}}`, `{{duration}}`, `{{transcript}}`, `{{description}}`, `{{url}}`, and `{{artwork}}`.
+
+`{{transcript}}` is the transcript text. Each paragraph starts with its time, when the feed or the transcription model gives times. See [Timestamps in transcripts](/transcripts/#timestamps-in-transcripts).
+
+`{{title}}` and `{{podcast}}` give names cleaned for a file name, as in paths, and accept a whitespace replacement. The other tags follow the episode note rules. `{{stream}}`, `{{chapters}}`, and `{{episodelink}}` are not available in transcripts.
 
 **Transcript template** starts as this template:
 

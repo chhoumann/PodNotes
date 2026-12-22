@@ -79,16 +79,17 @@ If another episode's file already exists at that path, the download fails. See [
 
 ## Capture Timestamp
 
-Inserts a timestamp, formatted by **Timestamp template**, at the cursor of the note you are editing. If you are not editing a note, it goes to the note you edited last, if that note is still open in editing view. Otherwise, it goes to the end of the episode's note. See [Choose where a timestamp goes](/timestamps/#choose-where-a-timestamp-goes).
-The default format is `- {{linktime}}` with a space at the end. It makes a list item with a timestamp link.
-After each capture, a notice says where the timestamp went and offers **Undo**. With **QuickAdd choice** set, the choice decides where it goes, and there is no **Undo**. See [Undo a capture](/timestamps/#undo-a-capture).
-Obsidian always lists the command, so you can add it to the mobile toolbar before you play anything. Without a loaded episode, it shows "Play an episode to capture". See [Capture timestamps](/timestamps/).
+Inserts the playback time, formatted by **Timestamp template**, and shows a notice with **Undo**. By default you get a list item with a link.
+
+It goes to the note you are editing. If you are not editing one, [Choose where a timestamp goes](/timestamps/#choose-where-a-timestamp-goes) says where it lands. With **QuickAdd choice** set, that choice decides, and there is no **Undo**.
+
+The command is always listed, so you can add it to the mobile toolbar before you play anything. Without an episode, it says "Play an episode to capture".
 
 ## Capture Last 10 Seconds / Capture Last 20 Seconds
 
-Inserts the last 10 or 20 seconds of playback as a range, in the style of **Timestamp template**, where [Capture Timestamp](/commands/#capture-timestamp) would insert a timestamp. With the default format, the range is a link that plays from the start of the range and pauses at its end.
-Obsidian always lists these commands. To add them to the mobile toolbar, see [Add a capture button to the editor toolbar](/mobile/#add-a-capture-button-to-the-editor-toolbar).
-Without a loaded episode, they show "Play an episode to capture". Early in an episode, PodNotes shows a notice to play more first. See [Capture a range](/timestamps/#capture-a-range).
+Insert the last 10 or 20 seconds as a range. By default, the range is a link that plays the passage and pauses at its end. They go where [Capture Timestamp](/commands/#capture-timestamp) goes, and they are always listed too.
+
+Near the start of an episode, a notice asks you to play more first. See [Capture a range](/timestamps/#capture-a-range).
 
 ## Create episode note
 
@@ -108,9 +109,13 @@ PodNotes finds the show in the Apple Podcasts directory and the episode on pod.l
 
 ## Transcribe current episode
 
-Saves a transcript of the loaded episode at **Transcript path**. For a podcast you added, when the episode's feed lists a transcript in a format that PodNotes reads, PodNotes saves that one, with no API key. Otherwise, it transcribes the audio with the selected provider. It works for podcast episodes and local audio, but not for video.
-If the transcript file already exists, PodNotes keeps it and does not transcribe again.
-If PodNotes needs to transcribe the audio before the selected provider is set up on this device, the command transcribes nothing and shows a notice naming the missing API key, **Server address**, or **Server model**. See [Transcribe episodes](/transcripts/).
+Saves a transcript of the loaded episode at **Transcript path**, and opens it.
+
+- If the podcast publishes a transcript and you added the show, PodNotes saves that one for free.
+- Otherwise it sends the audio to your transcription provider. If you have not set one up, a notice says what is missing.
+- If the transcript note exists already, PodNotes keeps it and does nothing.
+
+It works for podcast episodes and your own audio, but not for video. See [Transcribe episodes](/transcripts/).
 
 ## Transcribe current episode from audio
 

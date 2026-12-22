@@ -1,0 +1,360 @@
+---
+// The landing page's working model of PodNotes in Obsidian: a silent stretch of the
+// docs' fixture episode. Play it, capture a timestamp, and select one to jump back.
+// Every control does what PodNotes' own does, and it captures once by itself, so the point
+// shows without a click. The real screens follow it on the page.
+import { noise } from "../noise.mjs";
+import cover from "../../screenshots/covers/field-notes.svg?url";
+import Skyline from "./Skyline.astro";
+
+const START = 2172;
+const END = 2340;
+const AT = 2277;
+/** The demo captures its first timestamp here on its own, unless the reader takes over. */
+const CAPTURE_AT = 2283;
+
+/** [second, speaker, line] */
+const cues: [number, string, string][] = [
+	[2172, "Maya Lind", "Let's get practical. Someone is listening on a walk right now. What do they actually do?"],
+	[2179, "Ana Ilić", "Pick a place you know by heart. Your childhood home works for most people."],
+	[2187, "Ana Ilić", "Not a place you visited once. A place you could walk through with your eyes closed."],
+	[2195, "Maya Lind", "Okay. I've got my grandmother's flat."],
+	[2199, "Ana Ilić", "Perfect. Take the first idea from the book you're reading and put it at the front door."],
+	[2207, "Ana Ilić", "But make it strange. Give it a smell or a sound. Make it too big for the doorway."],
+	[2216, "Ana Ilić", "The brain is lazy about ordinary things. It holds on to the absurd."],
+	[2224, "Maya Lind", "So the trick is that you're not memorizing a list."],
+	[2229, "Ana Ilić", "Exactly. You're walking through a place you already know."],
+	[2236, "Ana Ilić", "Each room holds one idea, and the order of the rooms is the order of the argument."],
+	[2245, "Maya Lind", "And when you need it back?"],
+	[2248, "Ana Ilić", "You take the walk again. Hallway, kitchen, the stairs."],
+	[2256, "Ana Ilić", "People are always surprised how much comes back, and how fast."],
+	[2264, "Maya Lind", "Does it hold up for abstract ideas, though? Arguments, not lists of things?"],
+	[2273, "Ana Ilić", "That's where it gets interesting. You have to turn the abstract into a scene."],
+	[2281, "Ana Ilić", "'Opportunity cost' becomes a man at your front door holding two keys,"],
+	[2287, "Ana Ilić", "and he will only give you one of them."],
+	[2297, "Maya Lind", "I'm never going to forget that man now."],
+	[2301, "Ana Ilić", "That's the point. The stranger the image, the longer it stays."],
+	[2308, "Ana Ilić", "Then spaced repetition does the rest. You revisit the walk a day later,"],
+	[2314, "Ana Ilić", "then a week later, then a month later."],
+	[2321, "Maya Lind", "Which brings us to the apps. Do you use any?"],
+	[2326, "Ana Ilić", "Honestly? Mostly a pen and the margins of the book."],
+	[2333, "Ana Ilić", "The app can schedule the walk. It can't take it for you."],
+];
+
+/** What a listener would jot down from each second on. */
+const thoughts: [number, string][] = [
+	[2172, "Pick a place I could walk with my eyes closed."],
+	[2195, "First idea goes at the front door, too big to fit through it."],
+	[2216, "The brain skips the ordinary and keeps the absurd."],
+	[2224, "One idea per room. The order of the rooms is the argument."],
+	[2245, "To get it back, take the walk again."],
+	[2264, "Abstract idea? Turn it into a scene."],
+	[2281, "Opportunity cost is a man at the door with two keys. Use it in the talk."],
+	[2297, "Go back after a day, a week, a month."],
+	[2321, "An app can schedule the walk. It can't take it for me."],
+];
+
+const captured: [number, string][] = [
+	[2187, "Pick a place I could walk with my eyes closed."],
+	[2236, "One idea per room. The order of the rooms is the argument."],
+];
+
+const clock = (s: number, hours = true) => {
+	const pad = (n: number) => String(n).padStart(2, "0");
+	const rest = `${pad(Math.floor((s % 3600) / 60))}:${pad(Math.floor(s % 60))}`;
+	return hours ? `${pad(Math.floor(s / 3600))}:${rest}` : rest;
+};
+
+// Speech rises at the start of a line, wavers, and drops to a breath before the next.
+const BARS = 192;
+const bars = Array.from({ length: BARS }, (_, i) => {
+	const t = START + ((i + 0.5) / BARS) * (END - START);
+	const cue = cues.findLastIndex(([start]) => start <= t);
+	const [from] = cues[cue];
+	const to = cues[cue + 1]?.[0] ?? END;
+	const phase = (t - from) / (to - from);
+	const envelope = Math.min(1, phase * 6 + 0.25) * Math.min(1, (1 - phase) * 4 + 0.12);
+	const level = 0.32 + 0.68 * noise(i);
+	return Math.round(8 + 92 * envelope * level * (0.72 + 0.28 * noise(cue * 9 + 4)));
+});
+
+const position = (t: number) => ((t - START) / (END - START)) * 100;
+---
+
+<div class="pn-stage not-content" data-pagefind-ignore>
+	<Skyline far={[70, 350]} mid={[60, 250]} />
+
+	<pn-demo data-start={START} data-end={END} data-at={AT} data-capture-at={CAPTURE_AT} data-cues={JSON.stringify(cues.map(([t]) => t))} data-thoughts={JSON.stringify(thoughts)}>
+		<div class="pn-wave" aria-hidden="true" data-wave style={`--x:${position(AT)}%`}>
+			{bars.map((h, i) => <i class:list={{ on: START + ((i + 0.5) / BARS) * (END - START) <= AT }} style={`height:${h}%`} />)}
+			<div class="pn-pins" data-pins>
+				{captured.map(([t]) => <b style={`left:${position(t)}%`} data-pin={t}><span>{clock(t, false)}</span></b>)}
+			</div>
+			<span class="pn-head" data-head><span data-head-time>{clock(AT, false)}</span></span>
+		</div>
+
+		<div class="pn-window" role="group" aria-label="Demo of PodNotes in Obsidian">
+			<div class="pn-tabs" aria-hidden="true">
+				<span class="pn-dots"><i></i><i></i><i></i></span>
+				<span class="pn-tab">How to remember everything you read</span>
+			</div>
+
+			<div class="pn-note" data-note>
+				<p class="pn-title">How to remember everything you read</p>
+				<dl class="pn-props">
+					<div><dt>podcast</dt><dd>Field Notes</dd></div>
+					<div><dt>status</dt><dd>listening</dd></div>
+					<div><dt>date</dt><dd>2026-10-02</dd></div>
+				</dl>
+				<p class="pn-sub">Notes</p>
+				<ul data-list>
+					{captured.map(([t, text]) => (
+						<li><button type="button" class="pn-time" data-seek={t} aria-label={`Play from ${clock(t)}`}>{clock(t)}</button> <span>{text}</span></li>
+					))}
+				</ul>
+			</div>
+
+			<div class="pn-player">
+				<p class="pn-feed"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3a10 10 0 0 1 10 10M3 7a6 6 0 0 1 6 6M3.75 12.25h.01" /></svg>Feed transcript <span>Free</span></p>
+				<div class="pn-lines" data-lines tabindex="0" role="group" aria-label="Transcript">
+					{cues.map(([t, speaker, text], i) => (
+						<Fragment>
+							{speaker !== cues[i - 1]?.[1] && <p class="pn-who">{speaker}</p>}
+							<button type="button" class:list={["pn-line", { now: cues.findLast(([start]) => start <= AT)?.[0] === t }]} data-seek={t}><time>{clock(t, false)}</time><span>{text}</span></button>
+						</Fragment>
+					))}
+				</div>
+				<div class="pn-deck">
+					<div class="pn-now">
+						<img src={cover} alt="" width="44" height="44" />
+						<p class="pn-ep">#213 How to remember everything you read</p>
+						<p class="pn-show">Field Notes</p>
+					</div>
+					<input type="range" data-scrub min={START} max={END} step="1" value={AT} aria-label="Position in the episode" style={`--at:${position(AT)}%`} />
+					<div class="pn-times"><span data-now>{clock(AT, false)}</span><span>The method of loci in practice</span><span>{clock(END, false)}</span></div>
+					<div class="pn-controls">
+						<button type="button" class="pn-rate" data-rate aria-label="Speed, 1.25×">1.25×</button>
+						<button type="button" class="pn-skip" data-skip="-15" aria-label="Back 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4h4" /><text x="12.2" y="15.2">15</text></svg></button>
+						<button type="button" class="pn-play" data-play aria-label="Play">
+							<svg viewBox="0 0 24 24" aria-hidden="true"><path class="play" d="M8 5.2v13.6a.8.8 0 0 0 1.220.68l10.9-6.8a.8.8 0 0 0 0-1.36L9.22 4.52A.8.8 0 0 0 8 5.2Z" /><path class="pause" d="M7 5h3.5v14H7ZM13.5 5H17v14h-3.5Z" /></svg>
+						</button>
+						<button type="button" class="pn-skip" data-skip="15" aria-label="Forward 15 seconds"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v4h-4" /><text x="11.8" y="15.2">15</text></svg></button>
+						<span class="pn-balance" aria-hidden="true"></span>
+					</div>
+					<button type="button" class="pn-capture" data-capture><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 4.75V8l2.25 1.25M14 8A6 6 0 1 1 8 2" /><path d="M12.25 1.5v4M10.25 3.5h4" /></svg>Timestamp</button>
+				</div>
+			</div>
+
+			<div class="pn-notice" role="status" data-notice hidden><span>Timestamp added to How to remember everything you read</span><button type="button" data-undo>Undo</button></div>
+		</div>
+	</pn-demo>
+	<p class="pn-hint">A silent demo. Press <strong>Timestamp</strong> yourself, then select a time in the note to jump back.</p>
+</div>
+
+<script>
+	const RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+	const still = matchMedia("(prefers-reduced-motion: reduce)");
+	const pad = (n: number) => String(n).padStart(2, "0");
+	const short = (s: number) => `${pad(Math.floor((s % 3600) / 60))}:${pad(Math.floor(s % 60))}`;
+	const long = (s: number) => `${pad(Math.floor(s / 3600))}:${short(s)}`;
+
+	class Demo extends HTMLElement {
+		connectedCallback() {
+			const find = <T extends Element>(name: string) => this.querySelector<T>(`[data-${name}]`)!;
+			const start = Number(this.dataset.start);
+			const end = Number(this.dataset.end);
+			const captureAt = Number(this.dataset.captureAt);
+			const button = find<HTMLButtonElement>("capture");
+			const cues: number[] = JSON.parse(this.dataset.cues!);
+			const thoughts: [number, string][] = JSON.parse(this.dataset.thoughts!);
+			const wave = find<HTMLElement>("wave");
+			const bars = [...wave.querySelectorAll<HTMLElement>(":scope > i")];
+			const pins = find<HTMLElement>("pins");
+			const head = find<HTMLElement>("head");
+			const lines = find<HTMLElement>("lines");
+			const rows = [...lines.querySelectorAll<HTMLElement>(".pn-line")];
+			const note = find<HTMLElement>("note");
+			const list = find<HTMLElement>("list");
+			const scrub = find<HTMLInputElement>("scrub");
+			const now = find<HTMLElement>("now");
+			const headTime = find<HTMLElement>("head-time");
+			const play = find<HTMLButtonElement>("play");
+			const rate = find<HTMLButtonElement>("rate");
+			const notice = find<HTMLElement>("notice");
+
+			let at = Number(this.dataset.at);
+			let speed = 1.25;
+			let playing = false;
+			let frame = 0;
+			let last = 0;
+			let shownCue = -1;
+			let shownSecond = -1;
+			// Set once the reader uses the demo, or once it has captured by itself.
+			let touched = false;
+			// A phone shows the note below the player, so the demo waits until the reader can see it.
+			let noteInSight = false;
+			let undo = () => {};
+			let noticeTimer = 0;
+
+			const share = (t: number) => (t - start) / (end - start);
+			const draw = () => {
+				const x = share(at);
+				wave.style.setProperty("--x", `${x * 100}%`);
+				// Near a captured time, the playhead gives up its label, then its line. The
+				// played bars still show where it is.
+				const gap = Math.min(
+					...[...pins.children].map((pin) =>
+						Math.abs(share(Number((pin as HTMLElement).dataset.pin)) - x),
+					),
+				) * wave.clientWidth;
+				head.toggleAttribute("data-quiet", gap < 56);
+				head.toggleAttribute("data-merged", gap < 24);
+				for (const [i, bar] of bars.entries()) bar.classList.toggle("on", (i + 0.5) / bars.length <= x);
+				const second = Math.floor(at);
+				if (second !== shownSecond) {
+					shownSecond = second;
+					now.textContent = headTime.textContent = short(at);
+					scrub.value = String(second);
+					scrub.setAttribute("aria-valuetext", short(at));
+				}
+				scrub.style.setProperty("--at", `${x * 100}%`);
+				const cue = cues.findLastIndex((t) => t <= at);
+				if (cue !== shownCue) {
+					shownCue = cue;
+					for (const [i, row] of rows.entries()) row.classList.toggle("now", i === cue);
+					const row = rows[cue]!;
+					const middle = row.offsetTop - lines.clientHeight / 2 + row.offsetHeight / 2;
+					// Starts at the top of a line, so none is cut in half there. Phones hide the
+					// speakers' names.
+					const tops = ([...lines.children] as HTMLElement[])
+						.filter((line) => line.offsetHeight > 0)
+						.map((line) => line.offsetTop)
+						.filter((top) => top <= lines.scrollHeight - lines.clientHeight);
+					lines.scrollTo({
+						top: tops.find((top) => top >= middle) ?? tops.at(-1),
+						behavior: still.matches ? "auto" : "smooth",
+					});
+				}
+			};
+			const tick = (time: number) => {
+				if (!playing) return;
+				at += ((time - last) / 1000) * speed;
+				last = time;
+				if (at >= end) at = start;
+				draw();
+				if (!touched && noteInSight && at >= captureAt) {
+					touched = true;
+					button.classList.add("pressed");
+					setTimeout(() => button.classList.remove("pressed"), 260);
+					capture();
+				}
+				frame = requestAnimationFrame(tick);
+			};
+			const setPlaying = (on: boolean) => {
+				playing = on;
+				play.setAttribute("aria-label", on ? "Pause" : "Play");
+				this.toggleAttribute("data-playing", on);
+				cancelAnimationFrame(frame);
+				last = performance.now();
+				if (on) frame = requestAnimationFrame(tick);
+			};
+			const seek = (to: number, thenPlay = playing) => {
+				at = Math.min(end - 0.5, Math.max(start, to));
+				draw();
+				setPlaying(thenPlay);
+			};
+
+			const capture = () => {
+				const second = Math.floor(at);
+				const said = [...list.querySelectorAll("li > span")].map((el) => el.textContent);
+				const thought = thoughts.findLast(([t]) => t <= second)![1];
+				const text = said.includes(thought) ? rows[shownCue]!.querySelector("span")!.textContent! : thought;
+				const item = document.createElement("li");
+				const link = document.createElement("button");
+				link.type = "button";
+				link.className = "pn-time";
+				link.dataset.seek = String(second);
+				link.setAttribute("aria-label", `Play from ${long(second)}`);
+				link.textContent = long(second);
+				const words = document.createElement("span");
+				item.append(link, " ", words);
+				list.append(item);
+				const pin = document.createElement("b");
+				pin.dataset.pin = String(second);
+				pin.className = "new";
+				pin.style.left = `${share(second) * 100}%`;
+				const flag = document.createElement("span");
+				flag.textContent = short(second);
+				pin.append(flag);
+				pins.append(pin);
+				draw();
+
+				let typing = 0;
+				if (still.matches) words.textContent = text;
+				else {
+					let typed = 0;
+					item.classList.add("typing");
+					typing = window.setInterval(() => {
+						words.textContent = text.slice(0, ++typed);
+						note.scrollTop = note.scrollHeight;
+						if (typed < text.length) return;
+						clearInterval(typing);
+						item.classList.remove("typing");
+					}, 26);
+				}
+				note.scrollTop = note.scrollHeight;
+
+				undo = () => {
+					clearInterval(typing);
+					item.remove();
+					pin.remove();
+					draw();
+					notice.hidden = true;
+				};
+				notice.hidden = false;
+				clearTimeout(noticeTimer);
+				noticeTimer = window.setTimeout(() => (notice.hidden = true), 7000);
+			};
+
+			play.addEventListener("click", () => setPlaying(!playing));
+			rate.addEventListener("click", () => {
+				speed = RATES[(RATES.indexOf(speed) + 1) % RATES.length]!;
+				rate.textContent = `${speed}×`;
+				rate.setAttribute("aria-label", `Speed, ${speed}×`);
+			});
+			scrub.addEventListener("input", () => seek(Number(scrub.value)));
+			button.addEventListener("click", capture);
+			this.addEventListener("pointerdown", () => (touched = true), { capture: true });
+			this.addEventListener("keydown", () => (touched = true), { capture: true });
+			find("undo").addEventListener("click", () => undo());
+			this.addEventListener("click", (event) => {
+				const target = event.target as Element;
+				const to = target.closest<HTMLElement>("[data-seek]");
+				if (to) seek(Number(to.dataset.seek), true);
+				const by = target.closest<HTMLElement>("[data-skip]");
+				if (by) seek(at + Number(by.dataset.skip));
+			});
+			wave.addEventListener("pointerdown", (event) => {
+				const pin = (event.target as Element).closest<HTMLElement>("[data-pin]");
+				if (pin) return seek(Number(pin.dataset.pin), true);
+				const box = wave.getBoundingClientRect();
+				seek(start + ((event.clientX - box.left) / box.width) * (end - start), true);
+			});
+
+			draw();
+			// Plays once it is in sight, for readers who allow motion, until they take over.
+			new IntersectionObserver(
+				([entry], observer) => {
+					if (!entry!.isIntersecting) return;
+					observer.disconnect();
+					if (!still.matches) setPlaying(true);
+				},
+				{ threshold: 0.1 },
+			).observe(this);
+			new IntersectionObserver(([entry]) => (noteInSight = entry!.isIntersecting), {
+				threshold: 0.6,
+			}).observe(list);
+		}
+	}
+	customElements.define("pn-demo", Demo);
+</script>

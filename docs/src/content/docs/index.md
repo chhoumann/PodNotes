@@ -6,34 +6,29 @@ sidebar:
   label: Overview
 editUrl: false
 prev: false
-head:
-  - tag: title
-    content: PodNotes, a podcast player for Obsidian
 ---
 
-PodNotes plays podcasts beside your notes in Obsidian. Capture a timestamp that links back to the moment you heard it, and create a note for any episode.
-
-![An episode note in Obsidian with timestamp links captured from the episode in PodNotes](/screenshots/hero.webp)
-
-If you used PodNotes 2.21.1 or earlier, read [Update to 2.22.0](/upgrade/) before you update.
+PodNotes is a podcast player inside Obsidian. Play your shows, read along with the transcript, and save any moment to your notes with one press.
 
 ## What you can do
 
-- [Add and play podcasts](/podcasts/) from Apple Podcasts search or any RSS feed, with chapters, the feed's transcript, speed control, a queue, and playlists.
-- [Capture timestamps](/timestamps/) with one command. Select a timestamp later to play from that second.
-- [Create episode notes](/notes/) from a template with the show, date, description, and a link that resumes playback, then browse them as a table with Obsidian Bases.
-- [Use PodNotes on your phone](/mobile/) on iOS and Android. Download episodes for offline listening, or play your own audio and video files.
-- [Transcribe episodes](/transcripts/) with the transcript a podcast publishes, or with your own API key, and label who speaks.
-- [Automate with the API](/api/), the commands, and QuickAdd to capture and write notes your way.
+- [Add and play podcasts](/podcasts/) from Apple Podcasts search or any RSS feed, with chapters, speed control, a queue, and playlists.
+- [Capture timestamps](/timestamps/) with one command. Select a timestamp to play from that second.
+- [Create episode notes](/notes/) from a template with the show, date, artwork, and a link that resumes playback, then browse them as a table with Obsidian Bases.
+- [Read along with the transcript](/transcripts/) a podcast publishes, for free, and save it as a note.
+- [Transcribe the audio](/transcription-providers/) of other episodes with your own ElevenLabs, Deepgram, OpenRouter, or OpenAI key, or with an OpenAI-compatible server you run.
+- [Use PodNotes on your phone](/mobile/) on iOS and Android, and download episodes to listen offline.
+- [Play your own audio and video](/local_files/) from your vault, and take notes the same way.
+- [Automate](/api/) with commands, a JavaScript API, and [QuickAdd](/QuickAdd/).
 
 ## Start in three steps
 
-1. **Install PodNotes.** Find it under **Browse** in **Settings → Community plugins**, or open it in the [plugin directory](https://community.obsidian.md/plugins/podnotes), then select **Install** and **Enable**.
-2. **Add a podcast.** In the PodNotes view, search for a show or paste its RSS feed URL, then select the show.
-3. **Capture a moment.** On the show's page, select an episode to play it. In a note, run **PodNotes: Capture Timestamp**.
+1. **Install PodNotes.** In Obsidian, open **Settings → Community plugins**, select **Browse**, and search for PodNotes. Select **Install**, then **Enable**.
+2. **Add a podcast.** In the PodNotes view, type a show's name or paste its RSS feed URL, then select the show.
+3. **Capture a moment.** Select an episode to play it. In a note, run **PodNotes: Capture Timestamp**.
 
-[Getting started](/getting-started/) walks through each step. To install a beta version or install by hand, see [Other ways to install](/getting-started/#other-ways-to-install).
+[Getting started](/getting-started/) walks through each step.
 
 ## Free and open source
 
-PodNotes is MIT licensed, and your notes are Markdown files in your vault. [Read the FAQ](/faq/), [learn what syncs between devices](/sync/), [fix save problems](/save-problems/), or [report a problem on GitHub](https://github.com/chhoumann/PodNotes/issues).
+PodNotes is MIT licensed, and your notes are Markdown files in your vault. If you update from an older version, read [Upgrade PodNotes](/upgrade/). If something goes wrong, see the [FAQ](/faq/) or [report a problem on GitHub](https://github.com/chhoumann/PodNotes/issues).

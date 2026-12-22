@@ -1,0 +1,21 @@
+---
+// A screenshot in the demo's window: its tab, then the shot edge to edge.
+import Shot from "./Shot.astro";
+
+interface Props {
+	tab: string;
+	name: string;
+	alt: string;
+	phone?: string;
+}
+
+const { tab, ...shot } = Astro.props;
+---
+
+<div class="pn-frame">
+	<div class="pn-tabs" aria-hidden="true">
+		<span class="pn-dots"><i></i><i></i><i></i></span>
+		<span class="pn-tab">{tab}</span>
+	</div>
+	<Shot {...shot} />
+</div>

@@ -132,5 +132,27 @@
 		"enabling-it",
 		"speaker-label-format",
 		"cost"
-	]
+	],
+	"/upgrade/": [
+		"update-every-device-first",
+		"set-private-feed-addresses-on-your-other-devices",
+		"find-your-way-around-the-new-view",
+		"check-your-settings",
+		"check-your-notes-and-templates",
+		"check-your-backups",
+		"why-openai-transcription-changed",
+		"how-your-2240-settings-migrate",
+		"get-speaker-labels-and-timestamps-after-using-openai",
+		"devices-still-on-2240"
+	],
+	"/transcription-providers/": [
+		"set-up-elevenlabs",
+		"set-up-deepgram",
+		"set-up-openai",
+		"provider-comparison",
+		"provider-and-model-reference",
+		"openrouter-models",
+		"api-keys-across-devices-and-backups"
+	],
+	"/settings/": ["settings-that-moved-or-were-removed"]
 }

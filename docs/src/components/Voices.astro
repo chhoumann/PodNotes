@@ -1,0 +1,43 @@
+---
+// The landing page's picture of a transcription: one track per speaker, and under each
+// stretch of speech the text it becomes.
+import { noise } from "../noise.mjs";
+
+const TOTAL = 26;
+const turns = [
+	{ from: 0, to: 8, speaker: 1, text: "Why do so many writers say the sentence only came together once they stood up from the desk?" },
+	{ from: 8, to: 19, speaker: 2, text: "At a desk your eyes stay fixed on the page, and the argument narrows to whatever is already in front of you." },
+	{ from: 19, to: 26, speaker: 1, text: "And ten minutes into a walk, the knot comes undone on its own." },
+];
+const clock = (s: number) => `00:${String(s).padStart(2, "0")}`;
+const wave = (turn: number, count: number) =>
+	Array.from({ length: count }, (_, i) => {
+		const phase = (i + 0.5) / count;
+		const words = 0.55 + 0.45 * Math.abs(Math.sin(phase * count * 0.42 + turn * 2));
+		const envelope = Math.min(1, phase * 7 + 0.15) * Math.min(1, (1 - phase) * 6 + 0.1);
+		return Math.round(8 + 92 * envelope * words * (0.4 + 0.6 * noise(turn * 60 + i)));
+	});
+---
+
+<div class="pn-tracks">
+	<div class="pn-ruler" aria-hidden="true">
+		{Array.from({ length: TOTAL / 2 + 1 }, (_, i) => i * 2).map((s) => (
+			<i style={`left:${(s / TOTAL) * 100}%`}>{s % 4 === 0 && s < 25 && clock(s)}</i>
+		))}
+	</div>
+	<ol aria-label="An example: three stretches of speech, and the transcript they become">
+		{
+			turns.map(({ from, to, speaker, text }, turn) => (
+				<li class={`voice-${speaker}`} style={`--from:${from + 1};--to:${to + 1}`}>
+					<div class="pn-clip-wave" aria-hidden="true">
+						{wave(turn, (to - from) * 5).map((h) => <i style={`height:${h}%`} />)}
+					</div>
+					<div class="pn-said">
+						<p class="pn-voice-who">Speaker {speaker} <time>{clock(from)}</time></p>
+						<p>{text}</p>
+					</div>
+				</li>
+			))
+		}
+	</ol>
+</div>

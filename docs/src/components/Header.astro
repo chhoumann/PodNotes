@@ -1,0 +1,10 @@
+---
+// The shared theme's header, with a way into the docs on the home page, which shows no
+// sidebar. astro.config.mjs puts it in place of the theme's.
+import ThemeHeader from "../obsidian-guide-theme/components/Header.astro";
+
+const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
+---
+
+<ThemeHeader />
+{home && <a class="pn-docs-link print:hidden" href="/getting-started/">Docs</a>}

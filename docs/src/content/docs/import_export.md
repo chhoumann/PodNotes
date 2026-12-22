@@ -13,7 +13,9 @@ All of these controls are in **Settings → PodNotes**. **Import OPML** is als
 2. In **Settings → PodNotes**, under **Library**, select **Import** next to **Import OPML**.
 3. Select the `.opml` file.
 
-PodNotes fetches each feed and adds it to your podcasts. A notice counts the podcasts while it works, then reports how many it saved and skipped. A second notice says how many feeds failed to load. It skips podcasts you already have, matched by feed address or by title. A private podcast whose address is not on this device gets it back from a private feed in the file with the same title, unless it came from a 2.21.1 settings file without its reference. Such a podcast needs **Set feed address**.
+PodNotes fetches each feed and adds the show. Notices count along, then say how many it saved, skipped, or could not load. It skips shows you already have.
+
+If a private show is missing its address on this device, the import can fill it in from a feed in the file with the same title. After a settings file from 2.21.1, use **Set feed address** instead.
 
 ## Export podcasts to OPML
 
@@ -26,7 +28,14 @@ The OPML file contains the real feed addresses, private ones included, and a not
 
 ## Back up or move your settings
 
-A settings file copies your PodNotes setup to another vault, or keeps a backup of it. It holds your preferences, your templates and paths, your saved podcasts, your queue, favorites, and playlists, and your playback progress and played status. It leaves out downloads, local files, and the current episode. It holds your API keys only if you turn on **Include API keys**. It never holds the private feed addresses that PodNotes [recognizes](/private-feeds/#which-addresses-podnotes-keeps-private). It also replaces copies of them quoted in an episode's text, in the spellings that [Private feeds in notes and links](/private-feeds/#private-feeds-in-notes-and-links) lists.
+A settings file copies your PodNotes setup to another vault, or keeps a backup of it.
+
+| In the file | Not in the file |
+| --- | --- |
+| Preferences, templates, and paths | Downloads and local files |
+| Podcasts, queue, favorites, and playlists | The current episode |
+| Playback progress and played status | Private feed addresses that PodNotes [recognizes](/private-feeds/#which-addresses-podnotes-keeps-private) |
+| API keys, if you turn on **Include API keys** | |
 
 ### Export your settings
 
@@ -58,4 +67,4 @@ With **Include API keys** on, the file contains your ElevenLabs, Deepgram, OpenR
 - If a selected key is missing on this device, the export stops with a notice. Select or create the key under **Transcripts**, then export again.
 - An import saves the file's keys, including plain-text keys from older files, to secret storage on this device only. It never overwrites an existing secret, and an import without keys keeps the keys you selected.
 
-See [API keys across devices and backups](/transcription-providers/#api-keys-across-devices-and-backups) and [API keys and private feeds on each device](/sync/#api-keys-and-private-feeds-on-each-device).
+See [API keys across devices and backups](/transcription-reference/#api-keys-across-devices-and-backups) and [API keys and private feeds on each device](/sync/#api-keys-and-private-feeds-on-each-device).

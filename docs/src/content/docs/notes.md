@@ -82,7 +82,7 @@ rating:
 
 {{episodelink:Resume in PodNotes}}
 
-> [!summary]- Episode description
+> [!quote]- Episode description
 {{description:> }}
 
 ## Notes
