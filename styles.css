@@ -62,3 +62,31 @@
 .pn-download-error {
 	font-style: italic;
 }
+
+/* An episode's description. A phone cuts a modal's title to one line, and lays its body
+   out as a column, where the margins between paragraphs would add up. */
+.modal.pn-description .modal-title {
+	overflow-wrap: anywhere;
+	white-space: normal;
+}
+
+/* The title ends before the close button. A phone's title is narrower already. */
+body:not(.is-phone) .modal.pn-description .modal-title {
+	padding-inline-end: var(--size-4-12);
+}
+
+.modal.pn-description .modal-content {
+	--heading-spacing: var(--p-spacing);
+	display: block;
+	overflow-wrap: anywhere;
+	user-select: text;
+}
+
+.modal.pn-description .modal-content.is-plain {
+	white-space: pre-line;
+}
+
+/* A heading in the notes is not larger than the modal's title. */
+.modal.pn-description .modal-content :is(h1, h2, h3, h4, h5, h6) {
+	font-size: inherit;
+}

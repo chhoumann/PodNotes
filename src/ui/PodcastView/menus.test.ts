@@ -102,6 +102,52 @@ describe("an episode's menu", () => {
 		]);
 	});
 
+	test.each([
+		["Create note", false, "list"],
+		["Open note", true, "list"],
+		["Create note", false, "player"],
+	] as const)("offers its description before %s", (note, hasNote, place) => {
+		services.hasNote.mockReturnValue(hasNote);
+		const described = { ...episode, description: "<p>Notes</p>" };
+
+		const entries = titles(menu(described, { place }));
+
+		expect(entries.slice(entries.indexOf("---"), entries.indexOf("Download"))).toEqual([
+			"---",
+			"Show description",
+			note,
+		]);
+	});
+
+	test("Show description opens the description, leaves playback alone and has an icon of its own", () => {
+		services.player.play({
+			...episode,
+			title: "Playing",
+			streamUrl: "https://media.test/p.mp3",
+		});
+		const before = get(services.player.state);
+		const entries = menu({ ...episode, description: "<p>What it is about</p>" });
+
+		const { icon } = choose(entries, "Show description");
+
+		onTestFinished(() => document.querySelector(".pn-description")?.parentElement?.remove());
+		expect(screen.getByText("What it is about")).toBeInTheDocument();
+		expect(get(services.player.state)).toEqual(before);
+		expect(services.navigation.current.expanded).toBe(false);
+		expect(
+			entries.filter((entry) => entry !== "separator" && entry.icon === icon),
+		).toHaveLength(1);
+	});
+
+	test.each(["<p></p>", " \n ", '<img src="https://t.test/p.gif">'])(
+		"offers no description when nothing of %j is left to read",
+		(html) => {
+			expect(titles(menu({ ...episode, description: html, content: html }))).toEqual(
+				titles(menu()),
+			);
+		},
+	);
+
 	test("offers to undo each state the episode is in", () => {
 		services.player.play(episode);
 		queue.add(episode);

@@ -89,6 +89,7 @@ To open an episode's menu, right-click the episode, or select the three-dot butt
 | --- | --- |
 | **Play** or **Open player** | Plays the episode and opens the full player. For the loaded episode, only opens the full player. |
 | **Add to queue** or **Remove from queue** | Adds the episode to the end of the queue, or removes it. |
+| **Show description** | Opens the episode's description from its feed, without its images. It is missing when the description has no text. |
 | **Create note** or **Open note** | Creates or opens the episode note. See [Create episode notes](/notes/). |
 | **Download**, **Remove download**, or **Remove from Local files** | Downloads the episode. **Remove download** moves the downloaded file to the trash, and **Remove from Local files** removes your own file from **Local files** and keeps the file. See [Downloads and local files](/local_files/). |
 | **Add to Favorites** or **Remove from Favorites** | Adds the episode to **Favorites**, or removes it. |

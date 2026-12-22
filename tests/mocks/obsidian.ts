@@ -252,6 +252,14 @@ export class MarkdownView {
 	}
 }
 
+/**
+ * Test only: parses and removes nothing, though Obsidian's removes scripts and handlers. It
+ * keeps images, iframes, inline styles and links of any scheme, so a caller removes those.
+ */
+export function sanitizeHTMLToDom(html: string): DocumentFragment {
+	return document.createRange().createContextualFragment(html);
+}
+
 export class Modal {
 	app: App;
 	containerEl: HTMLElement;

@@ -1,0 +1,207 @@
+// @vitest-environment jsdom
+import { screen } from "@testing-library/svelte";
+import { App } from "obsidian";
+import { afterEach, describe, expect, test } from "vitest";
+import type { Device } from "src/services/privateFeeds";
+import type { Episode } from "src/types/Episode";
+import { NO_DEVICE } from "../../tests/mocks/services";
+import { episodeDescription, showDescription } from "./episodeDescription";
+
+const episode: Episode = {
+	title: "Episode",
+	streamUrl: "https://media.test/a.mp3",
+	url: "https://show.test/a",
+	description: "",
+	content: "",
+	podcastName: "Podcast",
+	feedUrl: "https://show.test/feed.xml",
+};
+
+/** The cleaned notes as HTML, or undefined when the episode has none to show. */
+function notes(fields: Partial<Episode>, device: Device = NO_DEVICE): string | undefined {
+	const fragment = episodeDescription({ ...episode, ...fields }, device);
+	if (!fragment) return undefined;
+	const holder = document.createElement("div");
+	holder.append(fragment);
+	return holder.innerHTML;
+}
+
+describe("the notes shown", () => {
+	test("are the full content, not the summary", () => {
+		expect(notes({ content: "<p>Full</p>", description: "<p>Summary</p>" })).toBe(
+			"<p>Full</p>",
+		);
+	});
+
+	test.each([
+		["missing", undefined as unknown as string],
+		["empty", ""],
+		["an image alone", '<p><img src="https://t.test/cover.png" alt="Cover"></p>'],
+	])("are the description when the content is %s", (_name, content) => {
+		expect(notes({ content, description: "<p>Summary</p>" })).toBe("<p>Summary</p>");
+	});
+
+	test.each([
+		["no HTML", ""],
+		["whitespace", " \n\t "],
+		["an empty paragraph", "<p></p>"],
+		["non-breaking spaces and breaks", "<p>&nbsp;</p><br><hr>"],
+		["a tracking pixel", '<img src="https://t.test/p.gif" width="1" height="1">'],
+		["an image with alternative text", '<img src="https://t.test/a.png" alt="Cover art">'],
+		["a linked image", '<a href="https://show.test"><img src="https://t.test/a.png"></a>'],
+		["a script and a style", "<script>alert(1)</script><style>p { color: red }</style>"],
+	])("are none for %s", (_name, html) => {
+		expect(notes({ content: html, description: html })).toBeUndefined();
+	});
+});
+
+describe("media and markup", () => {
+	test.each([
+		"<img src='https://t.test/a.png' alt='Cover'>",
+		"<picture><source srcset='https://t.test/a.webp'><img src='https://t.test/a.png'></picture>",
+		"<iframe src='https://t.test/embed'>Player</iframe>",
+		"<video src='https://t.test/a.mp4'>Video</video>",
+		"<audio src='https://t.test/a.mp3'>Audio</audio>",
+		"<svg><image href='https://t.test/a.png'/><text>Vector</text></svg>",
+		"<object data='https://t.test/a.swf'>Object</object>",
+		"<embed src='https://t.test/a.swf'>",
+		"<link rel='stylesheet' href='https://t.test/a.css'>",
+		"<style>p { background: url(https://t.test/a.png) }</style>",
+		"<script>alert(1)</script>",
+		"<input type='image' src='https://t.test/a.png'>",
+		"<button>Subscribe</button>",
+	])("removes %s with what it holds", (html) => {
+		expect(notes({ content: `<p>Before ${html}after</p>` })).toBe("<p>Before after</p>");
+	});
+
+	test("removes the paragraph an image leaves empty, and no other", () => {
+		expect(
+			notes({
+				content: '<p><img src="https://t.test/a.png"></p><p>Text</p><p></p><p>End</p>',
+			}),
+		).toBe("<p>Text</p><p></p><p>End</p>");
+	});
+
+	test("removes every attribute but a safe link's address", () => {
+		expect(
+			notes({
+				content:
+					'<div style="color: #000; background: url(https://t.test/p.gif)" class="internal-link" id="app" background="https://t.test/p.gif" onclick="alert(1)" aria-label="Tip"><font color="black">Text</font> <a href="https://show.test/a?b=1#c" class="internal-link" data-href="Note" style="color: #000" ping="https://t.test">link</a></div>',
+			}),
+		).toBe(
+			'<div><font>Text</font> <a href="https://show.test/a?b=1#c" target="_blank" rel="noopener noreferrer">link</a></div>',
+		);
+	});
+});
+
+describe("links", () => {
+	test.each([
+		"http://show.test/a",
+		"https://show.test/a",
+		"HTTPS://show.test/a",
+		"mailto:a@b.test",
+	])("keeps %s, opened outside the note", (href) => {
+		expect(notes({ content: `<a href="${href}">site</a>` })).toBe(
+			`<a href="${href}" target="_blank" rel="noopener noreferrer">site</a>`,
+		);
+	});
+
+	test.each([
+		"obsidian://open?vault=dev",
+		"javascript:alert(1)",
+		" java&#10;script:alert(1)",
+		"data:text/html,hi",
+		"file:///etc/passwd",
+		"app://obsidian.md/index.html",
+		"//show.test/a",
+		"/a",
+		"#top",
+		"",
+	])("turns a link to %s into its text", (href) => {
+		expect(notes({ content: `<p>Go <a href="${href}"><b>there</b></a> now</p>` })).toBe(
+			"<p>Go <b>there</b> now</p>",
+		);
+	});
+
+	test("leaves no address on an element that is not a link", () => {
+		expect(notes({ content: '<map>Map<area href="javascript:alert(1)"></map>' })).not.toContain(
+			"javascript",
+		);
+	});
+});
+
+describe("a private feed's address", () => {
+	const address = "https://priv3.supercast.com/feeds/s3cret";
+	const device: Device = {
+		...NO_DEVICE,
+		privateAddresses: new Map([[address, "podnotes-private-feed:Paid"]]),
+	};
+	const encoded = address.replaceAll(":", "&#58;").replaceAll("/", "&#x2F;");
+
+	test.each([
+		["plain", address],
+		["entity-encoded", encoded],
+		["twice-encoded", encoded.replaceAll("&", "&amp;")],
+	])("written %s, is redacted from text", (_name, spelled) => {
+		expect(notes({ content: `<p>Your feed: ${spelled}. Enjoy</p>` }, device)).toBe(
+			"<p>Your feed: podnotes-private-feed:Paid. Enjoy</p>",
+		);
+	});
+
+	test.each([
+		["plain", address],
+		["entity-encoded", encoded],
+	])("written %s, is no link", (_name, spelled) => {
+		expect(notes({ content: `<p><a href="${spelled}">Your feed</a></p>` }, device)).toBe(
+			"<p>Your feed</p>",
+		);
+	});
+
+	test("is redacted when only the episode names it", () => {
+		const feedUrl = "https://show.test/feed.xml?auth=s3cret";
+		expect(notes({ feedUrl, content: `<p>Feed ${feedUrl}</p>` })).not.toContain("s3cret");
+	});
+});
+
+describe("the modal", () => {
+	afterEach(() => document.body.replaceChildren());
+
+	function show(fields: Partial<Episode>): HTMLElement {
+		showDescription(new App(), { ...episode, ...fields }, NO_DEVICE);
+		return document.querySelector(".pn-description .markdown-rendered")!;
+	}
+
+	test("shows the notes under the episode's title, on a body the keyboard can scroll", () => {
+		const body = show({ title: "Episode <b>1</b>", content: "<p>Notes</p>" });
+
+		expect(screen.getByText("Episode <b>1</b>")).toBeInTheDocument();
+		expect(body.innerHTML).toBe("<p>Notes</p>");
+		expect(body.tabIndex).toBe(0);
+	});
+
+	test("keeps the line breaks of plain text, with its entities decoded", () => {
+		const body = show({ description: "Rock &amp; roll\n\n1. Intro\n2. Outro\n" });
+
+		expect(body).toHaveClass("is-plain");
+		expect(body.textContent).toBe("Rock & roll\n\n1. Intro\n2. Outro");
+	});
+
+	test("keeps the line breaks of text whose only HTML is inline", () => {
+		expect(show({ description: 'One\nTwo <a href="https://a.test">a</a>' })).toHaveClass(
+			"is-plain",
+		);
+	});
+
+	test.each(["<p>One\nline</p>", "One\nline<br>Two", "<ul>\n<li>One</li>\n</ul>"])(
+		"leaves the source's line breaks out of %j",
+		(content) => {
+			expect(show({ content })).not.toHaveClass("is-plain");
+		},
+	);
+
+	test("does not open without notes", () => {
+		showDescription(new App(), { ...episode, content: "<p></p>" }, NO_DEVICE);
+
+		expect(document.body).toBeEmptyDOMElement();
+	});
+});

@@ -223,6 +223,31 @@ describe("the player's stage", () => {
 	});
 });
 
+describe("the artwork as a button", () => {
+	test.each(["", "is-tablet", "is-phone"])("looks as it does without one (%s)", (device) => {
+		const obsidian =
+			"button { display: inline-flex; height: 30px; padding: 4px 12px; white-space: nowrap; } .is-tablet button:not(.clickable-icon) { padding: 4px 20px; }";
+		const css = THEME + obsidian + componentCss(["PodcastView", "Player", "Cover"]);
+		const cover = (id: string) => `<span id="${id}" class="pn-cover is-text pn-Cover"></span>`;
+		styled(
+			css,
+			`<div class="${device}"><div class="podcast-view pn-PodcastView"><section class="pn-player pn-Player"><div class="pn-stage">${cover("plain")}<button class="pn-bare pn-art">${cover("pressed")}</button></div></section></div></div>`,
+			"#plain",
+		);
+		const look = (id: string) => {
+			const { width, borderRadius, boxShadow, whiteSpace } = getComputedStyle(
+				document.getElementById(id)!,
+			);
+			return { width, borderRadius, boxShadow, whiteSpace };
+		};
+		const { padding, height } = getComputedStyle(document.querySelector(".pn-art")!);
+
+		expect(look("pressed")).toEqual(look("plain"));
+		expect(look("pressed").boxShadow).toBe(theme["--shadow-s"]);
+		expect({ padding, height }).toEqual({ padding: "0px", height: "auto" });
+	});
+});
+
 describe("a disabled control", () => {
 	test("shows at Obsidian's 0.4 for a disabled icon, dimmed once, hovered or not; the scrubber at its own 0.5", () => {
 		const obsidian = 'button[disabled], button[aria-disabled="true"] { opacity: 0.7; }';

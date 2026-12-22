@@ -150,6 +150,7 @@ export const ui = {
 		name: `menu item ${title}`,
 		elements: `[...document.querySelectorAll(".menu .menu-item")].filter((el) => el.querySelector(".menu-item-title")?.textContent.trim() === ${jsLiteral(title)})`,
 	}),
+	description: byCss("episode description", ".modal.pn-description"),
 	fileExplorerItem: (filePath: string) =>
 		byAttribute(`file explorer item ${filePath}`, ".nav-file-title", "data-path", filePath),
 	leftDrawerToggle: byCss("left sidebar toggle", ".sidebar-toggle-button.mod-left"),

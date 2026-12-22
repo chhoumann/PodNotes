@@ -17,6 +17,7 @@ import type { PodcastSegmentTimes } from "./utility/podcastSegment";
 import type { Chapter } from "./types/Chapter";
 import { normalizeChapters } from "./utility/normalizeChapters";
 import { isFetchableUrl } from "./utility/assertFetchableUrl";
+import { parseFeedHtml } from "./utility/feedHtml";
 import {
 	type Device,
 	vaultSafeLinkTarget,
@@ -295,26 +296,14 @@ function neutralizeMarkdownEmbeds(markdown: string): string {
  * notes.
  */
 function feedHtmlToMarkdown(html: string, source: object, device: Device): string {
-	const document = new DOMParser().parseFromString(html, "text/html");
-	for (const element of document.querySelectorAll(
+	const body = parseFeedHtml(html, source, device);
+	for (const element of body.querySelectorAll(
 		"img, audio, video, source, iframe, object, embed, link",
 	)) {
 		const alt = element.tagName === "IMG" ? (element.getAttribute("alt") ?? "").trim() : "";
-		element.replaceWith(document.createTextNode(alt));
+		element.replaceWith(alt);
 	}
-	// Entities can spell out a private feed address, so redact the decoded text.
-	const nodes = [document.body, ...document.body.querySelectorAll("*")].flatMap((element) => [
-		...element.attributes,
-		...element.childNodes,
-	]);
-	const [, values] = withoutPrivateFeedAddresses(
-		[source, nodes.map((node) => node.nodeValue)],
-		device,
-	);
-	nodes.forEach((node, index) => (node.nodeValue = values[index]));
-	return neutralizeMarkdownEmbeds(
-		neutralizeExecutableCodeBlocks(htmlToMarkdown(document.body.innerHTML)),
-	);
+	return neutralizeMarkdownEmbeds(neutralizeExecutableCodeBlocks(htmlToMarkdown(body.innerHTML)));
 }
 
 function joinLines(lines: string[], prependToLines?: string): string {
