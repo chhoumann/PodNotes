@@ -1,0 +1,15 @@
+---
+// A screenshot from public/screenshots with its dark twin and phone crop, for
+// pages that are not Markdown.
+import { media } from "../media.mjs";
+
+interface Props {
+	name: string;
+	alt: string;
+}
+
+const { name, alt } = Astro.props;
+const html = await media(`/screenshots/${name}.webp`, alt);
+---
+
+<Fragment set:html={html} />

@@ -1,0 +1,94 @@
+/* PodNotes' own colors and headings, on top of the shared obsidian.guide tokens:
+ * terracotta on parchment by day, on espresso by night. The hero keeps one deep
+ * terracotta in both themes. */
+@import "@fontsource-variable/bricolage-grotesque/opsz.css";
+
+html:root,
+html:root[data-theme="dark"] {
+	--og-canvas: #15100d;
+	--og-chrome: rgb(21 16 13 / 0.82);
+	--og-sidebar: #181210;
+	--og-surface: #1c1612;
+	--og-raised: #241c17;
+	--og-well: #241c17;
+	--og-well-strong: #2e241e;
+
+	--og-ink: #f8f1e9;
+	--og-ink-body: #d8ccc1;
+	--og-ink-2: #a99a8e;
+	--og-ink-3: #8d7f74;
+
+	--og-line: rgb(255 232 212 / 0.09);
+	--og-line-strong: rgb(255 232 212 / 0.16);
+
+	--og-accent: #f08a62;
+	--og-accent-strong: #ffb294;
+	--og-accent-soft: rgb(240 138 98 / 0.12);
+	--og-accent-line: rgb(240 138 98 / 0.42);
+
+	--og-success: #6fd09a;
+	--og-caution: #e5b455;
+	--og-danger: #f58a84;
+	--og-backdrop: rgb(12 8 6 / 0.66);
+
+	--pn-hero: #6d2811;
+	--pn-hero-far: #7a3017;
+	--pn-hero-mid: #8c3a1d;
+	--pn-hero-ink: #fff3e8;
+	--pn-hero-ink-2: #f7cfb8;
+	--pn-wave: #c26640;
+	--pn-wave-on: #ffd9c0;
+}
+
+html:root[data-theme="light"] {
+	--og-canvas: #fbf8f3;
+	--og-chrome: rgb(251 248 243 / 0.84);
+	--og-sidebar: #f8f3ec;
+	--og-surface: #fffdfa;
+	--og-raised: #fffdfa;
+	--og-well: #f3ece2;
+	--og-well-strong: #eae0d3;
+
+	--og-ink: #221712;
+	--og-ink-body: #42342c;
+	--og-ink-2: #6b594e;
+	--og-ink-3: #826f63;
+
+	--og-line: rgb(64 36 20 / 0.11);
+	--og-line-strong: rgb(64 36 20 / 0.19);
+
+	--og-accent: #b03f1a;
+	--og-accent-strong: #8f3012;
+	--og-accent-soft: rgb(176 63 26 / 0.08);
+	--og-accent-line: rgb(176 63 26 / 0.36);
+
+	--og-success: #16764a;
+	--og-caution: #8f5c06;
+	--og-danger: #b52f35;
+	--og-backdrop: rgb(48 28 18 / 0.24);
+
+	--pn-hero: #b04320;
+	--pn-hero-far: #b94c28;
+	--pn-hero-mid: #c55a34;
+	--pn-hero-ink: #ffffff;
+	--pn-hero-ink-2: #ffe6d8;
+	--pn-wave: #e88f69;
+	--pn-wave-on: #fff3e8;
+}
+
+:root {
+	--pn-font-display: "Bricolage Grotesque Variable", var(--og-font-sans);
+}
+
+.og-title-row h1,
+.sl-markdown-content :is(h2, h3) {
+	font-family: var(--pn-font-display);
+}
+.sl-markdown-content h2:not(:where(.not-content *)) {
+	font-size: 1.625rem;
+	font-weight: 640;
+}
+.sl-markdown-content h3:not(:where(.not-content *)) {
+	font-size: 1.1875rem;
+	font-weight: 640;
+}

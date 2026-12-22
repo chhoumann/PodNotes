@@ -1,0 +1,228 @@
+---
+// The home page. content/docs/index.md holds the same facts as text, for
+// /index.md, llms.txt, and search's page list.
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import Demo from "../components/Demo.astro";
+import Shot from "../components/Shot.astro";
+import "../styles/landing.css";
+
+const INSTALL = "obsidian://show-plugin?id=podnotes";
+
+/** From src/services/transcription/providers in the plugin, in the order its settings list them. */
+const providers: { name: string; models: string[]; times: boolean; speakers: boolean }[] = [
+	{ name: "ElevenLabs", models: ["Scribe v3"], times: true, speakers: true },
+	{ name: "Deepgram", models: ["Nova-3"], times: true, speakers: true },
+	{
+		name: "OpenRouter",
+		models: ["Grok STT 2.0", "ElevenLabs Scribe v3", "MAI-Transcribe 2.5"],
+		times: true,
+		speakers: true,
+	},
+	{ name: "OpenRouter", models: ["Voxtral Mini Transcribe 3", "Qwen3 ASR 1.7B"], times: true, speakers: false },
+	{ name: "OpenAI", models: ["GPT Transcribe"], times: false, speakers: false },
+	{ name: "Your own server", models: ["Any OpenAI-compatible model, such as Whisper"], times: true, speakers: false },
+];
+
+const phones = [
+	{
+		name: "phone-player",
+		alt: "The full player on a phone, with artwork, chapters, and the Timestamp button",
+		text: "Play from Obsidian's right sidebar.",
+	},
+	{
+		name: "phone-note",
+		alt: "An episode note on a phone, with a clock button in the editor toolbar that captures a timestamp",
+		text: "Capture with the clock in the editor toolbar.",
+	},
+	{
+		name: "phone-transcript",
+		alt: "The transcript panel on a phone, with the line being spoken highlighted",
+		text: "Follow the transcript line by line.",
+	},
+];
+---
+
+<StarlightPage
+	frontmatter={{
+		title: "PodNotes, a podcast player for Obsidian",
+		description:
+			"A podcast player for Obsidian that plays beside your notes, captures timestamp links, and creates a note for every episode.",
+		slug: "index",
+		template: "splash",
+		prev: false,
+		next: false,
+		editUrl: false,
+		hero: {
+			title: "Podcasts, with<br> your notes open",
+			tagline:
+				"PodNotes plays podcasts in Obsidian, beside whatever you are writing. One command links your note to the moment you just heard, so you can hear it again next month.",
+			actions: [
+				{ text: "Add to Obsidian", link: INSTALL, variant: "primary" },
+				{ text: "Get started", link: "/getting-started/", variant: "secondary" },
+			],
+		},
+		head: [{ tag: "title", content: "PodNotes, a podcast player for Obsidian" }],
+	}}
+>
+	<div class="pn-landing not-content">
+		<span id="podnotes"></span><span id="demo"></span>
+		<Demo />
+
+		<section class="pn-row" id="features">
+			<span id="transcripts-with-speaker-labels"></span>
+			<div class="pn-copy">
+				<h2>Read along while you listen</h2>
+				<p>
+					When a podcast publishes a transcript, PodNotes shows it beside the player and follows
+					along. Select a line to jump to it, search for the part you half remember, or save the
+					whole thing as a note.
+				</p>
+				<p class="pn-more"><a href="/transcripts/">How transcripts work</a></p>
+			</div>
+			<div class="pn-pic">
+				<Shot
+					name="transcript"
+					alt="The full player with the feed's transcript beside it: speaker names, times, and the current line highlighted"
+				/>
+			</div>
+		</section>
+
+		<section class="pn-providers">
+			<div class="pn-copy">
+				<h2>Transcribe the rest with your own key</h2>
+				<p>
+					Many shows publish no transcript. For those, PodNotes sends the audio to the service you
+					pick, or to a server you run. You pay that service, and PodNotes charges nothing.
+				</p>
+				<p class="pn-more"><a href="/transcription-providers/">Compare the providers</a></p>
+			</div>
+			<table>
+				<thead>
+					<tr><th scope="col">Service</th><th scope="col">Models</th><th scope="col">Times</th><th scope="col">Speakers</th></tr>
+				</thead>
+				<tbody>
+					{
+						providers.map(({ name, models, times, speakers }) => (
+							<tr>
+								<th scope="row">{name}</th>
+								<td>{models.map((model) => <span>{model}</span>)}</td>
+								<td data-label="Times" class:list={{ no: !times }}>{times ? "Yes" : "No"}</td>
+								<td data-label="Speakers" class:list={{ no: !speakers }}>{speakers ? "Yes" : "No"}</td>
+							</tr>
+						))
+					}
+				</tbody>
+			</table>
+		</section>
+
+		<section class="pn-wide" id="episode-notes">
+			<span id="timestamps"></span><span id="browse-your-library-with-bases"></span>
+			<h2>Every episode gets a page</h2>
+			<div class="pn-copy">
+				<p>
+					<strong>Create note</strong> fills in the show, the date, the artwork, and a link that
+					picks up where you stopped. Change the template until it looks like the rest of your
+					vault. Then open the lot as a table with Obsidian Bases.
+				</p>
+				<p class="pn-more"><a href="/notes/">Create episode notes</a></p>
+			</div>
+			<div class="pn-pic">
+				<div class="pn-main">
+					<Shot
+						name="hero"
+						alt="Obsidian with an episode note in the middle, its timestamps and links, and PodNotes playing the episode in the right sidebar"
+					/>
+				</div>
+				<div class="pn-over"><Shot name="bases" alt="A Bases table of five episode notes, grouped by status" /></div>
+			</div>
+		</section>
+
+		<section class="pn-phones" id="screenshots">
+			<div class="pn-copy">
+				<h2>The same notes on your phone</h2>
+				<p>
+					PodNotes runs on iOS and Android. Download an episode before you leave, and capture on the
+					walk. If your vault syncs, your notes and your place in the episode are on your desk when
+					you get back.
+				</p>
+				<p class="pn-more"><a href="/mobile/">Use PodNotes on your phone</a></p>
+			</div>
+			<div class="pn-handsets">
+				{
+					phones.map(({ name, alt, text }) => (
+						<figure>
+							<div class="pn-handset"><Shot name={name} alt={alt} /></div>
+							<figcaption>{text}</figcaption>
+						</figure>
+					))
+				}
+			</div>
+		</section>
+
+		<section class="pn-row" id="player">
+			<span id="podcast-search"></span><span id="podcast-grid"></span><span id="episode-list"></span>
+			<div class="pn-copy">
+				<h2>Still a proper podcast app</h2>
+				<dl>
+					<div>
+						<dt><a href="/podcasts/">Any show with a feed</a></dt>
+						<dd>Search Apple Podcasts by name, paste an RSS address, or import OPML from your old app.</dd>
+					</div>
+					<div>
+						<dt><a href="/private-feeds/">Private feeds</a></dt>
+						<dd>Paid shows from hosts such as Supercast work, and the address stays out of your synced vault.</dd>
+					</div>
+					<div>
+						<dt><a href="/playlists/">A queue and playlists</a></dt>
+						<dd>Drag to reorder. When one episode ends, the next begins.</dd>
+					</div>
+					<div>
+						<dt><a href="/local_files/">Your own recordings</a></dt>
+						<dd>Play lectures, interviews, and video from your vault, and take notes the same way.</dd>
+					</div>
+					<div>
+						<dt><a href="/api/">Room to tinker</a></dt>
+						<dd>Commands, a JavaScript API, and QuickAdd let you build your own capture.</dd>
+					</div>
+				</dl>
+			</div>
+			<div class="pn-pic pn-pair">
+				<Shot
+					name="podcast-grid"
+					alt="The Library, with Latest episodes, Queue, Playlists, Local files, and Played above a grid of podcast covers"
+				/>
+				<Shot
+					name="queue"
+					alt="The Queue page with three episodes, each with a grip to drag it and a cross to remove it"
+				/>
+			</div>
+		</section>
+
+		<section class="pn-start" id="installation">
+			<span id="installation-with-brat"></span><span id="manual-installation"></span>
+			<h2>Listening in three steps</h2>
+			<ol>
+				<li>
+					<strong>Install PodNotes</strong>
+					Find it in Obsidian under <em>Settings → Community plugins → Browse</em>.
+				</li>
+				<li>
+					<strong>Add a show</strong>
+					Type its name in the PodNotes view, and select it.
+				</li>
+				<li>
+					<strong>Capture a moment</strong>
+					Play an episode, then run <em>PodNotes: Capture Timestamp</em> in any note.
+				</li>
+			</ol>
+			<p class="pn-actions">
+				<a class="pn-button" href={INSTALL}>Add to Obsidian</a>
+				<a href="/getting-started/">Read the five-minute guide</a>
+			</p>
+			<p class="pn-fine">
+				Free and MIT licensed. Your notes are Markdown files in your own vault. Coming from an older
+				version? <a href="/upgrade/">Read the upgrade notes</a>.
+			</p>
+		</section>
+	</div>
+</StarlightPage>

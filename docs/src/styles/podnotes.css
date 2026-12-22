@@ -17,6 +17,33 @@
 	max-width: min(100%, 21rem);
 }
 
+/* A whole phone screen sits in a plain dark handset. */
+.sl-markdown-content .pn-shot.phone {
+	max-width: min(100%, 17.5rem);
+	padding: 0.4375rem;
+	border: 0;
+	border-radius: 2.25rem;
+	background: #1c110c;
+	box-shadow: 0 0 0 1px var(--og-line-strong);
+}
+
+/* Two screenshots in one paragraph sit side by side. Each has a light and a dark twin. */
+.sl-markdown-content p:has(picture:nth-of-type(3)) {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: clamp(0.75rem, 3vw, 2rem);
+	justify-items: center;
+}
+.sl-markdown-content p > picture {
+	margin-top: 0;
+}
+@media (max-width: 40rem) {
+	.sl-markdown-content p:has(picture:nth-of-type(3)) .pn-shot.phone {
+		padding: 0.25rem;
+		border-radius: 1.375rem;
+	}
+}
+
 /* Tables with three or more columns (labeled by src/podnotes-markdown.mjs)
  * become one stacked entry per row on phones, so no column hides off the edge.
  * The doubled class outranks the theme's scrolling-table rules. */

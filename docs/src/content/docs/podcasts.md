@@ -61,7 +61,9 @@ Other pages list episodes from all your podcasts:
 
 When PodNotes cannot fetch a podcast's feed, the podcast's page shows **Feed didn't load** with the feed's host name, or **Private feed** for a private feed, and a **Retry** button. In the Library, the podcast's artwork gets a warning badge.
 
-PodNotes then lists the episodes from the last copy of the feed on this device, however old the copy is. PodNotes keeps a copy of each feed on this device, with its 75 newest episodes, and fetches the feed again when the copy is more than six hours old. With many podcasts, PodNotes keeps copies only of the feeds it fetched most recently. **Refresh episodes** and **Refresh all feeds** fetch at once. Without a copy, the page lists the podcast's downloaded episodes, and with none it shows **No episodes**.
+PodNotes then lists the episodes from its last copy of the feed, however old. Without a copy, the page lists the episodes you downloaded.
+
+PodNotes keeps the 75 newest episodes of each feed on this device, and fetches a feed again after six hours. **Refresh episodes** and **Refresh all feeds** fetch at once. With many podcasts, it keeps copies only of the feeds it fetched most recently.
 
 Offline, PodNotes fetches nothing. The view shows **Offline** at the top, lists the episodes from each copy, and turns off the refresh buttons. When the device is online again, PodNotes fetches the feeds that have no copy or an old one. [Listen offline](/local_files/#listen-offline) shows what plays offline.
 

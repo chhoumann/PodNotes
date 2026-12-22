@@ -1,99 +1,115 @@
 ---
 title: Settings
 slug: settings
-description: Every PodNotes setting, in the order the settings tab shows it, with its default and what it does.
+description: A tour of PodNotes' settings with a picture of each section, what each setting does, and its default.
 ---
 
-Look up any PodNotes setting, its default, and what it does. The settings live in **Settings → PodNotes**, and the sections below follow the tab from top to bottom. In the PodNotes view, **Settings** in the list on the left, or the **PodNotes settings** gear in a narrow view, opens the same tab.
+PodNotes works without touching a setting. When you want to change something, open **Settings → PodNotes**. This page follows that screen from top to bottom, and every picture shows a new install's defaults.
 
-To find a setting, type its name in the search field at the top of Obsidian's settings window. Each PodNotes setting is its own result. Searching for `headset`, `lock screen`, or `media keys` finds **Previous track** and **Next track**.
+![Obsidian's settings window on the PodNotes tab, with the Playback and Headset and lock screen sections](/screenshots/settings.webp)
 
-A toggle or a dropdown saves at once. A text or number field takes effect as you type, and PodNotes saves it after you pause typing for half a second, or when you leave the field or close the settings. If you quit or reload Obsidian before that save, PodNotes does not save what you typed since the last save.
+These are the ones people change most:
+
+- **Default speed**, if you always listen at `1.5×`.
+- **Timestamp offset (s)**, if you tend to press the button a few seconds late.
+- **Episode note path**, to keep notes in a folder you already use.
+- **Transcription provider**, to transcribe shows that publish no transcript.
+
+To find a setting, type its name in the search field at the top of Obsidian's settings. Changes save on their own.
 
 ## Playback
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Skip back (s)** | 15 | Sets how many seconds the player's back button, **PodNotes: Skip Backward**, and the skip backward control of a headset or the lock screen move back. A whole number above 0. |
-| **Skip forward (s)** | 15 | Sets how many seconds the forward button, **PodNotes: Skip Forward**, and the skip forward control of a headset or the lock screen move forward. A whole number above 0. |
-| **Default speed** | `1×` | Sets the speed, `0.75×`, `1×`, `1.25×`, `1.5×`, `1.75×`, or `2×`, that PodNotes uses when Obsidian starts and whenever a different episode loads. Changing it does not change the speed of the episode that is playing. **PodNotes: Reset playback rate** returns to it. A speed saved by an older version, such as `1.3×`, stays as an extra choice until you pick another. |
-| **Queue episodes I switch away from** | On | When you select another episode, puts the one you switch away from at the top of the queue, unless it has ended. When an episode ends, starts the next one in the queue. The Queue page's **Queue options** menu has the same switch. See [Turn off the automatic queue](/playlists/#turn-off-the-automatic-queue). |
+![The Playback section: Skip back and Skip forward at 15 seconds, Default speed at 1×, and Queue episodes I switch away from turned on](/screenshots/settings-playback.webp)
+
+- **Skip back (s)** and **Skip forward (s)** set how far the skip buttons, commands, and media keys jump. Both start at 15 seconds.
+- **Default speed** is the speed each new episode starts at, from `0.75×` to `2×`. It leaves the episode that is playing alone. To change that one, use the speed button in [the player](/player/#change-the-speed).
+- **Queue episodes I switch away from** is on. When you start another episode, the one you leave goes to the top of the queue, and when an episode ends, the next one plays. Turn it off to [fill the queue only by hand](/playlists/#turn-off-the-automatic-queue).
 
 ## Headset and lock screen
 
-These settings decide what the previous-track and next-track buttons of a headset or the lock screen do. See [Control playback from a headset or the lock screen](/mobile/#control-playback-from-a-headset-or-the-lock-screen).
+![The Headset and lock screen section: Previous track captures a timestamp, and Next track goes forward by the skip length](/screenshots/settings-headset.webp)
 
-| Setting | Default | Choices |
-| --- | --- | --- |
-| **Previous track** | **Capture timestamp** | **Capture timestamp**, **Back by the skip length**, **Previous chapter** |
-| **Next track** | **Forward by the skip length** | **Forward by the skip length**, **Next in queue**, **Next chapter**, **Capture timestamp** |
+Your headset's track buttons can do something more useful than change tracks. By default, **Previous track** captures a timestamp, so you can save a moment without looking at the screen.
+
+- **Previous track** can be **Capture timestamp**, **Back by the skip length**, or **Previous chapter**.
+- **Next track** can be **Forward by the skip length**, **Next in queue**, **Next chapter**, or **Capture timestamp**.
+
+These buttons do not reach PodNotes on Android. See [Use a headset or media keys](/player/#use-a-headset-or-media-keys).
 
 ## Notes
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Timestamp template** | `- {{linktime}}` with a space at the end | Sets the text each capture inserts. While an episode is loaded, the setting shows the result for it. Its time tag also sets the times in audio transcripts from ElevenLabs, Deepgram, OpenRouter, and an OpenAI-compatible server that returns times, and in timed transcripts that feeds publish. See [Capture timestamps](/timestamps/). |
-| **Timestamp offset (s)** | 0 | Subtracts this many seconds from each capture, to make up for reaction time. |
-| **QuickAdd choice** | None | Runs this QuickAdd choice for each capture, instead of inserting the timestamp. **Choose...** picks one of your QuickAdd choices, and **Create** adds a ready-made one. See [Capture with QuickAdd](/QuickAdd/#capture-with-quickadd). |
-| **Episode note path** | `PodNotes/{{podcast}}/{{title}}.md` | Sets where PodNotes creates episode notes, and shows the path for one of your episodes. See [Create episode notes](/notes/). |
-| **Episode note template** | [The default episode note template](/templates/#default-episode-note-template) | Sets the content of a new episode note. |
-| **Podcast note path** | `PodNotes/Podcasts/{{podcast}}.md` | Sets where PodNotes creates the note for a whole podcast. See [Create a podcast note](/notes/#create-a-podcast-note). |
-| **Podcast note template** | [The default podcast note template](/templates/#podcast-note-tags) | Sets the content of a new podcast note. [Podcast note tags](/templates/#podcast-note-tags) lists the tags it accepts. |
+The first half of this section decides what a captured timestamp looks like.
+
+![The first rows of the Notes section: Timestamp template with a preview, Timestamp offset, and QuickAdd choice](/screenshots/settings-timestamps.webp)
+
+- **Timestamp template** is the text each capture inserts. The default, `- {{linktime}}` and a space, makes a list item with a link. The preview shows the result for the loaded episode. See [Change what a capture inserts](/timestamps/#change-what-a-capture-inserts).
+- **Timestamp offset (s)** moves every capture back by this many seconds. It starts at 0. Try 5 if you often react late.
+- **QuickAdd choice** hands each capture to [QuickAdd](/QuickAdd/#capture-with-quickadd), for example to add a comment. Leave it empty to insert the timestamp directly.
+
+The second half decides where notes go and what they contain.
+
+![Episode note path with a preview of the resulting file, and Episode note template with the default properties and tags](/screenshots/settings-note-files.webp)
+
+- **Episode note path** starts as `PodNotes/{{podcast}}/{{title}}.md`. The line under its name shows where one of your own episodes would go.
+- **Episode note template** is the content of each new episode note. See [Change what notes contain](/notes/#change-what-notes-contain).
+- **Podcast note path** and **Podcast note template** do the same for a note about a whole show. The path starts as `PodNotes/Podcasts/{{podcast}}.md`.
+
+[Template tags](/templates/) lists every `{{tag}}` you can use. A new path or template applies to new notes and leaves your old ones as they are.
 
 ## Transcripts
 
-Only the API key row for the selected **Transcription provider** is shown. **Server address** appears while **OpenAI-compatible server** is selected, and **Speaker label format** appears while **Speaker labels** is on.
+Nothing here is needed for transcripts that a podcast publishes itself. Those are free. These settings are for turning audio into text.
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Transcription provider** | **ElevenLabs** on new installs ([migrated on update](/update-2-25/)) | Chooses **ElevenLabs**, **Deepgram**, **OpenRouter**, **OpenAI**, or **OpenAI-compatible server** for audio transcription, and resets the model to the provider's recommendation (or clears **Server model** for **OpenAI-compatible server**) when changed. See [Choose a transcription provider](/transcription-providers/). |
-| **Server address** | Empty | Shown when **Transcription provider** is **OpenAI-compatible server**. Sets the server's `http://` or `https://` URL, without a user name or password (placeholder `http://localhost:8000/v1`). PodNotes trims trailing slashes and appends `/audio/transcriptions` unless the address already ends with `/audio/transcriptions`. |
-| **ElevenLabs API key**, **Deepgram API key**, **OpenRouter API key**, **OpenAI API key**, or **OpenAI-compatible server API key** | None | Selects the Obsidian secret on this device that holds your API key for the selected provider, or creates one. Optional when **Transcription provider** is **OpenAI-compatible server**. |
-| **Model** | Provider's recommended model | Chooses the speech-to-text model for the selected provider: **Scribe v3** on **ElevenLabs**, **Nova-3** on **Deepgram**, **Grok STT 2.0** (recommended), **ElevenLabs Scribe v2**, **MAI-Transcribe 2.5**, **Voxtral Mini Transcribe 3**, or **Qwen3 ASR 1.7B** on **OpenRouter**, and **GPT Transcribe** on **OpenAI**. |
-| **Server model** | Empty | Enter the model ID your **OpenAI-compatible server** expects. |
-| **Speaker labels** | On (Off if off before updating) | Numbers speakers `1`, `2`, `3` in audio transcripts. Disabled while off when the selected model or provider does not label speakers (**Voxtral Mini Transcribe 3**, **Qwen3 ASR 1.7B**, **GPT Transcribe**, or **OpenAI-compatible server**). See [Speaker labels](/transcripts/#speaker-labels). |
-| **Speaker label format** | `**{{speaker}}:**` with a space at the end | Sets the text before each speaker's turn. `{{speaker}}` becomes the speaker number or feed speaker name. Transcripts that feeds publish use it too, even with **Speaker labels** off. See [Change the speaker label format](/transcripts/#change-the-speaker-label-format). |
-| **Transcript paragraph length** | **Default (~30-60s)** | Sets how PodNotes groups timed lines into paragraphs when it saves a transcript note: **Default (~30-60s)**, **Short (~8-20s)**, **Sentences (~5-30s)**, or **Per segment**, one paragraph per line that the feed or provider returns. It applies to new transcript notes. When the **Transcript** panel shows a saved note, shorter paragraphs give it finer lines to follow and to play from. See [Change the paragraph length](/transcripts/#change-the-paragraph-length). |
-| **Transcript path** | `transcripts/{{podcast}}/{{title}}.md` | Sets where PodNotes saves transcripts, and shows the path for one of your episodes. Keep `.md` at the end, because PodNotes does not add it. |
-| **Transcript template** | [The default transcript template](/templates/#transcript-and-timestamp-tags) | Sets the content of a new transcript note. |
+![The Transcripts section with ElevenLabs selected, its API key, the Scribe v3 model, speaker labels, and the transcript path and template](/screenshots/transcript-settings.webp)
+
+- **Transcription provider** is the service that transcribes. New installs start with **ElevenLabs**. The others are **Deepgram**, **OpenRouter**, **OpenAI**, and **OpenAI-compatible server**. [Choose a transcription provider](/transcription-providers/) compares them.
+- The **API key** row links your key for that provider. Obsidian keeps it in secret storage on this device, so add it on each device where you transcribe.
+- **Model** starts on the provider's recommended model, and most people can leave it there.
+- **Server address** and **Server model** replace **Model** when you select **OpenAI-compatible server**.
+- **Speaker labels** is on, and numbers the voices `1`, `2`, `3`. If the model you chose cannot tell speakers apart, the row says so.
+- **Speaker label format** sets the text before each turn. It starts as `**{{speaker}}:**` and a space.
+- **Transcript paragraph length** sets how much text each timestamp covers, from **Per segment** to **Default (~30-60s)**. See [Change the paragraph length](/transcripts/#change-the-paragraph-length).
+- **Transcript path** starts as `transcripts/{{podcast}}/{{title}}.md`. Keep `.md` at the end, because PodNotes does not add it.
+- **Transcript template** is the content of each new transcript note.
 
 ## Downloads
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Download path** | `PodNotes/{{podcast}}/{{title}}` | Sets where downloaded episodes go. PodNotes adds the file extension. When the path has no `{{title}}`, a warning says that episodes would share a file name and a second download to it fails. See [Download an episode](/local_files/#download-an-episode). |
+![The Downloads section: Download path with a preview of the file it makes](/screenshots/settings-downloads.webp)
+
+**Download path** starts as `PodNotes/{{podcast}}/{{title}}`, and PodNotes adds the file extension. Keep `{{title}}` in it. Without it, two episodes can want the same file, and the second download fails. See [Download an episode](/local_files/#download-an-episode).
 
 ## Library
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Import OPML** | None | **Import** opens a file picker. PodNotes adds the podcasts in the `.opml` file you choose. See [Import podcasts from OPML](/import_export/#import-podcasts-from-opml). |
-| **Export OPML** | `PodNotes_Export.opml` | **Export** saves the podcasts you added to an OPML file with this name in your vault. The file holds private feed addresses in plain text. See [Export podcasts to OPML](/import_export/#export-podcasts-to-opml). |
-| **Latest episodes per podcast** | 10 | Sets how many of each podcast's newest episodes **Latest episodes** shows, from 1 to 75. |
+![The Library section: Import OPML, Export OPML with a file name, and Latest episodes per podcast at 10](/screenshots/settings-library.webp)
+
+- **Import OPML** adds the shows from another podcast app's export file. See [Import podcasts from OPML](/import_export/#import-podcasts-from-opml).
+- **Export OPML** saves the list of your shows as a file in your vault. It holds private feed addresses as plain text, so be careful where you share it.
+- **Latest episodes per podcast** sets how many recent episodes of each show appear under **Latest episodes**, from 1 to 75. It starts at 10.
 
 ## Import and export
 
-| Setting | Default | What it does |
-| --- | --- | --- |
-| **Import settings** | None | **Import** opens a file picker. After you confirm, PodNotes replaces your preferences, templates, feeds, playlists, queue, and favorites with the ones in the file, and adds its playback progress for episodes this vault has not played. Your own progress, downloads, and local files stay. See [Import your settings](/import_export/#import-your-settings). |
-| **Include API keys** | Off | Adds the ElevenLabs, Deepgram, OpenRouter, OpenAI, and OpenAI-compatible server API keys stored on this device to the next export, in plain text. The export file sits in your vault, where sync and other plugins can read it. The toggle turns off again each time you open the tab. |
-| **Export settings** | `PodNotes_Settings.json` | **Export** saves your preferences, templates, feeds, playlists, queue, favorites, and playback progress to a file with this name in your vault. Private feeds that PodNotes recognizes keep their placeholder and reference, never their address, and other feed addresses stay as they are. It does not overwrite an existing file. See [Export your settings](/import_export/#export-your-settings). |
+![The Import and export section: Import settings, Include API keys turned off, and Export settings with a file name](/screenshots/settings-transfer.webp)
+
+- **Export settings** saves your preferences, templates, podcasts, playlists, queue, favorites, and progress to a file in your vault.
+- **Import settings** replaces your preferences and lists with the ones in a file, after you confirm. Your own progress, downloads, and local files stay.
+- **Include API keys** is off, and turns itself off again each time you open this tab. With it on, the export holds your keys as plain text, so treat the file like a password.
+
+[Back up or move your settings](/import_export/#back-up-or-move-your-settings) explains both.
+
+## When changes save
+
+A toggle or a dropdown saves at once. A text or number field saves half a second after you stop typing, or when you leave the field or close the settings. If you quit Obsidian in the middle of typing, PodNotes keeps the last value it saved.
 
 ## Settings that moved or were removed
 
-PodNotes 2.22.0 moved these out of the settings tab. [Update to 2.22.0](/upgrade/) lists what else changes when you update from 2.21.1 or earlier, and [Update to 2.25.0](/update-2-25/) covers the 2.25.0 transcription update.
+PodNotes 2.22.0 rebuilt this screen, and 2.25.0 rebuilt its transcript section. If you follow an older guide, look here.
 
 | Earlier name | Now |
 | --- | --- |
-| **Search Podcasts** | **Add podcast** in the PodNotes view. Remove a podcast from its page's **Podcast options** menu. See [Add and play podcasts](/podcasts/). |
-| **Playlists** | The Playlists page in the PodNotes view, with **New playlist**. A new playlist gets the default icon. See [Use the queue and playlists](/playlists/). |
-| **Default Volume** | The volume button in the full player. PodNotes keeps that volume for every episode, and starts with the volume you saved before. |
-| **Cache podcast feeds**, **Cache duration (hours)**, and **Clear cached feeds** | PodNotes always caches feeds on this device and fetches a feed again when its copy is more than six hours old, even if you turned caching off before. **Refresh episodes** and **Refresh all feeds** fetch at once. See [When a feed cannot be reached](/podcasts/#when-a-feed-cannot-be-reached). |
-
-These settings have new names:
-
-| Earlier name | Now |
-| --- | --- |
+| **Search Podcasts** | **Add podcast** in [the PodNotes view](/podcasts/) |
+| **Playlists** | The [Playlists page](/playlists/) in the PodNotes view |
+| **Default Volume** | The volume button in the full player, which PodNotes remembers |
+| **Cache podcast feeds**, **Cache duration (hours)**, **Clear cached feeds** | Gone. PodNotes always keeps a copy of each feed and refreshes it after six hours. **Refresh episodes** fetches at once. |
 | **Skip backward length (s)**, **Skip forward length (s)** | **Skip back (s)**, **Skip forward (s)** |
 | **Default Playback Rate** | **Default speed** |
 | **Keep a queue of episodes you switch away from** | **Queue episodes I switch away from** |

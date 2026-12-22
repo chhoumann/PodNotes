@@ -1,19 +1,16 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/brand/podnotes-mark.svg" width="88" height="88" alt="">
-</p>
+<h1 align="center">
+  <a href="https://podnotes.obsidian.guide">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/readme/hero-dark.svg">
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/readme/hero-light.svg">
+      <img src="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/readme/hero-light.svg" width="880" alt="PodNotes. Podcasts, with your notes open in Obsidian.">
+    </picture>
+  </a>
+</h1>
 
-<h1 align="center">PodNotes</h1>
+PodNotes plays podcasts in Obsidian, beside whatever you are writing. One command links your note to the moment you just heard. Select the link next month, and hear it again.
 
-<p align="center">
-  <b>Take notes on podcasts without leaving Obsidian.</b><br>
-  Listen beside your notes, capture timestamps that link back to the moment, and create a note for any episode.
-</p>
-
-<p align="center">
-  <a href="https://obsidian.md/plugins?id=podnotes">Install</a>&nbsp;·
-  <a href="https://podnotes.obsidian.guide">Documentation</a>&nbsp;·
-  <a href="https://github.com/chhoumann/PodNotes/releases">Release notes</a>
-</p>
+[Install](https://obsidian.md/plugins?id=podnotes) · [Documentation](https://podnotes.obsidian.guide) · [Release notes](https://github.com/chhoumann/PodNotes/releases)
 
 <p align="center">
   <a href="https://podnotes.obsidian.guide">
@@ -21,41 +18,58 @@
       <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/hero-phone-dark.webp">
       <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/hero-phone.webp">
       <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/demo-dark.gif">
-      <img src="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/demo.gif" width="880" alt="An episode note in Obsidian with timestamp links captured from the episode in PodNotes">
+      <img src="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/demo.gif" width="880" alt="Capturing a timestamp from the command palette into an episode note, while PodNotes plays the episode in the right sidebar">
     </picture>
   </a>
 </p>
 
-## What you can do
-
-- **Listen beside your notes.** Search Apple Podcasts or paste any RSS feed, then play audio and video with chapters, the feed's transcript, speed control, a queue, and playlists.
-- **Capture the moment.** One command inserts a timestamp link, such as `00:12:41`, into your note. Select it later to play from that second.
-- **Create a note for any episode.** A template fills in the show, date, description, and a link that resumes playback. Browse the notes as a table with Obsidian Bases.
-- **Take it with you.** PodNotes works on iOS and Android. Download episodes for offline listening, or play your own audio and video files.
-- **Transcribe episodes.** Save the transcript a podcast publishes for free, or transcribe the audio with your own ElevenLabs, Deepgram, OpenRouter, or OpenAI key, or your own OpenAI-compatible server.
-- **Build your own workflows.** Use the commands, the JavaScript API, and QuickAdd.
-
 ## Get started
 
-PodNotes needs Obsidian 1.13.4 or later.
+You need Obsidian 1.13.4 or later, on a computer or a phone.
 
-1. In Obsidian, open **Settings → Community plugins**. If you see **Exit Restricted mode**, select it. Select **Browse**, search for PodNotes, then select **Install** and **Enable**.
-2. In the PodNotes view, which opens in the right sidebar, search for a show or paste its RSS feed URL, then select the show.
-3. On the show's page, select an episode to play it.
-4. In a note in editing view, run **PodNotes: Capture Timestamp**, or select **Timestamp** in the player.
+1. In Obsidian, open **Settings → Community plugins** and select **Browse**. Search for PodNotes, then select **Install** and **Enable**.
+2. In the PodNotes view, type a show's name or paste its RSS feed URL, and select the show.
+3. Select an episode to play it.
+4. In a note, run **PodNotes: Capture Timestamp** from the command palette.
 
-[Getting started](https://podnotes.obsidian.guide/getting-started/) walks through each step.
+You get a line like `- 00:12:41` that plays the episode from that second. [Getting started](https://podnotes.obsidian.guide/getting-started/) covers the rest in about five minutes.
 
-## Learn more
+## What it does
 
-- [Use PodNotes on your phone](https://podnotes.obsidian.guide/mobile/)
-- [Capture timestamps](https://podnotes.obsidian.guide/timestamps/)
-- [Create episode notes](https://podnotes.obsidian.guide/notes/)
-- [Sync between devices](https://podnotes.obsidian.guide/sync/)
-- [FAQ](https://podnotes.obsidian.guide/faq/)
+- **Notes for every episode.** A template you control fills in the show, date, artwork, and a link that resumes playback. [Browse them as a table](https://podnotes.obsidian.guide/notes/#browse-your-notes-with-bases) with Obsidian Bases.
+- **Transcripts beside the player.** Read along, select a line to jump to it, and save the whole transcript as a note. It is free when the podcast publishes one.
+- **A full podcast app.** Chapters, speed, a queue, playlists, downloads, and OPML import. [Private feeds](https://podnotes.obsidian.guide/private-feeds/) and your own audio and video files work too.
+- **iOS and Android.** The [same player and notes](https://podnotes.obsidian.guide/mobile/) on your phone, with a capture button in the editor toolbar.
+- **Automation.** Commands, a [JavaScript API](https://podnotes.obsidian.guide/api/), and [QuickAdd](https://podnotes.obsidian.guide/QuickAdd/).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/transcript-dark.webp">
+    <img src="https://raw.githubusercontent.com/chhoumann/PodNotes/HEAD/docs/public/screenshots/transcript.webp" width="720" alt="The full player with the episode's transcript beside it, following along line by line">
+  </picture>
+</p>
+
+## Transcribe a show that has no transcript
+
+PodNotes can send the audio to a service you choose, with your own key. You pay that service, and PodNotes charges nothing.
+
+| Service | Models | Timestamps | Speaker labels |
+| --- | --- | --- | --- |
+| ElevenLabs (default) | Scribe v3 | Yes | Yes |
+| Deepgram | Nova-3 | Yes | Yes |
+| OpenRouter | Grok STT 2.0, ElevenLabs Scribe v3, MAI-Transcribe 2.5 | Yes | Yes |
+| OpenRouter | Voxtral Mini Transcribe 3, Qwen3 ASR 1.7B | Yes | No |
+| OpenAI | GPT Transcribe | No | No |
+| Your own OpenAI-compatible server | Any it offers, such as Whisper | If it returns them | No |
+
+[Choose a transcription provider](https://podnotes.obsidian.guide/transcription-providers/) compares them and walks through each setup.
+
+## Your data
+
+Your notes are Markdown files in your vault. API keys, and the private feed addresses that PodNotes recognizes, stay in Obsidian's secret storage on each device and out of your synced files. [Sync between devices](https://podnotes.obsidian.guide/sync/) explains what travels with your vault.
 
 ## Help and contributing
 
-To report a bug or suggest an idea, [open an issue](https://github.com/chhoumann/PodNotes/issues/new/choose). To work on PodNotes itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
+Look in the [FAQ](https://podnotes.obsidian.guide/faq/) first, or [open an issue](https://github.com/chhoumann/PodNotes/issues/new/choose) to report a bug or suggest an idea. To work on PodNotes itself, read [CONTRIBUTING.md](CONTRIBUTING.md).
 
 PodNotes is free and open source under the [MIT license](LICENSE). If it helps you, you can [support its development](https://www.buymeacoffee.com/chhoumann).

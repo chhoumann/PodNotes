@@ -29,7 +29,7 @@ import {
 	waitFor,
 } from "../../.claude/skills/verify/screens/instance.mjs";
 import { library, seed } from "../../.claude/skills/verify/screens/scenes.mjs";
-import { API, cdp, docsLibrary, episode, instance, plan, writeNote } from "./scene.mjs";
+import { ACCENT, API, cdp, docsLibrary, episode, instance, plan, writeNote } from "./scene.mjs";
 import { jsLiteral } from "../../scripts/js-literal.mjs";
 
 const outDir = fileURLToPath(new URL("../public/videos", import.meta.url));
@@ -648,6 +648,7 @@ async function main() {
 	const unknown = names.filter((name) => !(name in CLIPS));
 	if (unknown.length > 0) throw new Error(`No clip named ${unknown.join(", ")}.`);
 	const lib = await library();
+	await evaluate(`app.vault.setConfig("accentColor", ${jsLiteral(ACCENT)}); return true;`);
 	for (const [name, clip] of Object.entries(CLIPS)) {
 		if (names.length > 0 && !names.includes(name)) continue;
 		for (const themeName of clip.themes) {

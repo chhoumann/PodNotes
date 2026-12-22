@@ -1,6 +1,7 @@
-// Builds the Apple touch icon from the PodNotes mark, public/brand/podnotes-mark.svg.
-// The obsidian.guide theme serves the favicon.
-// Run from the repo root after changing the mark:
+// Builds the Apple touch icon from the PodNotes mark, public/brand/podnotes-mark.svg,
+// and the social preview, public/screenshots/og.png, from public/brand/og.svg.
+// The site uses the mark itself as its favicon.
+// Run from the repo root after changing either:
 //
 //   node docs/scripts/brand.mjs
 import fs from "node:fs/promises";
@@ -23,3 +24,9 @@ await render(180)
 	.png()
 	.toFile(path.join(publicDir, "apple-touch-icon.png"));
 console.log(`Wrote the touch icon from ${path.relative(process.cwd(), source)}`);
+
+await sharp(path.join(publicDir, "brand", "og.svg"))
+	.resize(1200, 630)
+	.png({ compressionLevel: 9, palette: true })
+	.toFile(path.join(publicDir, "screenshots", "og.png"));
+console.log("Wrote the social preview from docs/public/brand/og.svg");

@@ -17,6 +17,8 @@ import { jsLiteral } from "../../scripts/js-literal.mjs";
 export const seedDir = fileURLToPath(new URL("../screenshots", import.meta.url));
 export const plan = JSON.parse(fs.readFileSync(path.join(seedDir, "seed.json"), "utf8"));
 export const instance = resolveInstanceOptions(provision, {}, config, root);
+/** Obsidian's accent color in every shot and clip, set to match the docs site. */
+export const ACCENT = "#d2542c";
 export const API = "app.plugins.plugins.podnotes.api";
 
 /** The instance's own CDP channel, the one the screens tooling emulates through. */

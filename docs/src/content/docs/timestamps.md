@@ -24,7 +24,9 @@ After each capture, a notice says "Timestamp added to" and the note's name, or "
 
 1. In the notice, select **Undo**.
 
-PodNotes takes the timestamp out, and puts back any selected text that it replaced, but only while the note is exactly as the capture left it. If you typed in the note since, the notice says "The note isn't as the capture left it, so the timestamp stays", and the note stays as it is. Delete the timestamp by hand instead. The editor's own undo, `Ctrl+Z` or `Command+Z` on macOS, also works, but it takes back your typing first. Undo never deletes a note that the capture created. It removes only the timestamp.
+PodNotes takes the timestamp out and puts back any text it replaced. A note that the capture created stays.
+
+**Undo** works only until you type in the note. After that, delete the timestamp by hand, or use the editor's own undo, `Ctrl+Z` or `Command+Z` on macOS.
 
 This clip captures a timestamp with **Timestamp** in the full player while the episode plays, then takes it back with **Undo** in the notice:
 
@@ -52,7 +54,7 @@ To capture from a hotkey:
 
 On a phone, [add a capture button to the editor toolbar](/mobile/#add-a-capture-button-to-the-editor-toolbar).
 
-By default, a headset's previous-track button also captures, except on Android. You can give the capture to the next-track button too, or give either button another action, under **Headset and lock screen** in **Settings → PodNotes**. The timestamp goes where [a capture goes](/timestamps/#choose-where-a-timestamp-goes), and the same notice appears in Obsidian. See [Control playback from a headset or the lock screen](/mobile/#control-playback-from-a-headset-or-the-lock-screen).
+By default, a headset's previous-track button also captures, except on Android. See [Use a headset or media keys](/player/#use-a-headset-or-media-keys).
 
 ## Capture a range
 
@@ -62,7 +64,9 @@ To mark a passage instead of a moment:
 2. In a note in editing view, place the cursor where the range goes.
 3. Run **PodNotes: Capture Last 10 Seconds** or **PodNotes: Capture Last 20 Seconds**.
 
-PodNotes inserts the range that ends at the current playback time, such as `00:12:31-00:12:41`. It does not cut an audio clip. With the default **Timestamp template**, the range is a link that plays that passage and pauses at its end. While the range plays, PodNotes does not save your position in the episode. When a range reaches the end of the episode, PodNotes does not mark the episode played or start the next episode. After the range pauses, play the episode again to return to normal playback. Moving to another point does the same. With a template that uses `{{time}}`, the range is plain text.
+PodNotes inserts the range that ends now, such as `00:12:31-00:12:41`. By default it is a link that plays that passage and pauses at its end. It does not cut an audio clip.
+
+Playing a range leaves your saved position in the episode alone. To carry on listening from there, press play again.
 
 The range commands insert a range in the style of your **Timestamp template**, as [Timestamp tags](/timestamps/#timestamp-tags) describes. They show the same notice with **Undo**. [Commands](/commands/#capture-last-10-seconds--capture-last-20-seconds) lists when they are available.
 

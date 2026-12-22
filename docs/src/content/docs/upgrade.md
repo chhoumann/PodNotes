@@ -1,53 +1,91 @@
 ---
-title: Update to 2.22.0
+title: Upgrade PodNotes
 slug: upgrade
-description: What changes when you update from PodNotes 2.21.1 to 2.22.0, and what to do on each device.
+description: What to do when you update PodNotes from an older version, and what changes for your devices, notes, settings, and transcripts.
 ---
 
-Update from PodNotes 2.21.1 or earlier to 2.22.0 without losing your library. PodNotes 2.22.0 redesigns the PodNotes view, the player, and the settings, and changes how your devices share one library. Go through the sections below in order, then see [Update to 2.25.0](/update-2-25/) for the 2.25.0 transcription update.
+Most updates need nothing from you. If you skipped a few versions, find yours here and read only the sections it names.
+
+| You have | Read |
+| --- | --- |
+| 2.21.1 or earlier | The whole page, starting with [Update every device first](/upgrade/#update-every-device-first) |
+| 2.22.0 to 2.24.0 | [Transcription in 2.25.0](/upgrade/#transcription-in-2250) and [Replaced OpenRouter models](/upgrade/#replaced-openrouter-models) |
+| 2.25.0 to 2.29.3 | [Replaced OpenRouter models](/upgrade/#replaced-openrouter-models), if you transcribe with OpenRouter |
+
+Your version is next to PodNotes in **Settings → Community plugins**.
 
 ## Update every device first
 
-PodNotes 2.22.0 merges the changes your devices make, but 2.21.1 and earlier overwrite `data.json`. A device that still runs an older version can wipe the changes from your other devices.
+Since 2.22.0, PodNotes merges the changes your devices make. Older versions overwrite the shared file instead, so one device you forgot can wipe changes from the others. If you use one device, back up and update it, and move on.
 
-1. On each device that shares your vault, copy `.obsidian/plugins/podnotes/data.json` to a folder outside the vault, as a backup. [Fix save problems](/save-problems/) says how to find the file.
-2. Open **Settings → Community plugins**.
-3. Select **Check for updates**.
-4. Next to PodNotes, select **Update**.
+1. On each device, copy `.obsidian/plugins/podnotes/data.json` to a folder outside your vault. [Fix save problems](/save-problems/) says how to find it.
+2. In **Settings → Community plugins**, select **Check for updates**.
+3. Next to PodNotes, select **Update**.
+4. Check the version before you use PodNotes on that device, and let sync finish everywhere.
 
-Do this on a device before you use PodNotes there. With Obsidian Sync's **Active community plugin list** and **Installed community plugins** on, sync may already have updated PodNotes on a device by the time you get to it. Either way, check that **Settings → Community plugins** shows version 2.22.0 under PodNotes before you use PodNotes on that device. Then let your sync service finish on every device. See [Sync between devices](/sync/).
+Obsidian Sync can update plugins for you, so a device may already have the new version when you get to it.
 
-## Set private feed addresses on your other devices
+## The redesign in 2.22.0
 
-On its first start, PodNotes 2.22.0 moves the address of each private feed from a host it now recognizes, such as Supercast or Substack, out of `data.json`, and shows "Moved private feed URLs out of data.json." The podcast keeps working on that device. On each other device, the podcast says **Address not on this device**.
+The view, the player, and the settings all changed. Your library, notes, and links stay.
 
-Each other device needs each such address once, copied again from your podcast provider, because PodNotes does not show it. [Use a private feed on another device](/private-feeds/#use-a-private-feed-on-another-device) has the steps.
+### Find your way around
 
-## Find your way around the new view
+- **Add podcast** in the PodNotes view replaces the search in settings.
+- **Podcast options** on a show's page removes the show or creates its note.
+- The [queue and playlists](/playlists/) have their own pages.
+- The mini player at the bottom opens the [full player](/player/), with chapters, transcript, and queue.
+- The view opens by itself only once, on a new install. After that, run **PodNotes: Show player**.
 
-- To add a podcast, select **Add podcast** in the PodNotes view. Search is no longer in the settings. See [Add and play podcasts](/podcasts/).
-- To remove a podcast or create its note, use **Podcast options** on the podcast's page.
-- The queue and your playlists have their own pages, and you make and delete playlists there. See [Use the queue and playlists](/playlists/).
-- The mini player sits at the bottom of the view, and the full player opens over it, with the **Chapters**, **Transcript**, and **Up next** panels. See [Use the player](/player/).
-- PodNotes opens its view by itself only once, on a new install. To open it, run **PodNotes: Show player**.
-- Except on a phone, a note that you open from the view opens next to it, so the view stays in sight. See [Where a note opens](/notes/#where-a-note-opens).
+### Check your settings
 
-## Check your settings
+Many settings have new names. [Settings that moved or were removed](/settings/#settings-that-moved-or-were-removed) lists them. Volume now lives in the player, and PodNotes starts with the **Default Volume** you had.
 
-The settings tab is rebuilt in seven sections, and many settings have new names. [Settings that moved or were removed](/settings/#settings-that-moved-or-were-removed) lists each change. In short:
+### Set private feed addresses again
 
-- **Default Volume** is gone. The full player's volume button sets one volume for every episode. PodNotes starts with the **Default Volume** you set in 2.21.1.
-- The feed cache settings are gone. PodNotes always caches feeds on the device, and fetches a feed again when its copy is more than six hours old, even if you turned caching off before.
-- Under **Headset and lock screen**, you choose what a headset's previous-track and next-track buttons do. Previous track still captures a timestamp by default.
-- A text or number setting saves half a second after you stop typing.
+PodNotes moves the private feed addresses it recognizes, such as Supercast or Substack ones, out of the synced file and into each device's secret storage. The device you update first keeps working. On each other device, the show says **Address not on this device**, and you [enter the address once](/private-feeds/#use-a-private-feed-on-another-device). Copy it from your podcast provider, because PodNotes does not show it.
 
-## Check your notes and templates
+### Check your notes
 
-- Notes you created before 2.22.0 lack the `guid` and `feedUrl` properties, so PodNotes finds them only at their path, or by their title in that path's folder. Before you rename or move such a note, see [How PodNotes finds a note](/notes/#how-podnotes-finds-a-note).
-- Your saved episode note template keeps its old resume line. To leave out empty resume links, see [Update the resume link in an existing template](/notes/#update-the-resume-link-in-an-existing-template).
-- A capture no longer needs a note open, and it shows a notice with **Undo**. See [Capture timestamps](/timestamps/).
-- For a podcast you added, **PodNotes: Transcribe current episode** saves the transcript that the feed publishes, for free, when the feed has one in a format PodNotes reads. Otherwise, with your provider's key on this device, it transcribes the audio with your provider. See [Transcribe episodes](/transcripts/).
+- Notes from before 2.22.0 lack the properties that let PodNotes find a note after you rename or move it. Read [How PodNotes finds a note](/notes/#how-podnotes-finds-a-note) before you reorganize them.
+- Your own episode note template stays as it is, and can leave an empty resume link in some notes. [Update the resume link](/notes/#update-the-resume-link-in-an-existing-template) fixes that.
+- If captures come out as plain text, [make timestamps clickable](/timestamps/#make-timestamps-clickable).
 
-## Check your backups
+### Check your backups
 
-After you import a settings file from PodNotes 2.21.1 or earlier, some private podcasts can need **Set feed address** again. Settings files and copies of `data.json` from before the update keep any private addresses they held, so keep them private. See [Limits of private feeds](/private-feeds/#limits-of-private-feeds).
+Old settings files and copies of `data.json` keep any private addresses and keys they held, so store them safely. After you import one, some private shows may need **Set feed address** again.
+
+## Transcription in 2.25.0
+
+PodNotes 2.25.0 added ElevenLabs, OpenRouter, and OpenAI-compatible servers, and put clickable timestamps in transcripts of audio.
+
+OpenAI shuts down `whisper-1` and `gpt-4o-transcribe-diarize` on 2027-02-26, so PodNotes moved OpenAI to **GPT Transcribe**. That model writes plain text, without timestamps or speaker labels. Update every device that uses OpenAI before that date.
+
+PodNotes carries your setup over the first time it starts:
+
+| Before 2.25.0 | After the update |
+| --- | --- |
+| Speaker labels with Deepgram | **Deepgram** with **Nova-3**. Transcripts gain timestamps. |
+| Speaker labels with OpenAI | **OpenAI** with **GPT Transcribe**. Transcripts lose their speaker labels. |
+| No speaker labels, with an OpenAI key | **OpenAI** with **GPT Transcribe**. Transcripts stay plain text. |
+| No key | **ElevenLabs** with **Scribe v3**, ready for when you add a key. |
+
+Your transcript path, template, and label format stay.
+
+### Get speaker labels back after OpenAI
+
+1. [Set up ElevenLabs, Deepgram, or OpenRouter](/transcription-providers/).
+2. In **Settings → PodNotes**, under **Transcripts**, check that **Speaker labels** is on.
+
+If plain text is fine, turn **Speaker labels** off, so PodNotes stops telling you that OpenAI cannot add them.
+
+## Replaced OpenRouter models
+
+PodNotes offers a short list of OpenRouter models and swaps one out when a better version arrives:
+
+| Earlier model | Offered now |
+| --- | --- |
+| **ElevenLabs Scribe v2** | **ElevenLabs Scribe v3**, from PodNotes 2.30.0 |
+| **MAI-Transcribe 2** | **MAI-Transcribe 2.5**, from PodNotes 2.28.0 |
+
+If you had selected one of the earlier models, PodNotes transcribes with **Grok STT 2.0** and says so in a notice. To use the newer version, select it under **Transcripts** in **Model**.

@@ -88,13 +88,7 @@ This clip opens **Transcript**, selects a line to play from it, and finds the wo
 
 ![The full player's Transcript panel: a selected line plays from its time, and a search for walk shows only the lines that contain it](/videos/transcript.mp4)
 
-When the feed publishes no transcript and the episode has no transcript note, the panel says "No transcript in this feed". For an audio episode, it offers **Transcribe with ElevenLabs**, or **Transcribe with** whichever cloud **Transcription provider** you chose, with a **Paid** tag (or **Transcribe with your server** without a **Paid** tag when **OpenAI-compatible server** is chosen):
-
-- The button transcribes the audio with your chosen provider. Cloud providers bill your own account for it, and **OpenAI-compatible server** sends the audio to **Server address**. See [What transcription costs](/transcripts/#what-transcription-costs).
-- Before the provider is set up on this device, a notice asks for the missing key, **Server address**, or **Server model**. See [Choose a transcription provider](/transcription-providers/).
-- The result is a transcript note, which PodNotes opens. The panel then shows the note's lines, and it reads the note again each time you edit it.
-- Once the episode's transcript note exists, the panel offers **Open note** in place of the transcribe button, and also next to **Retry** when the transcript did not load.
-- Offline, the transcribe button and **Save as note** are turned off, and **Open note** still works. **Transcribe with your server** stays on, so a server on your computer can transcribe a local file without a connection.
+When there is no transcript yet, the panel offers a button to make one from the audio. It reads **Transcribe with ElevenLabs**, or names whichever service you chose, and a **Paid** tag shows that the service bills you. With your own server, it reads **Transcribe with your server**. PodNotes saves the result as a note and shows its lines here. See [Transcribe episodes](/transcripts/).
 
 ### Up next
 
@@ -123,6 +117,22 @@ These keys work on the control that has focus:
 
 If your system is set to reduce motion, the PodNotes view turns off its animations.
 
+## Use a headset or media keys
+
+Media keys, headset buttons, and your system's media controls work while an episode is loaded, on a computer. On a phone, see [Control playback from a headset or the lock screen](/mobile/#control-playback-from-a-headset-or-the-lock-screen).
+
+| Control | What it does |
+| --- | --- |
+| Play and pause | Plays or pauses the episode |
+| Skip backward and forward | Moves by **Skip back (s)** or **Skip forward (s)** |
+| Previous track | Captures a timestamp |
+| Next track | Moves forward by **Skip forward (s)** |
+| The system's progress bar | Jumps to the point you select |
+
+A triple press on a headset often sends previous track, so by default it saves the moment you are hearing. The timestamp goes [where a capture goes](/timestamps/#choose-where-a-timestamp-goes).
+
+To give the two track buttons another job, open **Settings → PodNotes** and look under **Headset and lock screen**. They can also skip, change chapter, or play the next episode in the queue. With **Next in queue**, the episode you leave goes to the end of the queue, so each press moves on. Which button a press sends depends on your headset, and some send none.
+
 ## Where playback starts
 
 - An episode resumes where you stopped. An episode you finished starts from the beginning.
@@ -133,9 +143,11 @@ If your system is set to reduce motion, the PodNotes view turns off its animatio
 
 ## Watch video
 
-A video episode plays in the full player while the PodNotes view is in the main window. Select the video to play or pause. To watch it on the whole screen, select **Fullscreen**, the button at its bottom right. To leave full screen, select the same button, now **Exit fullscreen**, or press `Escape`. That first `Escape` only leaves full screen and keeps the full player open. On an iPhone, **Fullscreen** opens the video in the system's own full-screen player, which you leave with that player's own control.
+A video episode plays in the full player. Select the picture to play or pause.
 
-When the PodNotes view is in a popout window, the player there shows the episode's artwork, and the video keeps playing. In a narrow view, an open panel takes the video's place while the video plays.
+- For the whole screen, select **Fullscreen** at its bottom right. Press `Escape` or select **Exit fullscreen** to leave. An iPhone uses its own video player.
+- In a narrow view, an open panel covers the picture while the sound continues.
+- In a popout window, the player shows the artwork instead, and the video keeps playing.
 
 ## When an episode cannot play
 

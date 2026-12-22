@@ -77,6 +77,9 @@ Notes, timestamps, the queue, and playlists work offline.
 
 ## What works with local files
 
-A local file works like a podcast episode. You can capture timestamps, create an episode note, and resume where you stopped. Transcription works for local audio but not for video. For a local audio file, the full player shows a music icon instead of artwork. A local video plays in the full player, as [Watch video](/player/#watch-video) describes. The **Transcript** panel says "No transcript yet".
-PodNotes uses `local file` as the podcast name, so `{{podcast}}` in a note path resolves to `local file`.
-A timestamp link to a local file plays on any device where the file is in your vault, whether or not it is in **Local files**. If the file is no longer at the link's path, PodNotes plays the one vault file with the same name. See [Limits of capture and links](/timestamps/#limits-of-capture-and-links).
+A local file works like a podcast episode. You can capture timestamps, create a note, and resume where you stopped.
+
+- **Transcripts:** PodNotes can transcribe local audio, but not video.
+- **Notes:** the podcast name is `local file`, so `{{podcast}}` in a note path becomes `local file`.
+- **Links:** a timestamp link plays on any device that has the file in the vault. If the file moved, PodNotes plays the one vault file with the same name.
+- **Video:** it plays in the full player, as [Watch video](/player/#watch-video) describes.
