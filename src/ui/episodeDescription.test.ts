@@ -137,11 +137,12 @@ describe("a private feed's address", () => {
 		privateAddresses: new Map([[address, "podnotes-private-feed:Paid"]]),
 	};
 	const encoded = address.replaceAll(":", "&#58;").replaceAll("/", "&#x2F;");
+	const twice = address.replaceAll(":", "&amp;#58;").replaceAll("/", "&amp;#x2F;");
 
 	test.each([
 		["plain", address],
 		["entity-encoded", encoded],
-		["twice-encoded", encoded.replaceAll("&", "&amp;")],
+		["twice-encoded", twice],
 	])("written %s, is redacted from text", (_name, spelled) => {
 		expect(notes({ content: `<p>Your feed: ${spelled}. Enjoy</p>` }, device)).toBe(
 			"<p>Your feed: podnotes-private-feed:Paid. Enjoy</p>",
