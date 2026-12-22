@@ -87,6 +87,8 @@ async function openShow(place: Parameters<typeof placePodNotes>[1]): Promise<Fix
 <iframe src="${pixel}-frame"></iframe><script>window.descriptionRan = true</script>
 <p>Your private feed: ${address}. Again: ${encoded}.</p>
 <p>Split: ${address.replace(SENTINEL, `<b>${SENTINEL}</b>`)}</p>
+<div>Rejoined: ${address.replace(SENTINEL, `<style>x</style><title>x</title><datalist><option>x</option></datalist><dialog>x</dialog><noembed>x</noembed><xmp>x</xmp><b>${SENTINEL}</b>`)}</div>
+<p> <a href="https://show.test"><img src="${pixel}-linked"></a><br></p>
 <form><input name="attributes"><input name="matches"></form><img name="body"><img name="body">
 ${"<p>Every episode has a transcript, and members get the full interview a week early.</p>".repeat(12)}
 <p>The end.</p>`;
@@ -204,6 +206,8 @@ function expectSafe({ title, text, html, links }: Shown): void {
 	expect(html).not.toMatch(/style=|onclick|<img|<iframe|<script|obsidian:|javascript:/);
 	expect(html).not.toContain(SENTINEL);
 	expect(text).toContain("Split: podnotes-private-feed:Street%20Level\n");
+	expect(text).toContain("Rejoined: podnotes-private-feed:Street%20Level\n");
+	expect(html, "no paragraph an image left empty").not.toMatch(/<p>(\s|<br>)*<\/p>/);
 	expect(text).toContain(
 		"Your private feed: podnotes-private-feed:Street%20Level. Again: podnotes-private-feed:Street%20Level.",
 	);

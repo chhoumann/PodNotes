@@ -17,7 +17,7 @@ import type { PodcastSegmentTimes } from "./utility/podcastSegment";
 import type { Chapter } from "./types/Chapter";
 import { normalizeChapters } from "./utility/normalizeChapters";
 import { isFetchableUrl } from "./utility/assertFetchableUrl";
-import { parseFeedHtml } from "./utility/feedHtml";
+import { parseFeedHtml, redactFeedHtml } from "./utility/feedHtml";
 import {
 	type Device,
 	vaultSafeLinkTarget,
@@ -300,13 +300,15 @@ function feedHtmlToMarkdown(
 	source: Pick<Episode, "feedUrl" | "podcastName">,
 	device: Device,
 ): string {
-	const body = parseFeedHtml(html, source, device);
+	const body = parseFeedHtml(html);
+	// htmlToMarkdown drops a script, a style and a title itself, after the redaction.
 	for (const element of body.querySelectorAll(
-		"img, audio, video, source, iframe, object, embed, link",
+		"img, audio, video, source, iframe, object, embed, link, script, style, title",
 	)) {
 		const alt = element.tagName === "IMG" ? (element.getAttribute("alt") ?? "").trim() : "";
 		element.replaceWith(alt);
 	}
+	redactFeedHtml(body, source, device);
 	return neutralizeMarkdownEmbeds(neutralizeExecutableCodeBlocks(htmlToMarkdown(body.innerHTML)));
 }
 

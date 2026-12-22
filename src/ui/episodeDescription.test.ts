@@ -96,6 +96,29 @@ describe("media and markup", () => {
 		expect(notes({ content: '<img name="body"><img name="body">Text' })).toBe("Text");
 	});
 
+	test.each([
+		'<p> <img src="https://t.test/a.png"> </p>',
+		'<p><img src="https://t.test/a.png"><br></p>',
+		'<p>&nbsp;<img src="https://t.test/a.png">&#8203;</p>',
+		'<p><a href="https://show.test"><img src="https://t.test/a.png"></a></p>',
+		'<p><a href="https://show.test"> <img src="https://t.test/a.png"></a><br></p>',
+		'<p><a href="https://show.test"></a></p>',
+		'<figure><a href="https://show.test"><img src="https://t.test/a.png"></a></figure>',
+	])("leaves no gap for %s", (html) => {
+		expect(notes({ content: `<p>One</p>${html}<p>&nbsp;</p><p>Two</p>` })).toBe(
+			"<p>One</p><p>&nbsp;</p><p>Two</p>",
+		);
+	});
+
+	test("keeps what stands beside an image in its paragraph", () => {
+		expect(
+			notes({
+				content:
+					'<p><a href="https://a.test"><img src="https://t.test/a.png"></a><br>Art by <i>Mo</i></p>',
+			}),
+		).toBe("<p><br>Art by <i>Mo</i></p>");
+	});
+
 	test("removes every attribute but a safe link's address", () => {
 		expect(
 			notes({
@@ -182,18 +205,96 @@ describe("a private feed's address", () => {
 		[
 			"a tag",
 			`<p>Your <i>feed</i>: ${address.replace("s3cret", "<b>s3cret</b>")}. Enjoy</p><p><b>End</b></p>`,
+			"<p>Your <i>feed</i>: podnotes-private-feed:Paid<b></b>. Enjoy</p><p><b>End</b></p>",
 		],
 		[
 			"a break opportunity",
 			`<p>Your feed: ${address.replace("/feeds", "<wbr>/feeds")}. Enjoy</p><p><b>End</b></p>`,
+			"<p>Your feed: podnotes-private-feed:Paid<wbr>. Enjoy</p><p><b>End</b></p>",
 		],
 		[
 			"a comment",
 			`<p>Your feed: ${address.replace("s3cret", "s3<!-- -->cret")}. Enjoy</p><p><b>End</b></p>`,
+			"<p>Your feed: podnotes-private-feed:Paid<!-- -->. Enjoy</p><p><b>End</b></p>",
 		],
-	])("split by %s, is redacted in its own paragraph", (_name, content) => {
+	])("split by %s, is redacted where it stands", (_name, content, expected) => {
+		expect(notes({ content }, device)).toBe(expected);
+	});
+
+	test.each([
+		["a style", "<style>x</style>"],
+		["a script", "<script>x</script>"],
+		["an iframe", "<iframe>x</iframe>"],
+		["a button", "<button>x</button>"],
+		["a template", "<template>x</template>"],
+		["a title", "<title>x</title>"],
+		["a list of suggestions", "<datalist><option>x</option></datalist>"],
+		["a closed dialog", "<dialog>x</dialog>"],
+		["an element only the sanitizer removes", "<xmp>x</xmp>"],
+	])("whose halves %s stood between, is redacted alone", (_name, between) => {
+		const [start, end] = [address.slice(0, 20), address.slice(20)];
+
+		expect(
+			notes(
+				{
+					content: `<div>See <b>us</b><br><i>${start}</i>${between}<i>${end}</i><br>Next</div>`,
+				},
+				device,
+			),
+		).toBe("<div>See <b>us</b><br><i>podnotes-private-feed:Paid</i><i></i><br>Next</div>");
+	});
+
+	test("is redacted without a paragraph of its own, whatever follows it", () => {
+		const [start, end] = [address.slice(0, 20), address.slice(20)];
+
+		expect(
+			notes({ content: `<span>${start}</span><span>${end}</span><p>Next</p>` }, device),
+		).toBe("<span>podnotes-private-feed:Paid</span><span></span><p>Next</p>");
+	});
+
+	test.each([
+		["<p>Feed: %<br>%</p>", "<p>Feed: podnotes-private-feed:Paid<br></p>"],
+		["<p>Feed: %<br>%<br>Next</p>", "<p>Feed: podnotes-private-feed:Paid<br><br>Next</p>"],
+		[
+			"<div>Feed: %</div><div>%</div><p>Next</p>",
+			"<div>Feed: podnotes-private-feed:Paid</div><div></div><p>Next</p>",
+		],
+	])("split over the lines of %s, is redacted", (html, expected) => {
+		const content = html.replace("%", address.slice(0, 20)).replace("%", address.slice(20));
+
+		expect(notes({ content }, device)).toBe(expected);
+	});
+
+	test("keeps its placeholder whole when both end in the same letter", () => {
+		const feedUrl = "https://show.test/feed.xml?auth=s3cret&format=xml";
+		const content = "<p>https://show.test/<b>feed.xml?auth=s3cret&amp;format=xml</b> now</p>";
+
+		expect(notes({ feedUrl, podcastName: "Level", content })).toBe(
+			"<p>podnotes-private-feed:Level<b></b> now</p>",
+		);
+	});
+
+	test("written twice, is redacted twice", () => {
+		const split = address.replace("s3cret", "<b>s3cret</b>");
+
+		expect(notes({ content: `<p>${split} or<br>${split} now</p>` }, device)).toBe(
+			"<p>podnotes-private-feed:Paid<b></b> or<br>podnotes-private-feed:Paid<b></b> now</p>",
+		);
+	});
+
+	test("leaves the markup and links around it as they are", () => {
+		const content = `<p><a href="https://a.test">Site</a>: ${address.replace("s3cret", "<b>s3cret</b>")}, <a href="https://b.test">more</a></p>`;
+
 		expect(notes({ content }, device)).toBe(
-			"<p>Your feed: podnotes-private-feed:Paid. Enjoy</p><p><b>End</b></p>",
+			'<p><a href="https://a.test" target="_blank" rel="noopener noreferrer">Site</a>: podnotes-private-feed:Paid<b></b>, <a href="https://b.test" target="_blank" rel="noopener noreferrer">more</a></p>',
+		);
+	});
+
+	test("does not bring a script's or a style's source into the notes", () => {
+		const content = `<div>Feed: ${address.replace("s3cret", "<b>s3cret</b>")} <script>alert(1)</script><style>p { color: red }</style></div>`;
+
+		expect(notes({ content }, device)).toBe(
+			"<div>Feed: podnotes-private-feed:Paid<b></b> </div>",
 		);
 	});
 

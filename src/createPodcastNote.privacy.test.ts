@@ -299,3 +299,26 @@ test("a feed note for an unsubscribed private feed writes no feed address", () =
 		"Paid podnotes-private-feed",
 	);
 });
+
+test.each([
+	["a style", "<style>x</style>"],
+	["a script", "<script>x</script>"],
+	["a title", "<title>x</title>"],
+	["an iframe", "<iframe>x</iframe>"],
+	["an image", '<img src="https://t.test/a.png">'],
+])("a note redacts an address whose halves %s stood between", (_name, between) => {
+	noteVault(true);
+	const split = `<p><i>${address.slice(0, 20)}</i>${between}<i>${address.slice(20)}</i><br>Next</p>`;
+	const note = NoteTemplateEngine("{{description}}", { ...episode, description: split });
+
+	expect(note).toBe(`<p><i>${placeholder}</i><i></i><br>Next</p>`);
+});
+
+test("a note takes no script or style source from beside a redacted address", () => {
+	noteVault(true);
+	const description = `<div>${address.replace("NOTE", "<b>NOTE</b>")} <script>alert(1)</script><style>p { color: red }</style></div>`;
+
+	expect(NoteTemplateEngine("{{description}}", { ...episode, description })).toBe(
+		`<div>${placeholder}<b></b> </div>`,
+	);
+});

@@ -2,14 +2,11 @@ import { type App, Modal, sanitizeHTMLToDom } from "obsidian";
 import type { Device } from "src/services/privateFeeds";
 import type { Episode } from "src/types/Episode";
 import checkStringIsUrl from "src/utility/checkStringIsUrl";
-import { parseFeedHtml } from "src/utility/feedHtml";
+import { BLOCKS, parseFeedHtml, redactFeedHtml } from "src/utility/feedHtml";
 
+/** Media, controls, and what a browser never shows, such as a title in the body. */
 const EMBEDDED =
-	"img, picture, iframe, video, audio, source, svg, math, canvas, object, embed, link, script, style, noscript, template, input, button, select, textarea";
-
-/** Elements that break lines themselves. Text without any is plain, and its own line breaks count. */
-const BLOCKS =
-	"address, article, aside, blockquote, br, dd, details, div, dl, dt, figcaption, figure, footer, h1, h2, h3, h4, h5, h6, header, hr, li, main, nav, ol, p, pre, section, table, ul";
+	"img, picture, iframe, video, audio, source, svg, math, canvas, object, embed, link, script, style, noscript, template, title, datalist, dialog, rp, noembed, noframes, input, button, select, textarea";
 
 /** A character that shows. Feeds send paragraphs that hold only a zero-width space. */
 const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}]/u;
@@ -22,14 +19,17 @@ const VISIBLE = /[^\s\p{Default_Ignorable_Code_Point}]/u;
 export function episodeDescription(episode: Episode, device: Device): DocumentFragment | undefined {
 	for (const html of [episode.content, episode.description]) {
 		if (!html?.trim()) continue;
-		const body = parseFeedHtml(html.trim(), episode, device);
-		for (const element of body.querySelectorAll(EMBEDDED)) {
-			const holder = element.parentElement;
-			element.remove();
-			// An image's own paragraph would leave a gap.
-			if (holder?.matches("p:empty")) holder.remove();
-		}
+		const body = parseFeedHtml(html.trim());
+		const embedded = [...body.querySelectorAll(EMBEDDED)];
+		// A paragraph that held only an image or an empty link would leave a gap.
+		const holders = [...embedded, ...body.querySelectorAll("a")].map((element) =>
+			element.closest("p, figure"),
+		);
+		for (const element of embedded) element.remove();
+		for (const holder of holders)
+			if (holder && !VISIBLE.test(holder.textContent ?? "")) holder.remove();
 		const notes = sanitizeHTMLToDom(body.innerHTML);
+		redactFeedHtml(notes, episode, device);
 		if (!VISIBLE.test(notes.textContent ?? "")) continue;
 		for (const element of notes.querySelectorAll("*")) {
 			const href = element.getAttribute("href") ?? "";
@@ -57,6 +57,7 @@ export function showDescription(app: App, episode: Episode, device: Device): voi
 	modal.titleEl.setText(episode.title);
 	const { contentEl } = modal;
 	contentEl.classList.add("markdown-rendered");
+	// Text without any block is plain, and its own line breaks count.
 	contentEl.classList.toggle("is-plain", !notes.querySelector(BLOCKS));
 	// Obsidian focuses the first tab stop, so the arrow keys scroll the notes.
 	contentEl.tabIndex = 0;
