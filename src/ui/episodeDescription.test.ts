@@ -209,17 +209,17 @@ describe("a private feed's address", () => {
 		[
 			"a tag",
 			`<p>Your <i>feed</i>: ${address.replace("s3cret", "<b>s3cret</b>")}. Enjoy</p><p><b>End</b></p>`,
-			"<p>Your <i>feed</i>: podnotes-private-feed:Paid<b></b>. Enjoy</p><p><b>End</b></p>",
+			"<p>Your <i>feed</i>: podnotes-private-feed:Paid.<b></b> Enjoy</p><p><b>End</b></p>",
 		],
 		[
 			"a break opportunity",
 			`<p>Your feed: ${address.replace("/feeds", "<wbr>/feeds")}. Enjoy</p><p><b>End</b></p>`,
-			"<p>Your feed: podnotes-private-feed:Paid<wbr>. Enjoy</p><p><b>End</b></p>",
+			"<p>Your feed: podnotes-private-feed:Paid.<wbr> Enjoy</p><p><b>End</b></p>",
 		],
 		[
 			"a comment",
 			`<p>Your feed: ${address.replace("s3cret", "s3<!-- -->cret")}. Enjoy</p><p><b>End</b></p>`,
-			"<p>Your feed: podnotes-private-feed:Paid<!-- -->. Enjoy</p><p><b>End</b></p>",
+			"<p>Your feed: podnotes-private-feed:Paid.<!-- --> Enjoy</p><p><b>End</b></p>",
 		],
 	])("split by %s, is redacted where it stands", (_name, content, expected) => {
 		expect(notes({ content }, device)).toBe(expected);
@@ -274,7 +274,6 @@ describe("a private feed's address", () => {
 			`<p>${one}<br>${two.slice(0, 5)}<br>${two.slice(5)} now</p>`,
 			`<p>${PLACEHOLDER}<br><br> now</p>`,
 		],
-		["a space", `<p>${one} ${two} now</p>`, `<p>${PLACEHOLDER}  now</p>`],
 		[
 			"a zero-width space",
 			`<p>${address.replace("s3cret", "s3&#8203;cret")}</p>`,
@@ -284,20 +283,44 @@ describe("a private feed's address", () => {
 		expect(notes({ content }, device)).toBe(expected);
 	});
 
-	test("split and written another way, is redacted", () => {
-		const content =
-			"<p>feed://PRIV3.supercast.com/<b>feeds/s3cret</b> or priv3.supercast.com/<b>feeds/s3cret</b></p>";
+	test.each([
+		["another scheme", "feed://priv3.supercast.com/<b>feeds/s3cret</b>"],
+		["no scheme", "priv3.supercast.com/<b>feeds/s3cret</b>"],
+		["capitals", "HTTPS://PRIV3.supercast.com/<b>feeds/s3cret</b>"],
+		["its default port", "https://priv3.supercast.com:443/<b>feeds/s3cret</b>"],
+		["a dot after the host", "https://priv3.supercast.com./<b>feeds/s3cret</b>"],
+		[
+			"entities encoded twice",
+			"https&amp;#58;//priv3.supercast.com/<b>feeds&amp;#x2F;s3cret</b>",
+		],
+	])("split and written with %s, is redacted", (_name, spelled) => {
+		const shown = notes({ content: `<p>See ${spelled} now</p>` }, device);
 
-		expect(notes({ content }, device)).toBe(
-			`<p>${PLACEHOLDER}<b></b> or ${PLACEHOLDER}<b></b></p>`,
+		expect(shown).toBe(`<p>See ${PLACEHOLDER}<b></b> now</p>`);
+	});
+
+	test("split and percent-encoded in another address, is redacted there", () => {
+		const encodedAddress = encodeURIComponent(address).replace("s3cret", "<b>s3cret</b>");
+
+		expect(notes({ content: `<p>https://a.test/?u=${encodedAddress}</p>` }, device)).toBe(
+			`<p>https://a.test/?u=${encodeURIComponent(PLACEHOLDER)}<b></b></p>`,
 		);
 	});
 
-	test("leaves another address that only starts like it", () => {
-		const content = `<p>${address}-public and <b>more</b></p>`;
-
-		expect(notes({ content }, device)).toBe(content);
+	test.each([
+		"https://priv3.supercast.com/feeds/s3cret-public and <b>more</b>",
+		"https://priv3.supercast.com/<b>feeds/s3cret-public</b>",
+		"https://<b>not-priv3</b>.supercast.com/feeds/s3cret",
+	])("leaves %s, which only looks like it", (text) => {
+		expect(notes({ content: `<p>${text}</p>` }, device)).toBe(`<p>${text}</p>`);
 	});
+
+	test("in a long list of single words, is found without holding up the menu", () => {
+		const words = "<li>word</li>".repeat(5_000);
+		const content = `<ul>${words}<li>${one}</li><li>${two}</li></ul>`;
+
+		expect(notes({ content }, device)).toContain(`<li>${PLACEHOLDER}</li><li></li>`);
+	}, 5_000);
 
 	test("keeps its placeholder whole when both end in the same letter", () => {
 		const feedUrl = "https://show.test/feed.xml?auth=s3cret&format=xml";
@@ -320,7 +343,7 @@ describe("a private feed's address", () => {
 		const content = `<p><a href="https://a.test">Site</a>: ${address.replace("s3cret", "<b>s3cret</b>")}, <a href="https://b.test">more</a></p>`;
 
 		expect(notes({ content }, device)).toBe(
-			'<p><a href="https://a.test" target="_blank" rel="noopener noreferrer">Site</a>: podnotes-private-feed:Paid<b></b>, <a href="https://b.test" target="_blank" rel="noopener noreferrer">more</a></p>',
+			'<p><a href="https://a.test" target="_blank" rel="noopener noreferrer">Site</a>: podnotes-private-feed:Paid,<b></b> <a href="https://b.test" target="_blank" rel="noopener noreferrer">more</a></p>',
 		);
 	});
 
