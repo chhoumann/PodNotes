@@ -3,6 +3,36 @@
  * charcoal by night. */
 @import "@fontsource-variable/bricolage-grotesque/opsz.css";
 
+/* Arial, scaled to the widths and heights of Inter and Bricolage Grotesque. Text set in
+ * these while the web fonts load keeps its lines and its place when they arrive. */
+@font-face {
+	font-family: "Inter Fallback";
+	font-weight: 100 500;
+	src: local("Arial"), local("Liberation Sans");
+	size-adjust: 105.64%;
+	ascent-override: 91.7%;
+	descent-override: 22.83%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Inter Fallback";
+	font-weight: 501 900;
+	src: local("Arial Bold"), local("Liberation Sans Bold");
+	size-adjust: 100.26%;
+	ascent-override: 96.62%;
+	descent-override: 24.06%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Bricolage Fallback";
+	font-weight: 200 800;
+	src: local("Arial Bold"), local("Liberation Sans Bold");
+	size-adjust: 98.15%;
+	ascent-override: 94.75%;
+	descent-override: 27.51%;
+	line-gap-override: 0%;
+}
+
 html:root,
 html:root[data-theme="dark"] {
 	--og-canvas: #111215;
@@ -118,10 +148,15 @@ html:root[data-theme="light"] {
 	--pn-closing-mid: #a83228;
 }
 
+html:root {
+	--og-font-sans: "Inter Variable", "Inter Fallback", -apple-system, BlinkMacSystemFont,
+		"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 :root {
 	/* The recording light: buttons, sliders, and white text on red. */
 	--pn-red: #c24136;
-	--pn-font-display: "Bricolage Grotesque Variable", var(--og-font-sans);
+	--pn-font-display: "Bricolage Grotesque Variable", "Bricolage Fallback", var(--og-font-sans);
 }
 
 .og-title-row h1,

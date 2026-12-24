@@ -83,11 +83,17 @@ if (here && here.getBoundingClientRect().bottom > innerHeight - 24) pane.scrollT
 	],
 });
 
-const header = fileURLToPath(new URL("./src/components/Header.astro", import.meta.url));
+/** The theme's components that this site replaces with its own from src/components. */
+const overrides = new Map(
+	["Head", "Header"].map((name) => [
+		`virtual:starlight/components/${name}`,
+		fileURLToPath(new URL(`./src/components/${name}.astro`, import.meta.url)),
+	]),
+);
 
 /**
  * Adds PodNotes' colors, headings, and screenshot styles to every page, after the theme's,
- * and wraps the theme's header.
+ * and swaps in its own head and header.
  * @type {import("astro").AstroIntegration}
  */
 const podnotesSite = {
@@ -98,16 +104,17 @@ const podnotesSite = {
 				vite: {
 					plugins: [
 						{
-							name: "podnotes-header",
+							name: "podnotes-components",
 							enforce: "pre",
-							resolveId: (id) =>
-								id === "virtual:starlight/components/Header"
-									? "\0podnotes-header"
-									: undefined,
-							load: (id) =>
-								id === "\0podnotes-header"
-									? `export { default } from ${JSON.stringify(header)};`
-									: undefined,
+							resolveId: (id) => (overrides.has(id) ? `\0podnotes:${id}` : undefined),
+							load: (id) => {
+								const file =
+									id.startsWith("\0podnotes:") &&
+									overrides.get(id.slice("\0podnotes:".length));
+								return file
+									? `export { default } from ${JSON.stringify(file)};`
+									: undefined;
+							},
 						},
 					],
 				},
@@ -124,6 +131,8 @@ const podnotesSite = {
 /** @type {import("astro").AstroUserConfig} */
 const config = {
 	...theme,
+	// The first paint waits for the page alone, not for a second trip to fetch its CSS.
+	build: { inlineStylesheets: "always" },
 	// src/pages/index.astro renders the home page. content/docs/index.md holds the same
 	// facts as text for /index.md, llms.txt, and search, and gives way to it.
 	prerenderConflictBehavior: "ignore",

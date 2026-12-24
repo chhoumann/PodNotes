@@ -4,11 +4,20 @@ import { readFileSync } from "node:fs";
 import { escape, media } from "./media.mjs";
 
 // A clip shows its poster and a play button, and loops once a reader starts it.
+// The poster loads as the clip comes near, which a clip hidden by the theme never does.
 const CLIP_SCRIPT = `<script>
+const posters = new IntersectionObserver((entries) => {
+	for (const { isIntersecting, target } of entries) {
+		if (!isIntersecting) continue;
+		target.poster = target.dataset.poster;
+		posters.unobserve(target);
+	}
+}, { rootMargin: "50%" });
 for (const clip of document.querySelectorAll(".pn-clip")) {
 	const video = clip.querySelector("video");
 	const button = clip.querySelector("button");
 	video.controls = false;
+	posters.observe(video);
 	button.hidden = false;
 	button.addEventListener("click", () => video.play());
 	video.addEventListener("click", () => video.pause());
@@ -34,7 +43,10 @@ export const podnotesMedia = {
 	element: {
 		filter: ["img"],
 		async visit(node, ctx) {
-			const html = await media(String(node.properties.src ?? ""), node.properties.alt ?? "");
+			const src = String(node.properties.src ?? "");
+			const first = src.startsWith("/screenshots/") && !ctx.data.podnotesShots;
+			ctx.data.podnotesShots ||= first;
+			const html = await media(src, node.properties.alt ?? "", undefined, first);
 			if (!html) return;
 			ctx.replaceNode(node, { type: "raw", value: html });
 			ctx.data.podnotesClips ||= html.includes("<video");
