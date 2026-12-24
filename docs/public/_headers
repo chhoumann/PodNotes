@@ -1,0 +1,10 @@
+# HTML pages. Five minutes lets a page fetched on hover, or left a moment ago, open
+# without another trip to the server. Styles are inline, so a page never outlives its CSS.
+/
+  Cache-Control: public, max-age=300
+/*/
+  Cache-Control: public, max-age=300
+
+# Names in here carry a content hash, so a changed file gets a new name.
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable

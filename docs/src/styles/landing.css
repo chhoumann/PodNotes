@@ -1,5 +1,15 @@
 /* The home page (src/pages/index.astro) and its demo (src/components/Demo.astro). */
 
+/* The one letter the demo needs from Inter's 133 KB extended Latin
+ * file: pyftsubset inter-latin-ext-opsz-normal.woff2 --unicodes=U+0107 */
+@font-face {
+	font-family: "Inter Variable";
+	font-weight: 100 900;
+	font-display: swap;
+	src: url("../fonts/inter-c-acute.woff2") format("woff2-variations");
+	unicode-range: U+107;
+}
+
 :root[data-has-hero] {
 	--pn-gutter: 1.25rem;
 	--pn-wide: 75rem;

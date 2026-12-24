@@ -22,6 +22,11 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   `src/components/Header.astro` adds its **Docs** link to the theme's header.
   `src/content/docs/index.md` holds the same facts as text, for `/index.md` and
   `llms.txt`. When you change one, change the other.
+- `src/components/Head.astro` takes the place of the theme's head and preloads the
+  two fonts every page shows first. The build puts all CSS inline, so a page's first
+  paint waits for nothing but the page.
+- `public/_headers` sets how long browsers keep pages and hashed files. Cloudflare
+  Pages applies it to every deployment, previews included.
 - `src/content/docs/` holds the pages as markdown. Each page sets `slug:`
   frontmatter to its URL path. For example, `slug: commands` serves
   `/commands/`, and `slug: index` serves `/`. The build fails if a page has no

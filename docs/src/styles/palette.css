@@ -3,6 +3,63 @@
  * charcoal by night. */
 @import "@fontsource-variable/bricolage-grotesque/opsz.css";
 
+/* Arial, and Roboto for Android, scaled to the widths and heights of Inter and Bricolage
+ * Grotesque. Text set in these while the web fonts load keeps its place when they arrive. */
+@font-face {
+	font-family: "Inter Fallback";
+	font-weight: 100 500;
+	src: local("Arial"), local("Liberation Sans");
+	size-adjust: 105.64%;
+	ascent-override: 91.7%;
+	descent-override: 22.83%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Inter Fallback";
+	font-weight: 501 900;
+	src: local("Arial Bold"), local("Liberation Sans Bold");
+	size-adjust: 100.26%;
+	ascent-override: 96.62%;
+	descent-override: 24.06%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Bricolage Fallback";
+	font-weight: 200 800;
+	src: local("Arial Bold"), local("Liberation Sans Bold");
+	size-adjust: 98.15%;
+	ascent-override: 94.75%;
+	descent-override: 27.51%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Inter Fallback Roboto";
+	font-weight: 100 500;
+	src: local("Roboto");
+	size-adjust: 105.99%;
+	ascent-override: 91.4%;
+	descent-override: 22.76%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Inter Fallback Roboto";
+	font-weight: 501 900;
+	src: local("Roboto Bold"), local("Roboto");
+	size-adjust: 106.9%;
+	ascent-override: 90.62%;
+	descent-override: 22.56%;
+	line-gap-override: 0%;
+}
+@font-face {
+	font-family: "Bricolage Fallback Roboto";
+	font-weight: 200 800;
+	src: local("Roboto Bold"), local("Roboto");
+	size-adjust: 104.94%;
+	ascent-override: 88.62%;
+	descent-override: 25.73%;
+	line-gap-override: 0%;
+}
+
 html:root,
 html:root[data-theme="dark"] {
 	--og-canvas: #111215;
@@ -118,10 +175,18 @@ html:root[data-theme="light"] {
 	--pn-closing-mid: #a83228;
 }
 
+html:root {
+	--og-font-sans: "Inter Variable", "Inter Fallback", "Inter Fallback Roboto", -apple-system,
+		BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	/* The theme's 68ch, as Inter draws it. In ch, the column would change width with the font. */
+	--og-measure: 42.5rem;
+}
+
 :root {
 	/* The recording light: buttons, sliders, and white text on red. */
 	--pn-red: #c24136;
-	--pn-font-display: "Bricolage Grotesque Variable", var(--og-font-sans);
+	--pn-font-display: "Bricolage Grotesque Variable", "Bricolage Fallback",
+		"Bricolage Fallback Roboto", var(--og-font-sans);
 }
 
 .og-title-row h1,
