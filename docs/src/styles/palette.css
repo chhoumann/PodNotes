@@ -151,6 +151,8 @@ html:root[data-theme="light"] {
 html:root {
 	--og-font-sans: "Inter Variable", "Inter Fallback", -apple-system, BlinkMacSystemFont,
 		"Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	/* The theme's 68ch, as Inter draws it. In ch, the column would change width with the font. */
+	--og-measure: 42.5rem;
 }
 
 :root {
