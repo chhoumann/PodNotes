@@ -72,7 +72,7 @@ export interface WriterEvents {
 const CHECKPOINT_INTERVAL_MS = 10_000;
 // A program writing data.json in place empties the file first. Obsidian waits as
 // long before its own check.
-const REPORT_SETTLE_MS = 50;
+export const REPORT_SETTLE_MS = 50;
 
 /**
  * Writes data.json without clobbering changes another device synced in. Every
@@ -410,8 +410,11 @@ export class DataFileWriter<Doc> {
 		}
 
 		const merged = this.adopt(disk, this.local());
-		if (!this.rewritePending && jsonValuesEqual(merged, disk)) this.cancelTimer();
-		else this.request();
+		if (!this.rewritePending && jsonValuesEqual(merged, disk)) {
+			// The file holds every edit, so a failed write has nothing left to save.
+			this.failedWrite = null;
+			this.cancelTimer();
+		} else this.request();
 	}
 
 	private adopt(disk: Doc, captured: Doc): Doc {

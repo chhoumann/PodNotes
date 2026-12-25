@@ -1,3 +1,4 @@
+import type { ObsidianClient } from "obsidian-e2e";
 import { expect, onTestFinished, test } from "vitest";
 import { createPodNotesE2EHarness, type PodNotesData } from "./harness";
 import { showLibrary, showPodNotes } from "./journey/actions";
@@ -16,6 +17,16 @@ const FEED: FixtureFeed = {
 };
 const PROGRESS_KEY = "Handoff Podcast::Handoff Episode";
 const POLL = { timeout: WAIT_OPTS.timeoutMs, interval: WAIT_OPTS.intervalMs };
+
+/**
+ * Resolves once PodNotes has read its last save back. A change made to data.json before
+ * that meets the save, and PodNotes keeps its own position.
+ */
+async function savesSettled(obsidian: ObsidianClient): Promise<void> {
+	await obsidian.dev.evalJsonAsync(
+		`(async () => { await app.plugins.plugins.${PLUGIN_ID}.flushSaves(); return true; })()`,
+	);
+}
 
 const SAVED_AFTER = { hide: 45, seek: 25, "native seek": 42 };
 
@@ -38,6 +49,7 @@ for (const [action, expected] of Object.entries(SAVED_AFTER)) {
 			(data) => data.playedEpisodes?.[PROGRESS_KEY]?.time === before.seconds,
 			WAIT_OPTS,
 		);
+		await savesSettled(obsidian);
 		expect(before.seconds).toBeLessThan(45);
 
 		await obsidian.dev.evalJson(`(() => {
@@ -161,6 +173,7 @@ for (const [sync, expected] of Object.entries(PLAY_AFTER_END)) {
 		expect(ended.seconds).toBeGreaterThan(59);
 
 		if (expected > 0) {
+			await savesSettled(obsidian);
 			await plugin.data<PodNotesData>().patch((data) => {
 				const progress = data.playedEpisodes?.[PROGRESS_KEY];
 				if (!progress) throw new Error("The ended episode has no saved progress.");
@@ -202,9 +215,7 @@ for (const [sync, expected] of Object.entries(PLAY_AFTER_END)) {
 			(state) => !state.playing && state.media?.paused === true,
 			"paused again",
 		);
-		await obsidian.dev.evalJsonAsync(
-			`(async () => { await app.plugins.plugins.${PLUGIN_ID}.flushSaves(); return true; })()`,
-		);
+		await savesSettled(obsidian);
 		const progress = (await plugin.data<PodNotesData>().read()).playedEpisodes?.[PROGRESS_KEY];
 		expect(progress).toMatchObject({ time: paused.seconds, finished: false });
 		expect(progress?.time).toBeGreaterThanOrEqual(expected);

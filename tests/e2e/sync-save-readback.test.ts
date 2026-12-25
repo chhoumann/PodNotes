@@ -12,8 +12,15 @@ const getContext = createPodNotesE2EHarness("sync-save-readback");
 
 const FAILURE = "PodNotes could not save your changes.";
 
-/** Replaces data.json with `external` between the next save's write and its readback. */
-async function replaceNextWrite(obsidian: ObsidianClient, external: unknown): Promise<void> {
+/**
+ * Replaces data.json with `external` between the next save's write and its readback. With
+ * `halfWritten`, the readback finds only the start of it, and the rest follows 10 ms later.
+ */
+async function replaceNextWrite(
+	obsidian: ObsidianClient,
+	external: unknown,
+	{ halfWritten = false } = {},
+): Promise<void> {
 	const { plugin } = getContext();
 	await obsidian.dev.evalJson(`(() => {
 		const adapter = app.vault.adapter;
@@ -30,7 +37,10 @@ async function replaceNextWrite(obsidian: ObsidianClient, external: unknown): Pr
 			if (file === ${jsLiteral(await plugin.dataPath())}) {
 				probe.writes++;
 				if (!probe.injected) {
-					require("fs").writeFileSync(file, ${jsLiteral(JSON.stringify(external))});
+					const text = ${jsLiteral(JSON.stringify(external))};
+					const replace = (contents) => require("fs").writeFileSync(file, contents);
+					replace(${halfWritten} ? text.slice(0, 100) : text);
+					if (${halfWritten}) setTimeout(() => replace(text), 10);
 					probe.injected = true;
 				}
 			}
@@ -63,36 +73,42 @@ async function settledProbe(obsidian: ObsidianClient) {
 	);
 }
 
-test("merges a sync replacement during a settings save without a failure Notice", async () => {
-	const { obsidian, plugin } = getContext();
-	await plugin.updateDataAndReload<PodNotesData>((data) => {
-		data.skipForwardLength = 15;
-		data.savedFeeds = {};
-	}, RELOAD_OPTIONS);
-	await openPodNotesSettings(obsidian);
-	const external = await plugin.data<PodNotesData>().read();
-	external.savedFeeds = {
-		Synced: { title: "Synced", url: "https://example.com/synced.xml", artworkUrl: "" },
-	};
-	await replaceNextWrite(obsidian, external);
-	await saveSkipForward(obsidian);
-	const disk = await plugin.waitForData<PodNotesData>(
-		(data) => data.skipForwardLength === 25 && Boolean(data.savedFeeds?.Synced),
-		WAIT_OPTS,
-	);
-	const result = await settledProbe(obsidian);
-	console.info(JSON.stringify({ ...result, disk, version: await obsidian.exec("version") }));
-	const directory = resolve(".obsidian-e2e-artifacts/sync-save-readback");
-	await mkdir(directory, { recursive: true });
-	await obsidian.dev.screenshot(resolve(directory, "after-save.png"));
-	expect(result.injected).toBe(true);
-	expect(disk.savedFeeds?.Synced).toEqual(external.savedFeeds.Synced);
-	expect(
-		await obsidian.dev.evalJson("app.plugins.plugins.podnotes.settings.skipForwardLength"),
-	).toBe(25);
-	expect(result.writes).toBe(2);
-	expect(result.notices).not.toContain(FAILURE);
-});
+test.each([
+	{ replacement: "a sync replacement", halfWritten: false },
+	{ replacement: "a half-written sync replacement", halfWritten: true },
+])(
+	"merges $replacement during a settings save without a failure Notice",
+	async ({ halfWritten }) => {
+		const { obsidian, plugin } = getContext();
+		await plugin.updateDataAndReload<PodNotesData>((data) => {
+			data.skipForwardLength = 15;
+			data.savedFeeds = {};
+		}, RELOAD_OPTIONS);
+		await openPodNotesSettings(obsidian);
+		const external = await plugin.data<PodNotesData>().read();
+		external.savedFeeds = {
+			Synced: { title: "Synced", url: "https://example.com/synced.xml", artworkUrl: "" },
+		};
+		await replaceNextWrite(obsidian, external, { halfWritten });
+		await saveSkipForward(obsidian);
+		const disk = await plugin.waitForData<PodNotesData>(
+			(data) => data.skipForwardLength === 25 && Boolean(data.savedFeeds?.Synced),
+			WAIT_OPTS,
+		);
+		const result = await settledProbe(obsidian);
+		console.info(JSON.stringify({ ...result, disk, version: await obsidian.exec("version") }));
+		const directory = resolve(".obsidian-e2e-artifacts/sync-save-readback");
+		await mkdir(directory, { recursive: true });
+		await obsidian.dev.screenshot(resolve(directory, "after-save.png"));
+		expect(result.injected).toBe(true);
+		expect(disk.savedFeeds?.Synced).toEqual(external.savedFeeds.Synced);
+		expect(
+			await obsidian.dev.evalJson("app.plugins.plugins.podnotes.settings.skipForwardLength"),
+		).toBe(25);
+		expect(result.writes).toBe(2);
+		expect(result.notices).not.toContain(FAILURE);
+	},
+);
 
 test("protects a private feed address that a sync copies back during a settings save", async () => {
 	const { obsidian, plugin } = getContext();
