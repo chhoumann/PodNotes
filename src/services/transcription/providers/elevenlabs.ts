@@ -19,9 +19,6 @@ export const elevenlabs: Provider = {
 			maxSeconds: 15 * 60 * 60,
 		},
 	],
-	// An episode of 54 minutes is answered in about 30 s, but an address ElevenLabs cannot
-	// resolve gets no answer for over a minute.
-	timeoutMs: 10 * 60_000,
 
 	async transcribe({ apiKey, model, speakers, audio }, send) {
 		const form = new FormData();

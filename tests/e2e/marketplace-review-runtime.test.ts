@@ -385,8 +385,8 @@ describe("marketplace review runtime paths", () => {
 	test("normalizes raw async rejection reasons to Error objects in the live bundle", async () => {
 		const { obsidian } = getContext();
 		const result = await evalJsonAsync<{
-			lifecycle: { isError: boolean; message: string };
-			abort: { isError: boolean; message: string };
+			lookup: { isError: boolean; message: string };
+			cancelled: string;
 			save: { isError: boolean; message: string };
 		}>(
 			obsidian,
@@ -406,31 +406,35 @@ describe("marketplace review runtime paths", () => {
 				}
 
 				const service = podnotes.getTranscriptionService();
-				let lifecycle;
+				const { feeds, api } = podnotes;
+				Object.defineProperty(api, "podcast", {
+					configurable: true,
+					value: { title: "Raw", podcastName: "Raw", streamUrl: "https://example.com/raw.mp3" },
+				});
+				let lookup;
+				let cancelled;
 				try {
-					await service.waitForLifecycle(Promise.reject("raw lifecycle failure"));
-					lifecycle = { isError: false, message: "resolved" };
-				} catch (error) {
-					lifecycle = { isError: error instanceof Error, message: error?.message ?? String(error) };
+					feeds.load = () => Promise.reject("raw lookup failure");
+					lookup = await service.transcribeCurrentEpisode().then(
+						() => ({ isError: false, message: "resolved" }),
+						(error) => ({ isError: error instanceof Error, message: error?.message ?? String(error) }),
+					);
+					feeds.load = () => new Promise(() => {});
+					const pending = service.transcribeCurrentEpisode();
+					service.cancelAll();
+					cancelled = await pending.then(() => "resolved", String);
+				} finally {
+					delete feeds.load;
+					delete api.podcast;
 				}
 
-				const pending = service.waitForLifecycle(new Promise(() => {}));
-				service.lifetimeAbortController.abort("raw abort reason");
-				let abort;
-				try {
-					await pending;
-					abort = { isError: false, message: "resolved" };
-				} catch (error) {
-					abort = { isError: error instanceof Error, message: error?.message ?? String(error) };
-				}
-
-				return { abort, lifecycle, save };
+				return { cancelled, lookup, save };
 			})()`,
 		);
 
 		expect(result).toEqual({
-			lifecycle: { isError: true, message: "PodNotes transcription failed." },
-			abort: { isError: true, message: "PodNotes transcription was aborted." },
+			lookup: { isError: true, message: "PodNotes transcription failed." },
+			cancelled: "resolved",
 			save: { isError: true, message: "PodNotes could not save its settings." },
 		});
 		expect(await obsidian.dev.runtimeErrors()).toEqual([]);

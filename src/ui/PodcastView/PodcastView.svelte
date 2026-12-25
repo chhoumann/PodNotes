@@ -162,7 +162,7 @@
 							class="pn-iconbtn"
 							aria-label="Refresh all feeds"
 							disabled={!$online}
-							onclick={() => feeds.load($feeds.keys(), "network")}
+							onclick={() => feeds.load($feeds.keys(), "restart")}
 							{@attach icon("refresh-cw")}
 						></button>
 					{:else if head.action === "podcast" && page.kind === "feed"}

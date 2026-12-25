@@ -63,7 +63,7 @@ export class PodcastSearch implements Readable<SearchState> {
 			});
 		} else if (url?.protocol === "http:" || url?.protocol === "https:") {
 			void this.run(run, "feed", async () => [
-				{ feed: await this.feeds.channelAt({ url: url.href }), via: "RSS feed" },
+				{ feed: await this.feeds.channelAt({ url: url.href }, "restart"), via: "RSS feed" },
 			]);
 		} else {
 			this.searchSoon(text, run);

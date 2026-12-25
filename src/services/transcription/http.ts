@@ -1,4 +1,4 @@
-import { requestWithTimeout, TimeoutError } from "src/utility/networkRequest";
+import { MAX_NETWORK_TIMEOUT_MS, requestWithTimeout } from "src/utility/networkRequest";
 import type { Provider, ProviderRequest, Send } from "./providers/types";
 
 /** Why a transcription failed, as the user can act on it. */
@@ -12,8 +12,8 @@ export type FailureKind =
 	| "format"
 	| "rate-limited"
 	| "server"
+	| "too-large"
 	| "network"
-	| "timeout"
 	| "empty";
 
 export class TranscriptionError extends Error {
@@ -32,7 +32,6 @@ export class TranscriptionError extends Error {
 export interface FailureContext {
 	readonly provider: string;
 	readonly model: string;
-	readonly timeoutMs: number;
 	/** The host and port of a server at an address the user entered. */
 	readonly server?: string;
 }
@@ -53,6 +52,7 @@ const SENTENCES: Record<FailureKind, (context: FailureContext, status?: number) 
 	privacy: ({ provider, model }) =>
 		`${provider} does not offer the ${model} model under your ${provider} privacy settings. Change them there, or choose another model in the transcript settings.`,
 	rejected: ({ provider }) => `${provider} could not transcribe this audio.`,
+	"too-large": ({ provider }) => `${provider} refused this audio as too large.`,
 	unfetched: ({ provider }) => `${provider} could not fetch the episode.`,
 	format: ({ provider }) => `${provider} did not answer in a format PodNotes reads.`,
 	"rate-limited": ({ provider }) =>
@@ -62,8 +62,6 @@ const SENTENCES: Record<FailureKind, (context: FailureContext, status?: number) 
 		server
 			? `PodNotes could not reach the server at ${server}. Check the address in the transcript settings.`
 			: `Could not reach ${provider}. Check your connection.`,
-	timeout: ({ provider, timeoutMs }) =>
-		`${provider} did not answer within ${timeoutMs / 60_000} minutes.`,
 	empty: ({ provider }) => `${provider} found no speech in this episode.`,
 };
 
@@ -78,30 +76,33 @@ export function failure(
 
 /** The failures another send can get past. */
 const RETRIED: ReadonlySet<FailureKind> = new Set(["rate-limited", "server", "network"]);
-const MAX_SENDS = 3;
-const MAX_SERVER_RETRY_DELAY_MS = 60_000;
+/** Sends that may fail with no word from the server on when to try again. */
+const MAX_UNGUIDED_SENDS = 3;
 const EVERY_HTTP_STATUS = Array.from({ length: 500 }, (_, index) => 100 + index);
 
 function kindOf(status: number): FailureKind {
 	if (status === 401 || status === 403) return "auth";
 	if (status === 402) return "credits";
 	if (status === 404) return "model-unavailable";
+	if (status === 413) return "too-large";
 	if (status === 429) return "rate-limited";
 	if (status === 408 || status === 409 || status >= 500) return "server";
 	return "rejected";
 }
 
 /**
- * A request goes out at most three times, and only again after a failure another send can
- * get past. A timeout is not one: Obsidian's requestUrl cannot cancel, so the provider may
- * still be working, and a second send would be billed too. Neither is an answer that asks
- * to wait over a minute, because a sooner send would only upload the audio to be refused.
+ * A request goes out again only after a failure another send can get past. A server that
+ * says how long to wait is asked again after that long, as often as it says so, until the
+ * job is aborted. One that does not say gets three sends, since each uploads the audio
+ * again and may be billed.
  * requestUrl is used because providers do not allow Obsidian's origin, which rules out `fetch`.
  */
 export function createSender(
 	readFailure: Provider["failure"],
 	context: FailureContext,
 	signal: AbortSignal,
+	/** Told how long a server asked to wait before the next send. */
+	onWait?: (delayMs: number) => void,
 ): Send {
 	// Only an address the user entered may be on their own machine or network.
 	const privateHosts = context.server !== undefined;
@@ -114,15 +115,13 @@ export function createSender(
 				headers: request.headers,
 				contentType,
 				body,
-				timeoutMs: context.timeoutMs,
-				maxRequestBodyBytes: body.byteLength,
 				acceptedStatuses: EVERY_HTTP_STATUS,
 				privateHosts,
 				signal,
 			});
-		} catch (error) {
+		} catch {
 			if (signal.aborted) throw signal.reason;
-			throw failure(error instanceof TimeoutError ? "timeout" : "network", context);
+			throw failure("network", context);
 		}
 
 		const { status } = response;
@@ -143,20 +142,28 @@ export function createSender(
 	};
 
 	return async (request) => {
-		for (let sends = 1; ; sends++) {
+		for (let unguided = 0; ;) {
 			try {
 				return await sendOnce(request);
 			} catch (error) {
-				const again =
-					error instanceof TranscriptionError &&
-					RETRIED.has(error.kind) &&
-					sends < MAX_SENDS &&
-					(error.retryAfterMs ?? 0) <= MAX_SERVER_RETRY_DELAY_MS;
-				if (!again) throw error;
-				await wait(error.retryAfterMs ?? 1000 * sends, signal);
+				if (!(error instanceof TranscriptionError) || !RETRIED.has(error.kind)) throw error;
+				// Asking for no wait at all is no guidance, and would send in a tight loop.
+				if (error.retryAfterMs) {
+					onWait?.(error.retryAfterMs);
+					await wait(error.retryAfterMs, signal);
+				} else {
+					if (++unguided >= MAX_UNGUIDED_SENDS) throw error;
+					await wait(1000 * unguided, signal);
+				}
 			}
 		}
 	};
+}
+
+/** The bytes `form` adds to the files in it when sent. */
+export async function multipartOverhead(form: FormData): Promise<number> {
+	const { body } = await encode({ url: "https://localhost/", headers: {}, body: form });
+	return body.byteLength;
 }
 
 async function encode({
@@ -189,7 +196,14 @@ function serverRetryDelayMs(headers: Headers): number | undefined {
 	return delayMs >= 0 ? delayMs : undefined;
 }
 
-function wait(delayMs: number, signal: AbortSignal): Promise<void> {
+async function wait(delayMs: number, signal: AbortSignal): Promise<void> {
+	// A timer holds at most 32 bits, so a longer wait takes several.
+	for (let left = delayMs; left > 0; left -= MAX_NETWORK_TIMEOUT_MS) {
+		await sleep(Math.min(left, MAX_NETWORK_TIMEOUT_MS), signal);
+	}
+}
+
+function sleep(delayMs: number, signal: AbortSignal): Promise<void> {
 	return new Promise((resolve, reject) => {
 		const onAbort = () => {
 			window.clearTimeout(timeout);

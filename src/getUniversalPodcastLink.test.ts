@@ -114,8 +114,6 @@ describe("getUniversalPodcastLink", () => {
 
 		expect(queryiTunesMock).not.toHaveBeenCalled();
 		expect(requestMock).toHaveBeenCalledWith("https://pod.link/555.json?limit=1000", {
-			timeoutMs: 15_000,
-			maxResponseBytes: 4 * 1024 * 1024,
 			acceptedStatuses: [200],
 		});
 		expect(writeTextMock).toHaveBeenCalledWith("https://pod.link/555/episode/ep-123");

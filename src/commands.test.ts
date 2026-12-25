@@ -14,10 +14,15 @@ import { dataFileText } from "../tests/mocks/dataFileWriter";
 import { fakeEditor, editInTableCell } from "../tests/mocks/captureEditor";
 import { fakeQuickAdd, unusableQuickAdd } from "../tests/mocks/quickAdd";
 
-vi.mock("./utility/networkRequest", async (importOriginal) => ({
-	...(await importOriginal<typeof import("./utility/networkRequest")>()),
-	fetchTextWithTimeout: vi.fn(),
-}));
+vi.mock("./utility/networkRequest", async (importOriginal) => {
+	const { servedText } = await import("../tests/mocks/feeds");
+	const fetchText = vi.fn();
+	return {
+		...(await importOriginal<typeof import("./utility/networkRequest")>()),
+		fetchTextWithTimeout: fetchText,
+		requestText: servedText(fetchText),
+	};
+});
 
 const episode: Episode = {
 	title: "Saved Episode",
@@ -1212,6 +1217,22 @@ describe("Create episode note", () => {
 		const { commands } = await loadPlugin({ schemaVersion: 2, note: playing.note });
 
 		expect(command(commands)(true)).toBe(false);
+	});
+});
+
+describe("Cancel transcriptions", () => {
+	it("is offered only while a transcription runs, and ends it", async () => {
+		const { plugin, commands } = await loadPlugin({ schemaVersion: 2 });
+		const cancel = commands.find(({ id }) => id === "cancel-transcriptions")!.checkCallback!;
+		expect(cancel(true)).toBe(false);
+
+		const service = plugin.getTranscriptionService();
+		vi.spyOn(service, "busy", "get").mockReturnValue(true);
+		const cancelAll = vi.spyOn(service, "cancelAll");
+		expect(cancel(true)).toBe(true);
+		cancel(false);
+
+		expect(cancelAll).toHaveBeenCalledOnce();
 	});
 });
 

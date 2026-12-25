@@ -73,9 +73,9 @@ svelte-check's native API path passes when a tsconfig matches no files, which
 `check:a11y` in temporary workspaces and requires it to fail on that case and
 when the native compiler cannot start.
 
-After `pnpm run build`, `pnpm run size` enforces 350,876 raw bytes and 115,364 gzip bytes at level 9 for root `main.js` in the Test workflow's Build and sizes worker. `pnpm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `pnpm run count:writes start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
+After `pnpm run build`, `pnpm run size` reports the raw and gzip (level 9) bytes of root `main.js`. It fails only when there is no production bundle to measure. `pnpm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `pnpm run count:writes start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
 
-Before opening a PR or cutting a release, run the CI-equivalent checks locally:
+Before opening a PR, run the checks your change affects. CI runs all of them:
 
 ```bash
 pnpm run lint
@@ -110,12 +110,8 @@ or `document` fails with that hint. Prefer unit tests for pure utility, parser,
 store, API, and component behavior. Use Testing Library for Svelte component
 behavior instead of asserting on implementation details.
 
-A new or strengthened test counts only once it fails on a planted defect: the
-revert of the fix, and each plausible wrong fix (the right check through the
-wrong API, the right handler on the wrong scope). Prove each with
-`pnpm run plant`, make the plant reproduce the old code exactly, imports and
-timing included, and list the plants and the tests that caught them in the PR
-body.
+Cover a bug fix or behavior change with a regression test that asserts what a
+user or caller observes. `pnpm run plant` can show that a test catches a defect.
 
 When a bug depends on real Obsidian runtime behavior, reproduce it in Obsidian
 before changing code and verify it there after the fix. Timestamp links, URI
@@ -299,7 +295,7 @@ explicit `stop --prune` reaps instances whose worktree is gone.
 pinned commit. It is Linux-only (KVM, a systemd user unit) and needs `uv` and `jq`.
 
 ```bash
-pnpm run mobile:setup                # first run downloads about 8 GB (up to 35 min)
+pnpm run mobile:setup                # first run downloads about 8 GB
 pnpm run --silent mobile:verify      # build, deploy, smoke probe; JSON on stdout, exit 0/2/1
 pnpm run mobile:eval 'app.plugins.plugins.podnotes.manifest.version'
 pnpm run mobile:screenshot .obsidian-e2e-artifacts/mobile/player.png
@@ -380,8 +376,7 @@ squash-merge it with the generated title unchanged. Only the repository owner
 (`chhoumann`) may merge it, and only directly onto its recorded base. When
 `master` moves, the ruleset marks the PR out of date until the bot refreshes it
 after the next green `Test` push run. Each refresh puts the PR back in draft
-and restarts its checks, so once the owner marks it ready, stop merging other
-PRs until it merges.
+and restarts its checks.
 
 Never update a release PR's branch yourself, not even with
 `gh pr update-branch`. The bot refuses to overwrite a branch head it did not

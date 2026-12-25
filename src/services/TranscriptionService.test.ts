@@ -206,13 +206,13 @@ describe("TranscriptionService", () => {
 	});
 
 	describe("dispose", () => {
-		test("prevents queued work and credential reads after unload", async () => {
+		test("starts no work and reads no credential after unload", async () => {
 			const plugin = createMockPlugin();
 			const service = new TranscriptionService(plugin);
-			(service as unknown as { pendingJobs: AudioJob[] }).pendingJobs = [audioJob];
 			service.dispose();
 
-			(service as unknown as { drainQueue: () => void }).drainQueue();
+			await service.transcribeCurrentEpisode();
+			service.transcribeCurrentEpisodeFromAudio();
 
 			expect(getEpisodeAudioBufferMock).not.toHaveBeenCalled();
 			expect(plugin.credentials.get).not.toHaveBeenCalled();
@@ -451,6 +451,91 @@ describe("TranscriptionService", () => {
 		});
 	});
 
+	describe("several episodes at once", () => {
+		const start = (plugin: PodNotes, service: TranscriptionService, titles: string[]) => {
+			for (const title of titles) {
+				(plugin.api as { podcast: Episode }).podcast = { ...mockEpisode, title };
+				service.transcribeCurrentEpisodeFromAudio();
+			}
+		};
+
+		test("four run together, each saving its own note", async () => {
+			const answer = deferred<void>();
+			providerMock.mockImplementation(async () => {
+				await answer.promise;
+				return Response.json({ text: "Hello." });
+			});
+			const plugin = createMockPlugin();
+			const service = new TranscriptionService(plugin);
+
+			start(plugin, service, ["One", "Two", "Three", "Four", "Four"]);
+
+			await vi.waitFor(() => expect(providerMock).toHaveBeenCalledTimes(4));
+			expect(noticeMessages.at(-1)).toBe("This episode is already transcribing.");
+			expect(service.busy).toBe(true);
+			answer.resolve();
+			await vi.waitFor(() => expect(service.busy).toBe(false));
+			expect(plugin.app.vault.create).toHaveBeenCalledTimes(4);
+			service.dispose();
+		});
+
+		test("cancelling ends every request that never answers, and a new run works", async () => {
+			providerMock.mockImplementation(() => new Promise(() => {}));
+			const plugin = createMockPlugin();
+			const service = new TranscriptionService(plugin);
+			const setMessage = vi.spyOn(Notice.prototype, "setMessage");
+			onTestFinished(() => setMessage.mockRestore());
+			start(plugin, service, ["One", "Two"]);
+			await vi.waitFor(() => expect(providerMock).toHaveBeenCalledTimes(2));
+
+			service.cancelAll();
+
+			await vi.waitFor(() => expect(service.busy).toBe(false));
+			expect(
+				setMessage.mock.calls.filter(([text]) =>
+					String(text).endsWith("Transcription cancelled."),
+				),
+			).toHaveLength(2);
+			expect(plugin.app.vault.create).not.toHaveBeenCalled();
+
+			openAIReturns("Hello.");
+			start(plugin, service, ["One"]);
+			await vi.waitFor(() => expect(plugin.app.vault.create).toHaveBeenCalledOnce());
+			service.dispose();
+		});
+	});
+
+	test("a lookup of the feed's transcript that never answers can be cancelled", async () => {
+		const plugin = createMockPlugin({ loadFeed: () => new Promise(() => {}) });
+		const service = new TranscriptionService(plugin);
+
+		const pending = service.transcribeCurrentEpisode();
+		expect(service.busy).toBe(true);
+		service.cancelAll();
+		await pending;
+
+		expect(service.busy).toBe(false);
+		expect(noticeMessages).toEqual([]);
+	});
+
+	test("audio that arrives after a cancel does not replace the cancelled notice", async () => {
+		const audio = deferred<{ buffer: ArrayBuffer; extension: string }>();
+		getEpisodeAudioBufferMock.mockReturnValue(audio.promise);
+		const setMessage = vi.spyOn(Notice.prototype, "setMessage");
+		onTestFinished(() => setMessage.mockRestore());
+		const service = new TranscriptionService(createMockPlugin());
+		service.transcribeCurrentEpisodeFromAudio();
+		await vi.waitFor(() => expect(getEpisodeAudioBufferMock).toHaveBeenCalledOnce());
+
+		service.cancelAll();
+		audio.resolve({ buffer: new ArrayBuffer(1024), extension: "mp3" });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(String(setMessage.mock.calls.at(-1)?.[0])).toMatch(/Transcription cancelled\.$/);
+		expect(providerMock).not.toHaveBeenCalled();
+		service.dispose();
+	});
+
 	describe("the progress notice", () => {
 		const hiddenAfter = async (plugin: PodNotes, ms: number): Promise<boolean> => {
 			vi.useFakeTimers();
@@ -613,6 +698,28 @@ describe("TranscriptionService", () => {
 			expect(savedNote(plugin)).toBe("# Test Episode\n\nPart 1. Part 2.");
 		});
 
+		test("a file goes to OpenAI whole up to 25 MB a request, its multipart fields counted", async () => {
+			openAIReturns("Hello.");
+			const audioOf = (bytes: number) =>
+				getEpisodeAudioBufferMock.mockResolvedValue({
+					buffer: new ArrayBuffer(bytes),
+					extension: "ogg",
+				});
+
+			audioOf(24_999_000);
+			await expect(finalNotice(createMockPlugin())).resolves.toBe(
+				"Transcription completed and saved.",
+			);
+			const sent = sentBytes(providerMock.mock.calls[0][0]).byteLength;
+			expect(sent).toBeGreaterThan(24_999_000);
+			expect(sent).toBeLessThanOrEqual(25_000_000);
+
+			// The file alone fits and the request does not, so it would be cut into parts.
+			audioOf(24_999_900);
+			await expect(finalNotice(createMockPlugin())).resolves.toMatch(/Could not split ogg/);
+			expect(providerMock).toHaveBeenCalledOnce();
+		});
+
 		test("keeps the parts that worked, marks the one that failed, and says so", async () => {
 			getEpisodeAudioBufferMock.mockResolvedValue(twoPartAudio());
 			let sends = 0;
@@ -664,7 +771,6 @@ describe("TranscriptionService", () => {
 	});
 
 	describe("a failed request", () => {
-		const neverAnswers = () => new Promise<Response>(() => {});
 		const quotaUsedUp = openAIError(429, {
 			message: "You exceeded your current quota, please check your plan and billing details.",
 			type: "insufficient_quota",
@@ -727,12 +833,17 @@ describe("TranscriptionService", () => {
 				"Could not reach OpenAI. Check your connection.",
 			],
 			[
-				"429 that asks to wait over a minute",
-				1,
-				async () => rateLimited({ "retry-after": "61" }),
+				"429 that asks for no wait at all",
+				3,
+				async () => rateLimited({ "retry-after": "0" }),
 				"OpenAI is limiting how fast your key may be used. Try again in a few minutes.",
 			],
-			["timeout", 1, neverAnswers, "OpenAI did not answer within 10 minutes."],
+			[
+				"413",
+				1,
+				openAIError(413, { message: "Maximum content size limit exceeded." }),
+				"OpenAI refused this audio as too large.",
+			],
 		])("%s saves no note after %i of 3 sends", async (_name, sends, respond, shown) => {
 			providerMock.mockImplementation(respond);
 			const plugin = createMockPlugin();
@@ -745,6 +856,7 @@ describe("TranscriptionService", () => {
 
 		test.each<[name: string, failure: () => Response, waitMs: number]>([
 			["429 with Retry-After", () => rateLimited({ "retry-after": "4" }), 4000],
+			["429 that asks to wait 90 s", () => rateLimited({ "retry-after": "90" }), 90_000],
 			["429 with retry-after-ms", () => rateLimited({ "retry-after-ms": "1500" }), 1500],
 			["503", () => new Response("", { status: 503 }), 1000],
 		])("%s is sent again after the wait and the note is saved", async (_name, fail, waitMs) => {
@@ -763,6 +875,58 @@ describe("TranscriptionService", () => {
 
 				expect(sentAt.map((time) => time - sentAt[0])).toEqual([0, waitMs]);
 				expect(savedNote(plugin)).toBe("# Test Episode\n\nRecovered.");
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		test("a server that asks to wait is asked again as often as it says, and the notice says so", async () => {
+			vi.useFakeTimers();
+			const setMessage = vi.spyOn(Notice.prototype, "setMessage");
+			try {
+				let sends = 0;
+				providerMock.mockImplementation(async () =>
+					++sends <= 6
+						? rateLimited({ "retry-after": "90" })
+						: Response.json({ text: "Recovered." }),
+				);
+				const plugin = createMockPlugin();
+
+				const pending = transcribe(plugin);
+				await vi.runAllTimersAsync();
+				await pending;
+
+				expect(sends).toBe(7);
+				expect(savedNote(plugin)).toBe("# Test Episode\n\nRecovered.");
+				expect(setMessage.mock.calls.map(([text]) => String(text)).join()).toContain(
+					"OpenAI asked PodNotes to wait. Sending again at ",
+				);
+			} finally {
+				setMessage.mockRestore();
+				vi.useRealTimers();
+			}
+		});
+
+		test("a provider that takes two hours to answer still gives a note", async () => {
+			vi.useFakeTimers();
+			try {
+				providerMock.mockImplementation(
+					() =>
+						new Promise((resolve) => {
+							setTimeout(
+								() => resolve(Response.json({ text: "Slow." })),
+								2 * 3_600_000,
+							);
+						}),
+				);
+				const plugin = createMockPlugin();
+
+				const pending = transcribe(plugin);
+				await vi.advanceTimersByTimeAsync(2 * 3_600_000);
+				await pending;
+
+				expect(savedNote(plugin)).toBe("# Test Episode\n\nSlow.");
+				expect(providerMock).toHaveBeenCalledOnce();
 			} finally {
 				vi.useRealTimers();
 			}
@@ -1320,7 +1484,6 @@ describe("TranscriptionService", () => {
 	describe("an OpenRouter transcript", () => {
 		const TRANSCRIPTIONS = "https://openrouter.ai/api/v1/audio/transcriptions";
 		const CATALOG = "https://openrouter.ai/api/v1/models?output_modalities=transcription";
-		const HOUR_MS = 60 * 60 * 1000;
 		const audio = new Uint8Array(2048).map((_, index) => (index * 13) % 241);
 		const useOpenRouter = (
 			overrides: { model?: string; speakers?: boolean; feeds?: FeedRepository } = {},
@@ -2362,18 +2525,24 @@ describe("TranscriptionService", () => {
 			]);
 		});
 
-		test("the catalog is read again only once a day has passed", async () => {
+		test("the catalog is read again once the lifetime OpenRouter gave it ends", async () => {
 			vi.useFakeTimers({ toFake: ["Date"] });
 			try {
-				openRouter();
+				providerMock.mockImplementation(async (request) =>
+					request.url === CATALOG
+						? Response.json(EVERY_MODEL, {
+								headers: { "cache-control": "public, max-age=120", age: "20" },
+							})
+						: Response.json(answers),
+				);
 				const plugin = useOpenRouter();
 
 				await transcribe(plugin);
-				vi.setSystemTime(Date.now() + 23 * HOUR_MS);
+				vi.setSystemTime(Date.now() + 99_000);
 				await transcribe(plugin);
 				expect(catalogReads()).toBe(1);
 
-				vi.setSystemTime(Date.now() + 2 * HOUR_MS);
+				vi.setSystemTime(Date.now() + 1000);
 				await transcribe(plugin);
 				expect(catalogReads()).toBe(2);
 				expect(sent()).toHaveLength(3);
@@ -2443,6 +2612,13 @@ describe("TranscriptionService", () => {
 					typeof value === "string" ? value : new Uint8Array(await value.arrayBuffer()),
 				]),
 			);
+		/** A server that, like many, refuses a request over 25 MB with a 413. */
+		const upTo25MB =
+			(answer: (request: RequestUrlParam) => Promise<Response>) =>
+			async (request: RequestUrlParam) =>
+				sentBytes(request).byteLength > 25_000_000
+					? new Response("Request Entity Too Large", { status: 413 })
+					: answer(request);
 		const responseFormat = async (request: RequestUrlParam) =>
 			(await sentForm(request)).get("response_format");
 
@@ -2584,15 +2760,17 @@ describe("TranscriptionService", () => {
 				buffer: mp3Bytes(stream, frames).buffer,
 				extension: "mp3",
 			});
-			providerMock.mockImplementation(async (request) =>
-				(await responseFormat(request)) === "verbose_json"
-					? verboseRefused()
-					: Response.json({ text: "Hello there." }),
+			providerMock.mockImplementation(
+				upTo25MB(async (request) =>
+					(await responseFormat(request)) === "verbose_json"
+						? verboseRefused()
+						: Response.json({ text: "Hello there." }),
+				),
 			);
 
 			await expect(finalNotice(plugin)).resolves.toBe("Transcription completed and saved.");
 
-			const requests = providerMock.mock.calls.map(([request]) => request);
+			const [, ...requests] = providerMock.mock.calls.map(([request]) => request);
 			const formats = await Promise.all(requests.map(responseFormat));
 			const sizes = await Promise.all(
 				requests.map(async (request) => (await sentFile(request)).size),
@@ -2600,6 +2778,52 @@ describe("TranscriptionService", () => {
 			expect(formats).toEqual(["verbose_json", "json", "json"]);
 			expect(sizes[1]).toBe(sizes[0]);
 			expect(sizes[1] + sizes[2]).toBe(frames * stream.frameBytes);
+		});
+
+		test("an episode goes whole to a server that takes it, whatever its size", async () => {
+			const plugin = useServer();
+			const buffer = mp3Bytes(MP3_STREAMS.mpeg1At96Kbps, 110_000).buffer;
+			expect(buffer.byteLength).toBeGreaterThan(30_000_000);
+			getEpisodeAudioBufferMock.mockResolvedValue({ buffer, extension: "mp3" });
+			providerMock.mockImplementation(async () => Response.json(verbose));
+
+			await expect(finalNotice(plugin)).resolves.toBe("Transcription completed and saved.");
+
+			expect(providerMock).toHaveBeenCalledOnce();
+			expect((await sentFile(providerMock.mock.calls[0][0])).size).toBe(buffer.byteLength);
+		});
+
+		test("an MP3 whose tag alone is over the server's limit fails instead of splitting forever", async () => {
+			const plugin = useServer();
+			const tagBytes = 20 * 1024 * 1024;
+			const frames = mp3Bytes(MP3_STREAMS.mpeg1At96Kbps, 1000);
+			const tagged = new Uint8Array(10 + tagBytes + frames.length);
+			tagged.set([0x49, 0x44, 0x33, 3, 0, 0]);
+			tagged.set(
+				[21, 14, 7, 0].map((shift) => (tagBytes >> shift) & 0x7f),
+				6,
+			);
+			tagged.set(frames, 10 + tagBytes);
+			getEpisodeAudioBufferMock.mockResolvedValue({
+				buffer: tagged.buffer,
+				extension: "mp3",
+			});
+			providerMock.mockImplementation(async () => new Response("", { status: 413 }));
+
+			await expect(finalNotice(plugin)).resolves.toBe(
+				"Transcription failed: OpenAI-compatible server refused this audio as too large.",
+			);
+			expect(providerMock).toHaveBeenCalledOnce();
+		});
+
+		test("a server that refuses even a small upload as too large fails the job", async () => {
+			const plugin = useServer();
+			providerMock.mockImplementation(async () => new Response("", { status: 413 }));
+
+			await expect(finalNotice(plugin)).resolves.toBe(
+				"Transcription failed: OpenAI-compatible server refused this audio as too large.",
+			);
+			expect(providerMock).toHaveBeenCalledOnce();
 		});
 
 		test("a part with no speech keeps the episode's other parts timed", async () => {
@@ -2610,10 +2834,12 @@ describe("TranscriptionService", () => {
 				extension: "mp3",
 			});
 			let part = 0;
-			providerMock.mockImplementation(async () =>
-				part++ === 0
-					? Response.json({ task: "transcribe", text: "", words: [], segments: [] })
-					: Response.json(verbose),
+			providerMock.mockImplementation(
+				upTo25MB(async () =>
+					part++ === 0
+						? Response.json({ task: "transcribe", text: "", words: [], segments: [] })
+						: Response.json(verbose),
+				),
 			);
 
 			await transcribe(plugin);

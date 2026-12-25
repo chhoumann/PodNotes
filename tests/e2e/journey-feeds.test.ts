@@ -863,7 +863,7 @@ describe("feed journeys", () => {
 		expect((await readLibrary(plugin)).subscriptions).toEqual([]);
 	});
 
-	test("J-EDGE-03 offline with a cache older than its TTL still lists the podcast's episodes", async () => {
+	test("J-EDGE-03 offline with a cache whose lifetime ended still lists the podcast's episodes", async () => {
 		const context = getContext();
 		const { obsidian, plugin } = context;
 		const show = feed("Journey Stale", "stale", ["Stale Two", "Stale One"]);
@@ -889,6 +889,40 @@ describe("feed journeys", () => {
 		expect(await listedEpisodes(obsidian)).toEqual(["Stale Two", "Stale One"]);
 		expect(await notices(obsidian)).toEqual([]);
 	});
+	test("a podcast of 120 episodes lists them all offline after a reload, in Latest episodes too", async () => {
+		const context = getContext();
+		const { obsidian, plugin } = context;
+		const titles = Array.from({ length: 120 }, (_, index) => `Long Run ${120 - index}`);
+		const show = feed("Journey Long Run", "long-run", titles);
+		const server = await serve(show);
+		await seedLibrary(context, server, { subscriptions: [show] });
+
+		await showPodNotes(obsidian);
+		await obsidian.waitFor(() => feedCacheHolds(obsidian, "Long Run 1"), {
+			timeoutMs: 15_000,
+			message: "the whole feed cached",
+		});
+		await server.stop();
+		await closePodNotes(obsidian);
+		await plugin.reload(RELOAD_OPTIONS);
+		await obsidian.dev.evalJson(
+			`(app.plugins.plugins.podnotes.library.episodeListLimit.set(100), true)`,
+		);
+
+		await showPodNotes(obsidian);
+		await showList(obsidian, "Latest episodes");
+		await obsidian.waitFor(async () => (await listedEpisodes(obsidian)).length === 100, {
+			timeoutMs: 15_000,
+			message: "100 episodes in Latest episodes",
+		});
+		await showLibrary(obsidian);
+		await click(obsidian, ui.podcastCard(show.title));
+		await obsidian.waitFor(async () => (await listedEpisodes(obsidian)).length === 120, {
+			timeoutMs: 15_000,
+			message: "all 120 cached episodes offline",
+		});
+	});
+
 	test("podcasts titled toString and __proto__ download, queue, play and keep their names after a reload", async () => {
 		const context = getContext();
 		const { obsidian, plugin } = context;

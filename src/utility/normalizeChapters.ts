@@ -1,20 +1,13 @@
 import type { Chapter } from "src/types/Chapter";
 
-const MAX_VISIBLE_CHAPTERS = 500;
-const MAX_CHAPTER_TITLE_CHARS = 500;
-
 export function normalizeChapters(chapters: readonly unknown[]): Chapter[] {
 	return chapters
 		.filter(isVisibleChapter)
 		.map((chapter) => ({
 			...chapter,
-			title:
-				typeof chapter.title === "string"
-					? chapter.title.slice(0, MAX_CHAPTER_TITLE_CHARS)
-					: "",
+			title: chapter.title ?? "",
 		}))
-		.sort((a, b) => a.startTime - b.startTime)
-		.slice(0, MAX_VISIBLE_CHAPTERS);
+		.sort((a, b) => a.startTime - b.startTime);
 }
 
 function isVisibleChapter(

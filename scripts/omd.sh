@@ -164,7 +164,7 @@ PYTHON
 	: >"$OUT/setup.log"
 	systemctl --user reset-failed "$SETUP_UNIT" 2>/dev/null || true
 	systemd-run --user --quiet --wait --unit "$SETUP_UNIT" --description "PodNotes Android setup $token" \
-		-p Type=exec -p RuntimeMaxSec=35min -p TimeoutStopSec=10 -p KillMode=control-group \
+		-p Type=exec -p KillMode=control-group \
 		-p "StandardOutput=append:$OUT/setup.json" -p "StandardError=append:$OUT/setup.log" \
 		-E "HOME=$USER_HOME" -E "PATH=$PATH" -E "PODNOTES_ROOT=$ROOT" -E "PODNOTES_OMD_LOCKED=$STATE" \
 		-E "ANDROID_SERIAL=$ANDROID_SERIAL" -E "ANDROID_SDK_ROOT=$SDK" -E "ANDROID_HOME=$SDK" \

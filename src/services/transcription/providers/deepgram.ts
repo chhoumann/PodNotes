@@ -17,7 +17,6 @@ export const deepgram: Provider = {
 			maxUploadBytes: 2_000_000_000,
 		},
 	],
-	timeoutMs: 30 * 60_000,
 
 	async transcribe({ apiKey, model, speakers, audio }, send) {
 		return parse(

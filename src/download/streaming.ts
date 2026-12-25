@@ -1,7 +1,8 @@
 import type { DataAdapter } from "obsidian";
 import { assertFetchableUrl } from "../utility/assertFetchableUrl";
 import { enforceMaxPathLength } from "../utility/enforceMaxPathLength";
-import { NetworkError, requestWithTimeout } from "../utility/networkRequest";
+import { readHeader } from "../utility/httpCache";
+import { requestWithTimeout } from "../utility/networkRequest";
 
 // ---- Streaming download (issue #113) ---------------------------------------
 // Mobile WebViews have a tight per-process memory budget. Buffering a whole
@@ -24,43 +25,11 @@ import { NetworkError, requestWithTimeout } from "../utility/networkRequest";
 
 const DOWNLOAD_CHUNK_SIZE = 4 * 1024 * 1024; // 4 MiB per range request
 
-// Total-bytes ceiling for a single download. The per-chunk bound above keeps
-// peak memory flat, but without a TOTAL cap a malicious media server (the host of
-// a feed's enclosure URL is attacker-controlled) can fill the disk: it can answer
-// 200 with an enormous body, advertise an arbitrarily large Content-Range total,
-// or - with an unknown total ("bytes 0-N/*") - return full-size 206 chunks forever
-// so the append loop never terminates. 2 GiB clears any real podcast episode
-// (long-form audio is ~hundreds of MB; even large video episodes fit) while
-// turning the unbounded write into a bounded, recoverable failure.
-export const MAX_DOWNLOAD_SIZE = 2 * 1024 * 1024 * 1024; // 2 GiB
-
-// `requestUrl` cannot be cancelled natively, so these are logical per-request
-// ceilings enforced by the shared network boundary. Range downloads still get
-// a fresh timeout for each bounded chunk.
-const RANGE_PROBE_TIMEOUT_MS = 15 * 60_000;
-const RANGE_CHUNK_TIMEOUT_MS = 5 * 60_000;
-
-function tooLargeError(maxSize: number): Error {
-	const maxMb = Math.round(maxSize / (1024 * 1024));
-	return new Error(`Download exceeds the maximum allowed size (${maxMb} MB). Aborting.`);
-}
-
 export interface RangeProbe {
 	firstChunk: ArrayBuffer;
 	contentType: string;
 	supportsRange: boolean;
 	totalSize: number | null;
-}
-
-function readHeader(headers: Record<string, string> | undefined, name: string): string | undefined {
-	if (!headers) return undefined;
-	const direct = headers[name] ?? headers[name.toLowerCase()];
-	if (direct !== undefined) return direct;
-	const lower = name.toLowerCase();
-	for (const key of Object.keys(headers)) {
-		if (key.toLowerCase() === lower) return headers[key];
-	}
-	return undefined;
 }
 
 // Fetch the first chunk with a Range header and learn whether the server
@@ -70,23 +39,14 @@ function readHeader(headers: Record<string, string> | undefined, name: string): 
 export async function probeAndFetchFirstChunk(
 	url: string,
 	chunkSize: number = DOWNLOAD_CHUNK_SIZE,
-	maxSize: number = MAX_DOWNLOAD_SIZE,
+	signal?: AbortSignal,
 ): Promise<RangeProbe> {
-	let response;
-	try {
-		response = await requestWithTimeout(url, {
-			method: "GET",
-			headers: { Range: `bytes=0-${chunkSize - 1}` },
-			timeoutMs: RANGE_PROBE_TIMEOUT_MS,
-			maxResponseBytes: maxSize,
-			acceptedStatuses: [200, 206],
-		});
-	} catch (error) {
-		if (error instanceof NetworkError && error.code === "response-too-large") {
-			throw tooLargeError(maxSize);
-		}
-		throw error;
-	}
+	const response = await requestWithTimeout(url, {
+		method: "GET",
+		headers: { Range: `bytes=0-${chunkSize - 1}` },
+		acceptedStatuses: [200, 206],
+		signal,
+	});
 
 	const contentType = readHeader(response.headers, "content-type") ?? "";
 	const supportsRange = response.status === 206;
@@ -110,17 +70,6 @@ export async function probeAndFetchFirstChunk(
 		}
 	}
 
-	// Reject an oversized download up front: a known total over the cap, or a 200
-	// fallback whose whole body (requestUrl has already buffered it) is over the
-	// cap. The unknown-total 206 case can't be caught here and is bounded by the
-	// running-total check in writeStreamedFile instead.
-	if (totalSize !== null && totalSize > maxSize) {
-		throw tooLargeError(maxSize);
-	}
-	if (!supportsRange && response.arrayBuffer.byteLength > maxSize) {
-		throw tooLargeError(maxSize);
-	}
-
 	return {
 		firstChunk: response.arrayBuffer,
 		contentType,
@@ -141,13 +90,9 @@ export async function writeStreamedFile(
 	probe: RangeProbe,
 	onProgress?: (written: number, total: number | null) => void,
 	chunkSize: number = DOWNLOAD_CHUNK_SIZE,
-	maxSize: number = MAX_DOWNLOAD_SIZE,
+	signal?: AbortSignal,
 ): Promise<number> {
 	assertFetchableUrl(url);
-
-	if (probe.firstChunk.byteLength > maxSize) {
-		throw tooLargeError(maxSize);
-	}
 
 	await adapter.writeBinary(destPath, probe.firstChunk);
 	let written = probe.firstChunk.byteLength;
@@ -167,23 +112,24 @@ export async function writeStreamedFile(
 				? Math.min(written + chunkSize, probe.totalSize) - 1
 				: written + chunkSize - 1;
 
-		let response;
-		try {
-			response = await requestWithTimeout(url, {
-				method: "GET",
-				headers: { Range: `bytes=${written}-${rangeEnd}` },
-				timeoutMs: RANGE_CHUNK_TIMEOUT_MS,
-				maxResponseBytes: maxSize - written,
-				acceptedStatuses: [206, 416],
-			});
-		} catch (error) {
-			if (error instanceof NetworkError && error.code === "response-too-large") {
-				throw tooLargeError(maxSize);
-			}
-			throw error;
-		}
+		const response = await requestWithTimeout(url, {
+			method: "GET",
+			headers: { Range: `bytes=${written}-${rangeEnd}` },
+			acceptedStatuses: [206, 416],
+			signal,
+		});
 
 		if (response.status === 416) break; // requested past end of file
+
+		// A server that sends the same bytes again makes no progress, and with an unknown
+		// total ("bytes 0-N/*") would never reach an end, so then each part must say where it
+		// starts, as a 206 has to.
+		const sentFrom = readHeader(response.headers, "content-range")?.match(
+			/^bytes (\d+)-/i,
+		)?.[1];
+		if (sentFrom === undefined ? probe.totalSize === null : Number(sentFrom) !== written) {
+			throw new Error("The server sent a different part of the file than the next one.");
+		}
 
 		const chunk = response.arrayBuffer;
 		if (chunk.byteLength === 0) break;
@@ -191,14 +137,6 @@ export async function writeStreamedFile(
 		await adapter.appendBinary(destPath, chunk);
 		written += chunk.byteLength;
 		onProgress?.(written, probe.totalSize);
-
-		// Hard ceiling on the total written. This is the only stop for a server
-		// that advertises an unknown total ("bytes 0-N/*") and returns full-size
-		// 206 chunks forever — without it the loop would append to disk until the
-		// disk fills. The caller's finally drops the (now over-cap) temp file.
-		if (written > maxSize) {
-			throw tooLargeError(maxSize);
-		}
 
 		// Unknown total: a short chunk means we hit EOF.
 		if (probe.totalSize === null && chunk.byteLength < chunkSize) break;

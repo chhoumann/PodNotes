@@ -249,7 +249,7 @@ export function createLibraryActions({
 					return;
 				}
 				try {
-					await feeds.channelAt({ url: url.href });
+					await feeds.channelAt({ url: url.href }, "restart");
 				} catch {
 					// An error's text can carry the address, a secret.
 					new Notice("Could not load the feed at that address.");

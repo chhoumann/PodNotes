@@ -3,10 +3,8 @@ import { isPlainObject } from "src/persistence/codecUtils";
 import { assertFetchableUrl } from "./assertFetchableUrl";
 import { ownRecord } from "./ownRecord";
 
-const DEFAULT_NETWORK_TIMEOUT_MS = 30_000;
+/** The longest delay a timer takes. A longer one overflows 32 bits and fires at once. */
 export const MAX_NETWORK_TIMEOUT_MS = 2_147_483_647;
-const DEFAULT_MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024;
-const DEFAULT_MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 
 const ARRAY_BUFFER_BYTE_LENGTH_DESCRIPTOR = Object.getOwnPropertyDescriptor(
 	ArrayBuffer.prototype,
@@ -85,7 +83,9 @@ function copyRedactedNetworkError(error: unknown, fallbackCode: NetworkErrorCode
 }
 
 export interface NetworkRequestOptions {
+	/** Without one, the request ends when the transport or `signal` ends it. */
 	readonly timeoutMs?: number;
+	/** Unlimited without one, as is `maxResponseBytes`. */
 	readonly maxRequestBodyBytes?: number;
 	readonly maxResponseBytes?: number;
 	readonly acceptedStatuses?: readonly number[];
@@ -114,7 +114,7 @@ export type NetworkRequestImplementation = (
 ) => PromiseLike<RequestUrlResponse>;
 
 interface PreparedNetworkRequestOptions {
-	readonly timeoutMs: number;
+	readonly timeoutMs?: number;
 	readonly maxRequestBodyBytes: number;
 	readonly maxResponseBytes: number;
 	readonly acceptedStatuses?: ReadonlySet<number>;
@@ -307,15 +307,15 @@ function copyAcceptedStatuses(value: unknown): ReadonlySet<number> | undefined {
 function prepareOptions(value: unknown): PreparedNetworkRequestOptions {
 	try {
 		const snapshot = snapshotOptions(value);
-		const timeoutMs = snapshot.timeoutMs ?? DEFAULT_NETWORK_TIMEOUT_MS;
-		const maxRequestBodyBytes = snapshot.maxRequestBodyBytes ?? DEFAULT_MAX_REQUEST_BODY_BYTES;
-		const maxResponseBytes = snapshot.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
+		const timeoutMs = snapshot.timeoutMs ?? undefined;
+		const maxRequestBodyBytes = snapshot.maxRequestBodyBytes ?? Number.MAX_SAFE_INTEGER;
+		const maxResponseBytes = snapshot.maxResponseBytes ?? Number.MAX_SAFE_INTEGER;
 
 		if (
-			typeof timeoutMs !== "number" ||
-			!Number.isSafeInteger(timeoutMs) ||
-			timeoutMs < 1 ||
-			timeoutMs > MAX_NETWORK_TIMEOUT_MS ||
+			(timeoutMs !== undefined &&
+				(!isNonNegativeSafeInteger(timeoutMs) ||
+					timeoutMs < 1 ||
+					timeoutMs > MAX_NETWORK_TIMEOUT_MS)) ||
 			!isNonNegativeSafeInteger(maxRequestBodyBytes) ||
 			!isNonNegativeSafeInteger(maxResponseBytes)
 		) {
@@ -409,7 +409,7 @@ function assertTarget(rawUrl: string, privateHosts: boolean): string {
 function runNativeRequest(
 	request: NetworkRequestImplementation,
 	parameters: NetworkRequestParameters,
-	timeoutMs: number,
+	timeoutMs: number | undefined,
 	signal: PreparedAbortSignal | undefined,
 ): Promise<RequestUrlResponse> {
 	return new Promise((resolve, reject) => {
@@ -442,7 +442,9 @@ function runNativeRequest(
 				if (readAbortState(signal)) onAbort();
 			}
 			if (settled) return;
-			timeoutId = window.setTimeout(() => rejectOnce(new TimeoutError()), timeoutMs);
+			if (timeoutMs !== undefined) {
+				timeoutId = window.setTimeout(() => rejectOnce(new TimeoutError()), timeoutMs);
+			}
 		} catch {
 			rejectOnce(invalidOptions());
 			return;
@@ -587,7 +589,7 @@ function validateTextResponse(
 }
 
 /**
- * Bounded, redacted boundary around Obsidian's CORS-free `requestUrl` transport.
+ * Validated, redacted boundary around Obsidian's CORS-free `requestUrl` transport.
  *
  * `requestUrl` does not expose redirect hops, the final URL, DNS answers, the
  * connected peer, native cancellation, or an incremental response stream. A
@@ -633,6 +635,22 @@ export async function requestWithTimeout(
 	return requestProjected(url, options, validateBinaryResponse);
 }
 
+/** Fetch text along with the status and headers, for a caller that handles HTTP caching. */
+export async function requestText(
+	url: string,
+	options: NetworkRequestOptions = {},
+): Promise<{ status: number; headers: Record<string, string>; text: string }> {
+	return requestProjected(url, options, (value, maximumBytes, acceptedStatuses) => {
+		const { status, text } = validateTextResponse(value, maximumBytes, acceptedStatuses);
+		try {
+			const { headers } = readFields(value as object, ["headers"]);
+			return { status, text, headers: copyResponseHeaders(headers) };
+		} catch (error) {
+			throw copyRedactedNetworkError(error, "invalid-response");
+		}
+	});
+}
+
 /** Fetch and decode JSON from the stable text projection. */
 export async function fetchJsonWithTimeout<T>(
 	url: string,
@@ -646,7 +664,7 @@ export async function fetchJsonWithTimeout<T>(
 	}
 }
 
-/** Fetch text through the bounded request boundary. */
+/** Fetch text through the same request boundary. */
 export async function fetchTextWithTimeout(
 	url: string,
 	options: NetworkRequestOptions = {},

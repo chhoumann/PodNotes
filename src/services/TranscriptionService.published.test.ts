@@ -95,10 +95,7 @@ describe("published transcripts", () => {
 			"Transcripts/Test Podcast/Test Episode.md",
 			publishedNote,
 		);
-		expect(noticeMessages).toEqual([
-			'Queued "Test Episode" for transcription. It will start automatically.',
-			"Preparing to transcribe...",
-		]);
+		expect(noticeMessages).toEqual(["Preparing to transcribe..."]);
 		expect(getEpisodeAudioBufferMock).not.toHaveBeenCalled();
 		expect(providerMock).not.toHaveBeenCalled();
 	});
@@ -281,9 +278,8 @@ describe("published transcripts", () => {
 		await finished(service, "Saved the transcript the feed publishes.");
 
 		expect(noticeMessages).toEqual([
-			'Queued "Test Episode" for transcription. It will start automatically.',
 			"Preparing to transcribe...",
-			"This episode is already queued or transcribing.",
+			"This episode is already transcribing.",
 		]);
 		expect(fetchTextMock).toHaveBeenCalledOnce();
 		expect(plugin.app.vault.create).toHaveBeenCalledOnce();

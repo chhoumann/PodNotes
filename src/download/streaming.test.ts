@@ -54,7 +54,9 @@ function probe(overrides: Partial<RangeProbe> = {}): RangeProbe {
 	};
 }
 
-beforeEach(() => requestUrlMock.mockReset());
+beforeEach(() => {
+	requestUrlMock.mockReset();
+});
 
 describe("probeAndFetchFirstChunk", () => {
 	it("parses a 206 Content-Range into supportsRange + totalSize and uses chunkSize in the Range header", async () => {
@@ -167,7 +169,9 @@ describe("writeStreamedFile", () => {
 
 	it("stops on a short chunk when the total size is unknown (EOF heuristic)", async () => {
 		const a = setupAdapter();
-		requestUrlMock.mockResolvedValueOnce(res(206, [3, 4])).mockResolvedValueOnce(res(206, [5]));
+		requestUrlMock
+			.mockResolvedValueOnce(res(206, [3, 4], { "content-range": "bytes 2-3/*" }))
+			.mockResolvedValueOnce(res(206, [5], { "content-range": "Bytes 4-4/*" }));
 
 		const total = await writeStreamedFile(
 			adapter,
@@ -199,71 +203,76 @@ describe("writeStreamedFile", () => {
 	});
 });
 
-describe("download size cap (resource exhaustion)", () => {
-	it("rejects a 206 whose advertised total exceeds the cap, up front", async () => {
+describe("a download of any size", () => {
+	const url = "https://example.com/ep.mp3";
+
+	it("takes a 206 whose total is over 2 GiB", async () => {
 		requestUrlMock.mockResolvedValue(
-			res(206, [1, 2, 3, 4], {
-				"content-type": "audio/mpeg",
-				"content-range": "bytes 0-3/1099511627776", // 1 TiB
-			}),
+			res(206, [1, 2, 3, 4], { "content-range": "bytes 0-3/3221225472" }),
 		);
 
-		await expect(probeAndFetchFirstChunk("https://example.com/ep.mp3", 4, 100)).rejects.toThrow(
-			/maximum allowed size/,
-		);
+		await expect(probeAndFetchFirstChunk(url, 4)).resolves.toMatchObject({
+			totalSize: 3 * 1024 ** 3,
+		});
 	});
 
-	it("rejects a 200 fallback whose whole body exceeds the cap", async () => {
-		// Server ignores Range and returns the entire (oversized) body in one 200.
-		requestUrlMock.mockResolvedValue(
-			res(200, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], { "content-type": "audio/mpeg" }),
-		);
+	it("waits over 15 minutes for a slow chunk", async () => {
+		vi.useFakeTimers();
+		try {
+			const a = setupAdapter();
+			requestUrlMock.mockReturnValue(
+				new Promise((resolve) => {
+					setTimeout(() => resolve(res(206, [3, 4])), 60 * 60_000);
+				}) as never,
+			);
 
-		await expect(probeAndFetchFirstChunk("https://example.com/ep.mp3", 4, 5)).rejects.toThrow(
-			/maximum allowed size/,
-		);
-	});
-
-	it("aborts the 206 loop once the running total exceeds the cap (unknown-total infinite stream)", async () => {
-		const a = setupAdapter();
-		// A malicious server with an unknown total ("/*") that returns full-size
-		// chunks forever — only the running-total cap can stop it.
-		requestUrlMock.mockResolvedValue(res(206, [9, 9]));
-
-		await expect(
-			writeStreamedFile(
+			const written = writeStreamedFile(
 				adapter,
-				"https://example.com/ep.mp3",
+				url,
 				"out.mp3",
-				probe({ totalSize: null, firstChunk: new Uint8Array([1, 2]).buffer }),
-				undefined,
-				2, // chunkSize
-				5, // maxSize
-			),
-		).rejects.toThrow(/maximum allowed size/);
-
-		// It stopped instead of writing without bound.
-		expect(a.writes.get("out.mp3")?.length ?? 0).toBeLessThanOrEqual(5 + 2);
-	});
-
-	it("rejects when even the first chunk already exceeds the cap", async () => {
-		const a = setupAdapter();
-
-		await expect(
-			writeStreamedFile(
-				adapter,
-				"https://example.com/ep.mp3",
-				"out.mp3",
-				probe({
-					firstChunk: new Uint8Array([1, 2, 3, 4, 5, 6]).buffer,
-					supportsRange: false,
-				}),
+				probe({ totalSize: 4 }),
 				undefined,
 				2,
-				5,
-			),
-		).rejects.toThrow(/maximum allowed size/);
-		expect(a.writeBinary).not.toHaveBeenCalled();
+			);
+			await vi.advanceTimersByTimeAsync(60 * 60_000);
+
+			await expect(written).resolves.toBe(4);
+			expect(a.writes.get("out.mp3")).toEqual([1, 2, 3, 4]);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it.each([
+		["sends the same part again", { "content-range": "bytes 0-1/*" }],
+		["does not say which part it sent", {}],
+	])("stops when a server of unknown total %s", async (_, headers) => {
+		const a = setupAdapter();
+		requestUrlMock.mockResolvedValue(res(206, [1, 2], headers));
+
+		await expect(
+			writeStreamedFile(adapter, url, "out.mp3", probe({ totalSize: null }), undefined, 2),
+		).rejects.toThrow("different part of the file");
+		expect(a.writes.get("out.mp3")).toEqual([1, 2]);
+	});
+
+	it("stops a request that never answers when cancelled", async () => {
+		setupAdapter();
+		requestUrlMock.mockReturnValue(new Promise(() => {}) as never);
+		const controller = new AbortController();
+
+		const written = writeStreamedFile(
+			adapter,
+			url,
+			"out.mp3",
+			probe(),
+			undefined,
+			2,
+			controller.signal,
+		);
+		controller.abort();
+
+		await expect(written).rejects.toThrow("aborted");
 	});
 });
 
