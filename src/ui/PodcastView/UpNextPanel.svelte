@@ -24,8 +24,10 @@
 	<button
 		type="button"
 		class="pn-bare pn-textbtn"
-		onclick={() => navigation.go({ kind: "queue" })}>Edit</button
+		onclick={() => navigation.go({ kind: "queue" })}
 	>
+		Edit
+	</button>
 {/snippet}
 
 <style>

@@ -94,9 +94,9 @@
 		<h2 class="pn-np-title" title={episode.title}>{episode.title}</h2>
 		{#if sourcePage}
 			{@const page = sourcePage}
-			<button type="button" class="pn-bare pn-np-pod" onclick={() => navigation.go(page)}
-				>{source}</button
-			>
+			<button type="button" class="pn-bare pn-np-pod" onclick={() => navigation.go(page)}>
+				{source}
+			</button>
 		{:else}
 			<span class="pn-np-pod">{source}</span>
 		{/if}
@@ -117,8 +117,10 @@
 					class="pn-bare pn-chapnow"
 					title="Chapters"
 					disabled={!onchapters}
-					onclick={onchapters}>{chapters[current].title}</button
+					onclick={onchapters}
 				>
+					{chapters[current].title}
+				</button>
 			{:else}
 				<span></span>
 			{/if}
@@ -133,8 +135,9 @@
 			aria-haspopup="menu"
 			disabled={failed}
 			onclick={(event) => showMenu(rateMenu(services), anchorOf(event))}
-			><span>{$playerState.playbackRate}×</span></button
 		>
+			<span>{$playerState.playbackRate}×</span>
+		</button>
 		<div class="mid">
 			<button
 				type="button"
@@ -190,9 +193,9 @@
 	</div>
 	<div class="pn-capture">
 		<button type="button" class="pn-btn mod-cta pn-cap" class:is-done={added} onclick={capture}>
-			<span {@attach icon(added ? "check" : "clock-plus")}></span><span
-				>{added ? "Added" : "Timestamp"}</span
-			>
+			<span {@attach icon(added ? "check" : "clock-plus")}></span><span>
+				{added ? "Added" : "Timestamp"}
+			</span>
 		</button>
 		<button type="button" class="pn-btn pn-cap" onclick={() => note.onClick()}>
 			<span {@attach icon(note.icon)}></span><span>{note.title}</span>

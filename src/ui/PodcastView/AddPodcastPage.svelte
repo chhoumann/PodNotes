@@ -99,9 +99,9 @@
 				<span class="txt">
 					<span class="t">{result.feed.title}</span>
 					<span class="s">
-						{#if result.via}<span class="pn-linkchip"
-								><span {@attach icon("link")}></span>{result.via}</span
-							>{/if}{details(result)}
+						{#if result.via}<span class="pn-linkchip">
+								<span {@attach icon("link")}></span>{result.via}
+							</span>{/if}{details(result)}
 					</span>
 				</span>
 				<span class="end" class:added {@attach icon(added ? "check" : "plus")}></span>

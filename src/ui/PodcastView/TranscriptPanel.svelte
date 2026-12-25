@@ -227,13 +227,13 @@
 					class="pn-panel-empty-icon"
 					{@attach icon(failed ? "alert-triangle" : "captions")}
 				></span>
-				<span
-					>{failed
+				<span>
+					{failed
 						? "Transcript didn't load"
 						: isLocalFile(episode)
 							? "No transcript yet"
-							: "No transcript in this feed"}</span
-				>
+							: "No transcript in this feed"}
+				</span>
 				{#if failed}
 					<button
 						type="button"
@@ -241,8 +241,10 @@
 						onclick={() => {
 							load = { kind: "loading" };
 							show(episode);
-						}}>Retry</button
+						}}
 					>
+						Retry
+					</button>
 				{/if}
 				{#if note}
 					{@render saveNote()}
@@ -290,16 +292,16 @@
 	</Panel>
 	<div class="pn-tx-live" aria-live="polite">
 		{#if current >= 0 && !following && !finding}
-			<button type="button" class="pn-tx-follow" onclick={() => (following = true)}
-				><span {@attach icon("captions")}></span>Follow</button
-			>
+			<button type="button" class="pn-tx-follow" onclick={() => (following = true)}>
+				<span {@attach icon("captions")}></span>Follow
+			</button>
 		{/if}
 	</div>
 </div>
 
-{#snippet text(value: string)}{#if needle}{#each pieces(value) as piece, i (i)}{#if i % 2}<mark
-					>{piece}</mark
-				>{:else}{piece}{/if}{/each}{:else}{value}{/if}{/snippet}
+{#snippet text(value: string)}{#if needle}{#each pieces(value) as piece, i (i)}{#if i % 2}<mark>
+					{piece}
+				</mark>{:else}{piece}{/if}{/each}{:else}{value}{/if}{/snippet}
 
 {#snippet head()}
 	{#if finding}
@@ -348,10 +350,11 @@
 		class="pn-btn pn-tx-save"
 		disabled={!note && !$online}
 		onclick={() => (note ? openNote(app, note) : saveTranscriptNote())}
-		><span class="pn-tx-icon" {@attach icon(note ? "file-text" : "file-plus")}></span><span
-			>{note ? "Open note" : "Save as note"}</span
-		></button
 	>
+		<span class="pn-tx-icon" {@attach icon(note ? "file-text" : "file-plus")}></span><span>
+			{note ? "Open note" : "Save as note"}
+		</span>
+	</button>
 {/snippet}
 
 <style>

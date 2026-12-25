@@ -187,8 +187,10 @@
 				aria-controls="{id}-panel"
 				tabindex={shown === kind ? 0 : -1}
 				onclick={() => (panel = kind)}
-				onkeydown={(event) => moveTab(event, index)}>{PANEL_LABELS[kind]}</button
+				onkeydown={(event) => moveTab(event, index)}
 			>
+				{PANEL_LABELS[kind]}
+			</button>
 		{/each}
 	</div>
 {/snippet}
@@ -202,8 +204,9 @@
 				aria-pressed={shown === kind}
 				disabled={failed}
 				onclick={() => (panel = shown === kind ? undefined : kind)}
-				>{PANEL_LABELS[kind]}</button
 			>
+				{PANEL_LABELS[kind]}
+			</button>
 		{/each}
 	</div>
 {/snippet}
@@ -239,9 +242,9 @@
 					<div class="pn-np-err" role="alert">
 						<span class="pn-np-err-icon" {@attach icon("alert-triangle")}></span>
 						<span>Could not load this episode's media.</span>
-						<button type="button" class="pn-btn" onclick={() => player.resume()}
-							>Retry</button
-						>
+						<button type="button" class="pn-btn" onclick={() => player.resume()}>
+							Retry
+						</button>
 					</div>
 				{:else if !wide && shown}
 					{@render panelView(shown)}
@@ -253,8 +256,9 @@
 							class:is-paused={!playing}
 							aria-label={playing ? "Pause" : "Play"}
 							onclick={() => player.toggle()}
-							><span {@attach icon(playing ? "pause" : "play")}></span></button
 						>
+							<span {@attach icon(playing ? "pause" : "play")}></span>
+						</button>
 						<button
 							type="button"
 							class="pn-fs"
@@ -270,8 +274,9 @@
 						class="pn-bare pn-art"
 						aria-label="Show description"
 						onclick={() => showDescription(services.app, episode, services.device())}
-						>{@render artwork()}</button
 					>
+						{@render artwork()}
+					</button>
 				{:else}
 					{@render artwork()}
 				{/if}

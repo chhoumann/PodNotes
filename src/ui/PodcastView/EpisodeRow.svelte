@@ -97,8 +97,9 @@
 				{#each row.meta as text, index (index)}
 					{#if index || row.source}<span class="sep">·</span>{/if}
 					{#if row.progress !== undefined && index === row.meta.length - 1}
-						<span class="pn-bar"><span style:width="{row.progress * 100}%"></span></span
-						>
+						<span class="pn-bar">
+							<span style:width="{row.progress * 100}%"></span>
+						</span>
 					{/if}
 					<span>{text}</span>
 				{/each}
