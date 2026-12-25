@@ -109,6 +109,7 @@ test("private descriptions and aliases stay out of cold and warm-cache episode n
 		slug: "quoted-private",
 		host: SUPERCAST_FIXTURE_HOST,
 		path: "/feeds/QUOTED_NOTE_SENTINEL/feed.xml",
+		cache: true,
 		artwork: false,
 		episodes,
 	};
