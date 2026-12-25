@@ -541,7 +541,6 @@ describe("captures with a QuickAdd choice", () => {
 		const exported = () =>
 			readVaultText(obsidian, fileName).then(
 				(text) => JSON.parse(text).settings.timestamp.quickAddChoiceId as string,
-				() => null,
 			);
 		expect(await eventually(obsidian, exported, LOG_ID), "the exported choice").toBe(LOG_ID);
 
