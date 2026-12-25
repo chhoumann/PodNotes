@@ -37,6 +37,7 @@ import {
 	type DataFileAccess,
 	DataFileWriter,
 	type ReadOutcome,
+	REPORT_SETTLE_MS,
 	type Refusal,
 	type WriteOutcome,
 	WriteRefusedError,
@@ -652,9 +653,17 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		}
 		// saveData resolves even when the write failed (Obsidian's writeJson swallows the
 		// error), so read the file back.
+		const readBack = async (): Promise<unknown> =>
+			JSON.parse(await this.app.vault.adapter.read(this.dataFilePath()));
 		let found: unknown;
 		try {
-			found = JSON.parse(await this.app.vault.adapter.read(this.dataFilePath()));
+			// A sync client replacing the file can still be writing it.
+			found = await readBack().catch(async () => {
+				await new Promise<void>((resolve) => {
+					MAIN_WINDOW_CLOCK.setTimeout(resolve, REPORT_SETTLE_MS);
+				});
+				return readBack();
+			});
 		} catch {
 			throw this.writeFailure();
 		}

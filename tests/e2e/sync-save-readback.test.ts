@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { ObsidianClient } from "obsidian-e2e";
 import { expect, onTestFinished, test } from "vitest";
@@ -8,6 +8,7 @@ import { type FixtureFeed, pubDate, startFixtureServer } from "./journey/fixture
 import { click, typeInto } from "./journey/input";
 import { observePlayback, seedLibrary, waitForPlayback } from "./journey/library";
 import { ui } from "./journey/targets";
+import { notices } from "./journey/wait";
 import { jsLiteral, PLUGIN_ID, RELOAD_OPTIONS, WAIT_OPTS } from "./runtime";
 
 const getContext = createPodNotesE2EHarness("sync-save-readback");
@@ -49,8 +50,8 @@ async function replaceNextWrite(obsidian: ObsidianClient, external: unknown): Pr
 	});
 }
 
-async function saveSkipForward(obsidian: ObsidianClient) {
-	await typeInto(obsidian, ui.settingControl("Skip forward (s)", "input"), "25", {
+async function saveSkipForward(obsidian: ObsidianClient, seconds = "25") {
+	await typeInto(obsidian, ui.settingControl("Skip forward (s)", "input"), seconds, {
 		replace: true,
 	});
 }
@@ -130,41 +131,87 @@ test("protects a private feed address that a sync copies back during a settings 
 	expect(result.writes).toBe(2);
 });
 
-test("adopts a synced position that replaces the save of an older one", async () => {
+const FEED: FixtureFeed = {
+	title: "Readback Podcast",
+	slug: "readback",
+	artwork: true,
+	episodes: [{ title: "Readback Episode", seconds: 60, pubDate: pubDate(0) }],
+};
+const KEY = "Readback Podcast::Readback Episode";
+const FLUSH = `await app.plugins.plugins.${PLUGIN_ID}.flushSaves();`;
+
+/** Leaves the fixture episode paused and saved, and returns data.json. */
+async function pausedEpisode(): Promise<PodNotesData> {
 	const context = getContext();
 	const { obsidian, plugin } = context;
-	const feed: FixtureFeed = {
-		title: "Readback Podcast",
-		slug: "readback",
-		artwork: true,
-		episodes: [{ title: "Readback Episode", seconds: 60, pubDate: pubDate(0) }],
-	};
-	const key = "Readback Podcast::Readback Episode";
-	const server = await startFixtureServer([feed]);
+	const server = await startFixtureServer([FEED]);
 	onTestFinished(() => server.stop());
-	await seedLibrary(context, server, { subscriptions: [feed] });
+	await seedLibrary(context, server, { subscriptions: [FEED] });
 	await showPodNotes(obsidian);
 	await showLibrary(obsidian);
-	await click(obsidian, ui.podcastCard(feed.title));
+	await click(obsidian, ui.podcastCard(FEED.title));
 	await click(obsidian, ui.episode("Readback Episode"));
 	await waitForPlayback(obsidian, (state) => state.playing && state.seconds > 0, "playing");
 	await click(obsidian, ui.playbackToggle);
 	await waitForPlayback(obsidian, (state) => !state.playing, "paused");
-	const flush = `await app.plugins.plugins.${PLUGIN_ID}.flushSaves();`;
-	await obsidian.dev.evalJsonAsync(`(async () => { ${flush} return true; })()`);
-	const external = await plugin.data<PodNotesData>().read();
-	external.playedEpisodes![key]!.time = 45;
-	await replaceNextWrite(obsidian, external);
+	await obsidian.dev.evalJsonAsync(`(async () => { ${FLUSH} return true; })()`);
+	return await plugin.data<PodNotesData>().read();
+}
 
+async function savePosition(obsidian: ObsidianClient, seconds: number): Promise<void> {
 	await obsidian.dev.evalJsonAsync(`(async () => {
 		const plugin = app.plugins.plugins.${PLUGIN_ID};
-		plugin.api.currentTime = 25;
+		plugin.api.currentTime = ${seconds};
 		plugin.player.save();
-		${flush}
+		${FLUSH}
 		return true;
 	})()`);
+}
+
+test("adopts a synced position that replaces the save of an older one", async () => {
+	const { obsidian, plugin } = getContext();
+	const external = await pausedEpisode();
+	external.playedEpisodes![KEY]!.time = 45;
+	await replaceNextWrite(obsidian, external);
+
+	await savePosition(obsidian, 25);
 
 	expect(await obsidian.dev.evalJson<boolean>("window.__syncSaveReadback.injected")).toBe(true);
-	expect((await plugin.data<PodNotesData>().read()).playedEpisodes?.[key]?.time).toBe(45);
+	expect((await plugin.data<PodNotesData>().read()).playedEpisodes?.[KEY]?.time).toBe(45);
 	expect((await observePlayback(obsidian)).seconds).toBe(45);
+});
+
+test("keeps edits that a read-only data.json refused over a file synced in later", async () => {
+	const { obsidian, plugin } = getContext();
+	const external = await pausedEpisode();
+	external.playedEpisodes![KEY]!.time = 45;
+	external.skipForwardLength = 44;
+	const dataPath = await plugin.dataPath();
+	await chmod(dataPath, 0o444);
+	onTestFinished(() => chmod(dataPath, 0o644));
+
+	await savePosition(obsidian, 25);
+	await openPodNotesSettings(obsidian);
+	await saveSkipForward(obsidian, "33");
+	await closeSettings(obsidian);
+	await obsidian.waitFor(async () => (await notices(obsidian)).includes(FAILURE), WAIT_OPTS);
+	// Both saves have failed before the synced file arrives.
+	await obsidian.dev.evalJsonAsync(`(async () => { ${FLUSH} return true; })()`);
+	// As a sync client does: a new file put in place of the read-only one.
+	external.defaultVolume = 0.4;
+	await writeFile(`${dataPath}.synced`, JSON.stringify(external));
+	await rename(`${dataPath}.synced`, dataPath);
+
+	// Obsidian may not report the rename: the retry 10 s after a failed save finds the file.
+	await obsidian.waitFor(
+		async () =>
+			(await obsidian.dev.evalJson<number>(
+				`app.plugins.plugins.${PLUGIN_ID}.settings.defaultVolume`,
+			)) === 0.4,
+		{ ...WAIT_OPTS, timeoutMs: 15_000 },
+	);
+	await obsidian.dev.evalJsonAsync(`(async () => { ${FLUSH} return true; })()`);
+	const saved = await plugin.data<PodNotesData>().read();
+	expect([saved.playedEpisodes?.[KEY]?.time, saved.skipForwardLength]).toEqual([25, 33]);
+	expect((await observePlayback(obsidian)).seconds).toBe(25);
 });

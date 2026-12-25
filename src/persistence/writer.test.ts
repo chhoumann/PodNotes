@@ -13,6 +13,8 @@ type Doc = {
 	defaultVolume: number;
 	savedFeeds: Record<string, { title: string }>;
 	playedEpisodes: Record<string, { time: number }>;
+	queue?: { episodes: { title: string; podcastName: string }[] };
+	libraryId?: string;
 };
 
 function doc(): Doc {
@@ -449,6 +451,91 @@ describe("DataFileWriter saves", () => {
 		expect(state.memory).toEqual(state.disk);
 	});
 
+	it.each(["is reported", "is found by the retry"])(
+		"keeps edits whose save never reached the file over another device's, once its file %s",
+		async (found) => {
+			const { access, clock, state, writer } = setup();
+			vi.spyOn(console, "error").mockImplementation(() => undefined);
+			access.write.mockRejectedValueOnce(new Error("read-only"));
+			state.memory.defaultVolume = 0.5;
+			state.memory.playedEpisodes["Pod::Ep"] = { time: 25 };
+			writer.request();
+			await writer.flush();
+
+			state.disk = { ...withFeed(doc(), "Synced"), defaultVolume: 0.8 };
+			state.disk.playedEpisodes["Pod::Ep"] = { time: 45 };
+			if (found === "is reported") {
+				await writer.onExternalChange();
+			} else {
+				clock.advance(10_000);
+				clock.runAll();
+			}
+			await writer.flush();
+
+			const expected = { ...withFeed(doc(), "Synced"), defaultVolume: 0.5 };
+			expected.playedEpisodes["Pod::Ep"] = { time: 25 };
+			expect(state.memory).toEqual(expected);
+			expect(state.disk).toEqual(expected);
+		},
+	);
+
+	it("warns once while every save fails, however many files other devices send", async () => {
+		const { access, events, state, writer } = setup();
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		access.write.mockRejectedValue(new Error("disk full"));
+		state.memory.defaultVolume = 0.5;
+		writer.request();
+		await writer.flush();
+
+		for (const title of ["A", "B", "C"]) {
+			withFeed(state.disk!, title);
+			await writer.onExternalChange();
+			await writer.flush();
+		}
+
+		expect(events.onWriteFailed).toHaveBeenCalledTimes(1);
+	});
+
+	describe("after a failed save whose edit the file turns out to hold", () => {
+		async function failedSave() {
+			const context = setup();
+			const { access, state, writer } = context;
+			vi.spyOn(console, "error").mockImplementation(() => undefined);
+			state.disk = { ...withFeed(doc(), "Synced"), defaultVolume: 0.5 };
+			state.memory.defaultVolume = 0.5;
+			access.write.mockRejectedValueOnce(new Error("read-only"));
+			writer.request();
+			await writer.flush();
+			return context;
+		}
+
+		it("takes another device's removal of a podcast", async () => {
+			const { state, writer } = await failedSave();
+			await writer.onExternalChange();
+			expect(state.memory.savedFeeds).toHaveProperty("Synced");
+
+			delete state.disk!.savedFeeds.Synced;
+			await writer.onExternalChange();
+			await writer.flush();
+
+			expect(state.memory.savedFeeds).not.toHaveProperty("Synced");
+			expect(state.disk).toEqual(state.memory);
+		});
+
+		it("does not bring back a podcast removed here when the file goes missing", async () => {
+			const { state, writer } = await failedSave();
+			withFeed(state.disk!, "Later");
+			await writer.onExternalChange();
+
+			delete state.memory.savedFeeds.Synced;
+			state.disk = null;
+			await writer.save();
+
+			expect(Object.keys(state.memory.savedFeeds)).toEqual(["Local", "Later"]);
+			expect(state.disk).toEqual(state.memory);
+		});
+	});
+
 	it("writes nothing over a file it cannot read, even after a failed write", async () => {
 		const { access, clock, state, writer } = setup();
 		access.write.mockRejectedValueOnce(new Error("disk full"));
@@ -612,35 +699,76 @@ describe("DataFileWriter saves another writer replaced", () => {
 		expect(state.disk).toEqual(expected);
 	});
 
-	it.each(["is reported", "is found by the retry"])(
-		"keeps newer progress that was half written when a save read it back, once it %s",
-		async (found) => {
-			const { access, clock, state, writer } = setup();
-			vi.spyOn(console, "error").mockImplementation(() => undefined);
-			access.write.mockImplementationOnce(async () => {
-				state.disk!.playedEpisodes["Pod::Ep"] = { time: 45 };
-				throw new Error("unreadable");
+	it("keeps its own progress when a third device's file, which never saw the second's, replaces the save", async () => {
+		const { access, state, writer } = setup();
+		state.disk!.playedEpisodes["Pod::Ep"] = { time: 20 };
+		access.write.mockImplementationOnce(replacedWith(state, () => withFeed(doc(), "Third")));
+		state.memory.playedEpisodes["Pod::Ep"] = { time: 60 };
+
+		await writer.save();
+
+		const expected = withFeed(doc(), "Third");
+		expected.playedEpisodes["Pod::Ep"] = { time: 60 };
+		expect(state.memory).toEqual(expected);
+		expect(state.disk).toEqual(expected);
+	});
+
+	it.each([
+		["puts an episode first", ["a", "b"], ["next", "a", "b"], ["next", "a", "b", "c"]],
+		["reorders", ["a", "b"], ["b", "a"], ["b", "a", "c"]],
+		["adds an untitled episode", ["a"], ["a", ""], ["a", "", "c"]],
+	])(
+		"keeps the queue as this device left it when the save that %s is replaced",
+		async (_, before, saved, expected) => {
+			const queue = (titles: string[]) => ({
+				episodes: titles.map((title) => ({ title, podcastName: title && "Pod" })),
 			});
-			state.memory.defaultVolume = 0.5;
-			state.memory.playedEpisodes["Pod::Ep"] = { time: 12 };
-			writer.request();
-			await writer.flush();
+			const { access, state, writer } = setup({ ...doc(), queue: queue(before) });
+			access.write.mockImplementationOnce(
+				replacedWith(state, () => ({ ...doc(), queue: queue([...before, "c"]) })),
+			);
+			state.memory.queue = queue(saved);
 
-			if (found === "is reported") {
-				await writer.onExternalChange();
-			} else {
-				clock.advance(10_000);
-				clock.runAll();
-			}
-			await writer.flush();
+			await writer.save();
 
-			const expected = { ...doc(), defaultVolume: 0.5 };
-			expected.playedEpisodes["Pod::Ep"] = { time: 45 };
-			expect(state.memory).toEqual(expected);
-			expect(state.disk).toEqual(expected);
-			expect(clock.pending()).toBe(0);
+			const titles = (file: Doc | null) => file?.queue?.episodes.map(({ title }) => title);
+			expect(titles(state.memory)).toEqual(expected);
+			expect(titles(state.disk)).toEqual(expected);
 		},
 	);
+
+	describe("that merged in another library's file", () => {
+		const library = (libraryId: string, ...titles: string[]): Doc => ({
+			...titles.reduce(withFeed, { ...doc(), savedFeeds: {} }),
+			libraryId,
+		});
+		async function replaceMergedSave(replacement: Doc) {
+			const { access, state, writer } = setup(library("2-own", "Kept", "Removed"));
+			state.disk = library("1-other", "Other", "Dropped");
+			access.write.mockImplementationOnce(replacedWith(state, () => replacement));
+			delete state.memory.savedFeeds.Removed;
+			await writer.save();
+			expect(state.disk).toEqual(state.memory);
+			return Object.keys(state.memory.savedFeeds).sort();
+		}
+
+		it("keeps a podcast removed here removed when this library's file replaces it", async () => {
+			expect(await replaceMergedSave(library("2-own", "Kept", "Removed", "New"))).toEqual([
+				"Dropped",
+				"Kept",
+				"New",
+				"Other",
+			]);
+		});
+
+		it("drops a podcast the other library removed when its next file replaces it", async () => {
+			expect(await replaceMergedSave(library("1-other", "Other", "New"))).toEqual([
+				"Kept",
+				"New",
+				"Other",
+			]);
+		});
+	});
 
 	it("finishes a strict save through every replacement in a row", async () => {
 		const { access, state, writer } = setup();

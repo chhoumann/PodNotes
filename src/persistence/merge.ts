@@ -105,23 +105,41 @@ function indexByKey(items: EpisodeEntry[]): Map<string, EpisodeEntry> {
 	return map;
 }
 
-/** A value whose fields only make sense together: an unchanged side yields, else local wins. */
-function mergeWhole<T>(base: T, local: T, disk: T): T {
-	return structuredClone(jsonValuesEqual(local, base) ? disk : local);
+/** Set when `disk` replaced a save that landed: what the file held when that save read it. */
+interface Replaced {
+	readonly read: unknown;
+}
+
+/** Whether `disk` holds nothing this device has not taken into account already. */
+function isKnown(base: unknown, disk: unknown, replaced: Replaced | undefined): boolean {
+	return jsonValuesEqual(disk, base) || (!!replaced && jsonValuesEqual(disk, replaced.read));
+}
+
+/**
+ * A value whose fields only make sense together: an unchanged side yields. When both
+ * changed, local wins, as an edit not saved yet, unless `disk` replaced its save.
+ */
+function mergeWhole<T>(base: T, local: T, disk: T, replaced?: Replaced): T {
+	const takesDisk =
+		!isKnown(base, disk, replaced) && (!!replaced || jsonValuesEqual(local, base));
+	return structuredClone(takesDisk ? disk : local);
 }
 
 /**
  * Three-way merge of episode lists keyed by episode identity. Local order is
  * preserved; disk-only additions are appended. Local deletions win over
  * disk-only edits of the same key (same prefer-local conflict policy as leaf
- * merges). An entry both sides changed is taken whole from local. An untitled
+ * merges). An entry both sides changed is taken whole, as mergeWhole does. An untitled
  * episode has no key: local ones stay in place and disk-only ones are dropped.
  */
 function threeWayMergeEpisodeList(
 	base: EpisodeEntry[],
 	local: EpisodeEntry[],
 	disk: EpisodeEntry[],
+	replaced?: Replaced,
 ): unknown[] {
+	const read = replaced?.read;
+	const readMap = indexByKey(Array.isArray(read) ? read.filter(isEpisodeEntry) : []);
 	const baseMap = indexByKey(base);
 	const diskMap = indexByKey(disk);
 	const result: unknown[] = [];
@@ -147,7 +165,7 @@ function threeWayMergeEpisodeList(
 			continue;
 		}
 
-		result.push(mergeWhole(baseItem, item, diskItem));
+		result.push(mergeWhole(baseItem, item, diskItem, replaced && { read: readMap.get(key) }));
 	}
 
 	for (const item of disk) {
@@ -173,17 +191,21 @@ function threeWayMergeEpisodeList(
  * - If both changed the same plain object, recurse per key.
  * - Episode lists merge by episode key.
  * - Other irreducible array/leaf conflicts prefer local.
+ *
+ * With `replaced`, `disk` came after local was saved, so a value both changed is taken
+ * from disk instead. Lists still keep local's order and entries.
  */
 export function threeWayMergeSettings<T>(
 	base: T,
 	local: T,
 	disk: T,
 	path: readonly string[] = [],
+	replaced?: Replaced,
 ): T {
 	if (jsonValuesEqual(local, disk)) return structuredClone(local);
+	if (isKnown(base, disk, replaced)) return structuredClone(local);
 	if (jsonValuesEqual(local, base)) return structuredClone(disk);
-	if (jsonValuesEqual(disk, base)) return structuredClone(local);
-	if (isAtomicPath(path)) return mergeWhole(base, local, disk);
+	if (isAtomicPath(path)) return mergeWhole(base, local, disk, replaced);
 
 	if (
 		(base === undefined || isPlainObject(base)) &&
@@ -191,6 +213,7 @@ export function threeWayMergeSettings<T>(
 		isPlainObject(disk)
 	) {
 		const ancestor: UnknownRecord = base ?? {};
+		const read = isPlainObject(replaced?.read) ? replaced.read : {};
 		const keys = new Set([
 			...Object.keys(ancestor),
 			...Object.keys(local),
@@ -203,6 +226,7 @@ export function threeWayMergeSettings<T>(
 				ownValue(local, key),
 				ownValue(disk, key),
 				[...path, key],
+				replaced && { read: ownValue(read, key) },
 			);
 			// JSON has no undefined: a merged-away key must be absent, or the
 			// written document never equals the same document read back.
@@ -218,16 +242,19 @@ export function threeWayMergeSettings<T>(
 			disk.every(isEpisodeEntry) &&
 			baseList.every(isEpisodeEntry)
 		) {
-			return threeWayMergeEpisodeList(baseList, local, disk) as T;
+			return threeWayMergeEpisodeList(baseList, local, disk, replaced) as T;
 		}
 	}
 
-	// Other arrays and primitives: both sides diverged, keep the in-memory edit.
-	return structuredClone(local);
+	// Other arrays and primitives: both sides diverged.
+	return mergeWhole(base, local, disk, replaced);
+}
+
+function libraryOf(doc: unknown): string {
+	return (doc as UnknownRecord).libraryId as string;
 }
 
 export function mergeDataFile<T>(base: T, local: T, disk: T): T {
-	const libraryOf = (doc: T) => (doc as UnknownRecord).libraryId as string;
 	if (libraryOf(base) === libraryOf(disk)) return threeWayMergeSettings(base, local, disk);
 
 	const emptyLibrary = toDocument(DEFAULT_SETTINGS) as T;
@@ -237,15 +264,18 @@ export function mergeDataFile<T>(base: T, local: T, disk: T): T {
 }
 
 /**
- * The document for a save that another device's file replaced. `before` is the file the save
- * read, `written` what it wrote and `disk` the file found since. That file came later, so a
- * value it changed wins; a value it only repeats from `before` yields to the save.
+ * `disk` replaced a save that had landed. The save merged memory, last in step with the file
+ * at `base`, into the file it `read`, and `written` is the result. Only what neither of them
+ * holds is new in `disk`, and it is newer than the save. A file of another library says
+ * nothing about what this one held before.
  */
-export function mergeReplacedSave<T>(before: T, written: T, disk: T): T {
-	const libraryOf = (doc: T) => (doc as UnknownRecord).libraryId;
-	return libraryOf(before) === libraryOf(disk)
-		? threeWayMergeSettings(before, disk, written)
-		: mergeDataFile(before, written, disk);
+export function mergeReplacedSave<T>(base: T, read: T, written: T, disk: T): T {
+	const [ancestor, latest = ancestor] = [base, read].filter(
+		(known) => libraryOf(known) === libraryOf(disk),
+	);
+	return ancestor
+		? threeWayMergeSettings(ancestor, written, disk, [], { read: latest })
+		: mergeDataFile(base, written, disk);
 }
 
 function startedFirst(library: string, other: string): string {

@@ -626,7 +626,7 @@ describe("mergeDataFile", () => {
 
 	it("keeps every entry when another library replaces a save", () => {
 		const saved = library("Pod A", "");
-		const replaced = mergeReplacedSave(saved, saved, library("Pod B", earlierId));
+		const replaced = mergeReplacedSave(saved, saved, saved, library("Pod B", earlierId));
 
 		expect(Object.keys(replaced.savedFeeds).sort()).toEqual(["Pod A", "Pod B"]);
 	});
