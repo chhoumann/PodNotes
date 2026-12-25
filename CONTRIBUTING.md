@@ -30,7 +30,7 @@ To use your own test vault instead, link `main.js`, `manifest.json`, and `styles
 
 ## Run the checks
 
-Pull requests must pass these checks. Run them before you push:
+CI runs all of these on every pull request. Before you push, run the ones your change affects:
 
 ```
 pnpm run lint

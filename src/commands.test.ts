@@ -1220,6 +1220,22 @@ describe("Create episode note", () => {
 	});
 });
 
+describe("Cancel transcriptions", () => {
+	it("is offered only while a transcription runs, and ends it", async () => {
+		const { plugin, commands } = await loadPlugin({ schemaVersion: 2 });
+		const cancel = commands.find(({ id }) => id === "cancel-transcriptions")!.checkCallback!;
+		expect(cancel(true)).toBe(false);
+
+		const service = plugin.getTranscriptionService();
+		vi.spyOn(service, "busy", "get").mockReturnValue(true);
+		const cancelAll = vi.spyOn(service, "cancelAll");
+		expect(cancel(true)).toBe(true);
+		cancel(false);
+
+		expect(cancelAll).toHaveBeenCalledOnce();
+	});
+});
+
 describe("Reorder Queue", () => {
 	it("reveals the view, then opens the Queue page, with any queue", async () => {
 		const { plugin, commands, run } = await loadPlugin({ schemaVersion: 2 });
