@@ -9,10 +9,43 @@ on:
 permissions:
   contents: read
 
+# Only a new push to a PR cancels a run, and that run tested a superseded head. A
+# cancelled run fails its head's checks, so runs from other events never share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.action == 'synchronize' && github.event.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Decides whether E2E can be skipped, because docs never reach the plugin bundle.
+  changes:
+    name: Changes
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      # The run tests the PR's merge commit or the squash commit on master, so its first
+      # parent is the base in both cases. Fetching no file contents keeps this short,
+      # because E2E waits for it.
+      - name: Look for changes outside the docs
+        id: diff
+        run: |
+          git init --quiet
+          git fetch --quiet --depth=2 --filter=blob:none "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA"
+          code=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            files=$(git diff --name-only --no-renames FETCH_HEAD^1 FETCH_HEAD)
+            echo "$files"
+            if [ -n "$files" ] && ! grep -qvE '^docs/|^[^/]+\.md$' <<< "$files"; then
+              code=false
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -42,7 +75,25 @@ jobs:
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
 
+  # Each shard is its own Obsidian instance. Keep the shards about equally long.
   e2e:
+    name: ${{ matrix.shard }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: Runtime
+            suites: podnotes-runtime
+          - shard: Media and marketplace
+            suites: media-controls-runtime marketplace-review-runtime
+          - shard: Data file and local files
+            suites: data-file-runtime local-files-runtime
+          - shard: Settings
+            suites: settings-tab
+          - shard: Settings saves
+            suites: settings-saves
     uses: chhoumann/obsidian-plugin-workflows/.github/workflows/obsidian-e2e.yml@5e721525775ffc0461c9628e0ad05c50315356af # v5.2.0
     with:
       package-manager: pnpm
@@ -56,18 +107,28 @@ jobs:
         export PULSE_SERVER=unix:/dev/null
         export PODNOTES_OBSIDIAN_APP="$OBSIDIAN_APP"
         export PODNOTES_OBSIDIAN_BIN="$OBSIDIAN_CLI"
-        pnpm run test:e2e podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
+        pnpm run test:e2e ${{ matrix.suites }}
       artifact-paths: .obsidian-e2e-artifacts/
 
   # A skipped required check counts as passing.
   test:
     name: Test
-    needs: [check, e2e]
+    needs: [changes, check, e2e]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - name: Require every check to pass
-        run: test "$CHECK_RESULT" = success && test "$E2E_RESULT" = success
+        run: |
+          test "$CHANGES_RESULT" = success
+          test "$CHECK_RESULT" = success
+          if [ "$CODE" = false ]; then
+            test "$E2E_RESULT" = skipped
+          else
+            test "$E2E_RESULT" = success
+          fi
         env:
+          CODE: ${{ needs.changes.outputs.code }}
+          CHANGES_RESULT: ${{ needs.changes.result }}
           CHECK_RESULT: ${{ needs.check.result }}
           E2E_RESULT: ${{ needs.e2e.result }}
