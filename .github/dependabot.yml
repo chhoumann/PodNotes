@@ -42,7 +42,9 @@ updates:
         update-types:
           - "version-update:semver-major"
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"
     schedule:
       interval: "weekly"
     cooldown:

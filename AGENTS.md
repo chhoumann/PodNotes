@@ -92,9 +92,10 @@ The `Platforms` workflow runs `pnpm run test:unit` and `pnpm run test:tooling` o
 macOS and Windows for every PR and `master` push that changes more than `docs/`
 and root `*.md` files. It is not a required check.
 
-The `Test` workflow skips only its E2E shards for such a docs-only change. Its
-`e2e` matrix lists every suite CI runs. A new suite runs in CI only once a shard
-names it: add it to the shortest shard, so the shards stay about equally long.
+For such a docs-only change, the `Test` workflow's E2E shards pass without running
+their suites. Its `e2e` matrix lists every suite CI runs, so a new suite runs in CI
+only once a shard names it. Add it to the shortest shard, so the shards stay about
+equally long.
 
 The `Obsidian review` workflow runs the Obsidian community directory review
 checks that `pnpm run lint` misses, from the reusable workflow in
@@ -342,9 +343,8 @@ Goal: publish each version from a tested, reviewed, and attested commit. Stop
 when the GitHub release is public, its tag points at the release commit, and
 `main.js`, `manifest.json`, and `styles.css` match their recorded SHA-256 digests.
 
-Three release workflows in `.github/workflows/` (and the desktop E2E job in
-`test.yml`) call reusable workflows in `chhoumann/obsidian-plugin-workflows`
-pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
+Three release workflows in `.github/workflows/` call reusable workflows in
+`chhoumann/obsidian-plugin-workflows` pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
 
 1. `Prepare release` (`release-prepare.yml`) runs after a green `Test` push run
    on `master`, or by `workflow_dispatch` with an optional `targetSha`. It skips

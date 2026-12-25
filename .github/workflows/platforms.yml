@@ -27,15 +27,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-        name: [unit 1/2, unit 2/2, tooling]
         include:
-          - name: unit 1/2
-            run: pnpm run test:unit --shard=1/2
-          - name: unit 2/2
-            run: pnpm run test:unit --shard=2/2
-          - name: tooling
-            run: pnpm run test:tooling
+          - { os: macos-latest, name: unit 1/2, run: "pnpm run test:unit --shard=1/2" }
+          - { os: macos-latest, name: unit 2/2, run: "pnpm run test:unit --shard=2/2" }
+          - { os: macos-latest, name: tooling, run: "pnpm run test:tooling" }
+          - { os: windows-latest, name: unit 1/3, run: "pnpm run test:unit --shard=1/3" }
+          - { os: windows-latest, name: unit 2/3, run: "pnpm run test:unit --shard=2/3" }
+          - { os: windows-latest, name: unit 3/3, run: "pnpm run test:unit --shard=3/3" }
+          - { os: windows-latest, name: tooling, run: "pnpm run test:tooling" }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
