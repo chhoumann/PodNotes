@@ -539,10 +539,10 @@ describe("captures with a QuickAdd choice", () => {
 		});
 		await click(obsidian, ui.settingControl("Export settings", "button"));
 		const exported = () =>
-			readVaultText(obsidian, fileName).then(
-				(text) => JSON.parse(text).settings.timestamp.quickAddChoiceId as string,
-				() => null,
-			);
+			readVaultText(obsidian, fileName)
+				.then((text) => JSON.parse(text).settings.timestamp.quickAddChoiceId as string)
+				// Not created yet, or still being written.
+				.catch(() => null);
 		expect(await eventually(obsidian, exported, LOG_ID), "the exported choice").toBe(LOG_ID);
 
 		await click(obsidian, rowControl("Clear"));
