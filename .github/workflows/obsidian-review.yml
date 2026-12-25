@@ -1,8 +1,9 @@
-# Runs the Obsidian community directory review checks that `pnpm run lint`
-# misses: the type-aware eslint-plugin-obsidianmd rules, the manifest,
-# versions.json and license checks, and the directory's Stylelint profile for
-# styles.css. Pull requests only, since a push run would repeat the PR run. No
-# path filters, so the check can be required without blocking docs-only PRs.
+# Runs the Obsidian community directory review on the whole repository: the
+# directory's type-aware ESLint and Stylelint profiles, with its ignore list,
+# and the manifest, versions.json and license checks. Errors fail the job;
+# warnings are annotations only. Pull requests only, since a push run would
+# repeat the PR run. No path filters, so the check can be required without
+# blocking docs-only PRs.
 name: Obsidian review
 on:
   workflow_dispatch:
@@ -15,11 +16,7 @@ permissions:
 
 jobs:
   review:
-    uses: chhoumann/obsidian-plugin-workflows/.github/workflows/obsidian-review.yml@ccb6de389c46526a25af147802a8cbadf02cbd7b # main (#37)
+    uses: chhoumann/obsidian-plugin-workflows/.github/workflows/obsidian-review.yml@e39c3281b3a6bbc37ce7430ea3a37c712c8eb2c0 # v6.0.0
     with:
       package-manager: pnpm
       node-version: "22"
-      source-globs: |
-        src/**/*.{ts,tsx}
-      css-files: |
-        styles.css
