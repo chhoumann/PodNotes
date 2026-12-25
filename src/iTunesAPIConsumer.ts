@@ -2,8 +2,11 @@ import type { PodcastFeed } from "./types/PodcastFeed";
 import checkStringIsUrl from "./utility/checkStringIsUrl";
 import { NetworkError, fetchJsonWithTimeout } from "./utility/networkRequest";
 
-const ITUNES_REQUEST_TIMEOUT_MS = 15_000;
-const MAX_ITUNES_RESPONSE_BYTES = 2 * 1024 * 1024;
+/**
+ * The most results the Search API documents for one request:
+ * https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/Searching.html
+ */
+const ITUNES_SEARCH_LIMIT = 200;
 const APPLE_PODCASTS_HOSTS = new Set(["podcasts.apple.com", "itunes.apple.com"]);
 
 interface iTunesResult {
@@ -28,7 +31,7 @@ export async function queryiTunesPodcasts(query: string): Promise<DirectoryShow[
 	const found = await fetchShows("search", {
 		term: query,
 		media: "podcast",
-		limit: "20",
+		limit: `${ITUNES_SEARCH_LIMIT}`,
 		kind: "podcast",
 	});
 	// Search can list one feed under several shows; keep the best-ranked one.
@@ -79,8 +82,6 @@ async function fetchShows(
 	const url = `https://itunes.apple.com/${endpoint}?${new URLSearchParams(params)}`;
 	try {
 		const data = await fetchJsonWithTimeout<iTunesResponse>(url, {
-			timeoutMs: ITUNES_REQUEST_TIMEOUT_MS,
-			maxResponseBytes: MAX_ITUNES_RESPONSE_BYTES,
 			acceptedStatuses: [200],
 		});
 		if (!data || typeof data !== "object" || !Array.isArray(data.results)) {

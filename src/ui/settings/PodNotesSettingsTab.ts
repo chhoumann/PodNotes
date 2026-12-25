@@ -26,7 +26,7 @@ import {
 	TimestampTemplateEngine,
 } from "../../TemplateEngine";
 import { sanitizeEpisodeListLimit } from "src/store";
-import { DEFAULT_SETTINGS, MAX_EPISODE_LIST_LIMIT } from "src/constants";
+import { DEFAULT_SETTINGS } from "src/constants";
 import type { Episode } from "src/types/Episode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import { NEXT_TRACK_ACTIONS, PREVIOUS_TRACK_ACTIONS } from "src/types/Headset";
@@ -329,7 +329,6 @@ export class PodNotesSettingsTab extends PluginSettingTab {
 				this.textRow("Latest episodes per podcast", {
 					kind: "number",
 					min: 1,
-					max: MAX_EPISODE_LIST_LIMIT,
 					read: () =>
 						`${sanitizeEpisodeListLimit(this.plugin.settings.episodeListLimit)}`,
 					write: (value) => {

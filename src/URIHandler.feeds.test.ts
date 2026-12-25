@@ -79,7 +79,7 @@ describe("podNotesURIHandler with saved feeds", () => {
 			artworkUrl: "",
 		};
 		const feeds = new FeedRepository({
-			load,
+			load: (url) => load(url),
 			resolveUrl: (feed) => resolveFeedUrl(feed, feedUrls),
 			storage: new MemoryStorage(),
 			now: Date.now,

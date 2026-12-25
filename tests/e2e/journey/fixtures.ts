@@ -28,6 +28,8 @@ export type FixtureEpisode = Readonly<{
 }>;
 
 export type FixtureFeed = Readonly<{
+	/** Served fresh for a day. Otherwise `no-store`, so PodNotes asks again at each load. */
+	cache?: boolean;
 	title: string;
 	slug: string;
 	query?: string;
@@ -142,6 +144,7 @@ export async function startFixtureServer(feeds: readonly FixtureFeed[]): Promise
 	const serveFeed = (feed: FixtureFeed) =>
 		routes.set(feedPath(feed), {
 			type: "application/rss+xml",
+			cache: feed.cache,
 			body: Buffer.from(
 				rss(
 					feed,

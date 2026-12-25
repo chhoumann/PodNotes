@@ -8,12 +8,11 @@ const PATH = "/audio/transcriptions";
 /**
  * A server that speaks https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create,
  * such as whisper.cpp, faster-whisper, speaches, Groq or Together, at the address the user
- * enters. It labels no speakers, and an upload goes in parts of 24 MB, under the 25 MB most
- * of them take.
+ * enters. It labels no speakers. Each server sets its own upload limit, so an episode goes whole,
+ * and in smaller parts only when the server refuses it as too large.
  */
 export const openaiCompatible: Provider = {
-	models: [{ id: "", label: "", speakers: false, url: false, maxUploadBytes: 24_000_000 }],
-	timeoutMs: 10 * 60_000,
+	models: [{ id: "", label: "", speakers: false, url: false }],
 
 	endpoint(address) {
 		try {

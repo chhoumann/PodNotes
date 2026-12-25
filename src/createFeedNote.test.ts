@@ -172,12 +172,12 @@ describe("createFeedNote", () => {
 					artworkUrl: "",
 				}
 			: { title: fullFeed.title, url: fullFeed.url, artworkUrl: "" };
-		const load = vi.fn(async () => ({
+		const load = vi.fn(async (_url: string) => ({
 			feed: { title: "Channel", siteUrl: "https://example.com/show" },
 			episodes: [],
 		}));
 		const feeds = new FeedRepository({
-			load,
+			load: (url) => load(url),
 			resolveUrl: (feed) => resolveFeedUrl(feed, feedUrls),
 			storage: new MemoryStorage(),
 			now: Date.now,

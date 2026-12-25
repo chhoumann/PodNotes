@@ -31,14 +31,11 @@ import {
 	probeAndFetchFirstChunk,
 	sweepStalePartials,
 	writeStreamedFile,
-	MAX_DOWNLOAD_SIZE,
 } from "./download/streaming";
 import { detectAudioFileExtension } from "./download/mediaSignatures";
 import { confirmDestructive } from "./ui/confirmDestructive";
 import { showTemplateWarnings } from "./ui/templateWarnings";
 import { NetworkError, requestWithTimeout } from "./utility/networkRequest";
-
-const WHOLE_FILE_DOWNLOAD_TIMEOUT_MS = 15 * 60_000;
 
 function getErrorMessage(error: unknown): string {
 	return error instanceof Error ? error.message : String(error);
@@ -68,8 +65,6 @@ async function downloadFile(url: string): Promise<DownloadedFile> {
 	try {
 		response = await requestWithTimeout(url, {
 			method: "GET",
-			timeoutMs: WHOLE_FILE_DOWNLOAD_TIMEOUT_MS,
-			maxResponseBytes: MAX_DOWNLOAD_SIZE,
 			acceptedStatuses: [200],
 		});
 	} catch (error: unknown) {
@@ -91,8 +86,18 @@ export type DownloadHost = Pick<PodNotes, "app" | "library" | "device">;
 // One destination family can have only one live download. The lock is acquired
 // before any request or allocation and released only after the underlying work
 // and cleanup settle. Different episodes never share another download's result.
-const downloadsInFlight = new Set<string>();
+const downloadsInFlight = new Map<string, AbortController>();
 const removalsInFlight = new Set<string>();
+
+/** Whether a download is running, for the command that cancels them. */
+export function isDownloading(): boolean {
+	return downloadsInFlight.size > 0;
+}
+
+/** Stops every running download and removes what it wrote. */
+export function cancelDownloads(): void {
+	for (const controller of downloadsInFlight.values()) controller.abort();
+}
 
 function normalizedDestinationFamily(
 	downloadPathTemplate: string,
@@ -105,6 +110,8 @@ function normalizedDestinationFamily(
 function downloadAlreadyInProgressError(): Error {
 	return new Error("A download is already in progress for the selected destination.");
 }
+
+class DownloadCancelledError extends Error {}
 
 function downloadDestinationCollisionError(filePath: string): Error {
 	return new Error(`A file already exists at "${filePath}".`);
@@ -177,6 +184,7 @@ async function startDownloadEpisodeToDisk(
 	host: DownloadHost,
 	episode: Episode,
 	downloadPathTemplate: string,
+	signal: AbortSignal,
 	onProgress?: (written: number, total: number | null) => void,
 ): Promise<string> {
 	const device = host.device();
@@ -200,7 +208,7 @@ async function startDownloadEpisodeToDisk(
 
 	let probe;
 	try {
-		probe = await probeAndFetchFirstChunk(episode.streamUrl);
+		probe = await probeAndFetchFirstChunk(episode.streamUrl, undefined, signal);
 	} catch (error) {
 		throw downloadRequestError(error);
 	}
@@ -237,7 +245,10 @@ async function startDownloadEpisodeToDisk(
 			tmpPath,
 			probe,
 			onProgress,
+			undefined,
+			signal,
 		);
+		if (signal.aborted) throw new NetworkError("aborted");
 		if (probe.totalSize !== null && total !== probe.totalSize) {
 			throw new Error(`Incomplete download: got ${total} of ${probe.totalSize} bytes.`);
 		}
@@ -262,9 +273,18 @@ async function downloadEpisodeToDisk(
 ): Promise<string> {
 	const destination = normalizedDestinationFamily(downloadPathTemplate, episode, host.device());
 	if (downloadsInFlight.has(destination)) throw downloadAlreadyInProgressError();
-	downloadsInFlight.add(destination);
+	const controller = new AbortController();
+	downloadsInFlight.set(destination, controller);
 	try {
-		return await startDownloadEpisodeToDisk(host, episode, downloadPathTemplate, onProgress);
+		return await startDownloadEpisodeToDisk(
+			host,
+			episode,
+			downloadPathTemplate,
+			controller.signal,
+			onProgress,
+		);
+	} catch (error) {
+		throw controller.signal.aborted ? new DownloadCancelledError() : error;
 	} finally {
 		downloadsInFlight.delete(destination);
 	}
@@ -309,6 +329,10 @@ export default async function downloadEpisodeWithNotice(
 
 		showSuccess();
 	} catch (error: unknown) {
+		if (error instanceof DownloadCancelledError) {
+			update((bodyEl) => bodyEl.createEl("p", { text: "Download cancelled." }));
+			return;
+		}
 		update((bodyEl) => {
 			bodyEl.createEl("p", {
 				cls: "pn-download-error",

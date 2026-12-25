@@ -5,12 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import type { Episode } from "src/types/Episode";
 import type { PlayedEpisode } from "src/types/PlayedEpisode";
 import type DownloadedEpisode from "src/types/DownloadedEpisode";
-import {
-	DEFAULT_EPISODE_LIST_LIMIT,
-	LOCAL_FILES_SETTINGS,
-	MAX_EPISODE_LIST_LIMIT,
-	QUEUE_SETTINGS,
-} from "src/constants";
+import { DEFAULT_EPISODE_LIST_LIMIT, LOCAL_FILES_SETTINGS, QUEUE_SETTINGS } from "src/constants";
 import { selectSource } from "src/player/source";
 import { createTestLibrary, type TestLibraryHost } from "../../tests/mocks/services";
 import {
@@ -633,10 +628,9 @@ describe("sanitizeEpisodeListLimit (issue #114)", () => {
 		expect(sanitizeEpisodeListLimit("nope")).toBe(DEFAULT_EPISODE_LIST_LIMIT);
 	});
 
-	test("clamps to the maximum", () => {
-		expect(sanitizeEpisodeListLimit(MAX_EPISODE_LIST_LIMIT)).toBe(MAX_EPISODE_LIST_LIMIT);
-		expect(sanitizeEpisodeListLimit(MAX_EPISODE_LIST_LIMIT + 1)).toBe(MAX_EPISODE_LIST_LIMIT);
-		expect(sanitizeEpisodeListLimit(10 ** 9)).toBe(MAX_EPISODE_LIST_LIMIT);
+	test("keeps a limit over the 75 it used to stop at", () => {
+		expect(sanitizeEpisodeListLimit(76)).toBe(76);
+		expect(sanitizeEpisodeListLimit("5000")).toBe(5000);
 	});
 });
 

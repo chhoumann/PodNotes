@@ -3,7 +3,7 @@ import { get } from "svelte/store";
 import createPodcastNote from "src/createPodcastNote";
 import createFeedNote from "src/createFeedNote";
 import { PickerModal, orderFeedsByCurrent } from "src/ui/PickerModal";
-import downloadEpisodeWithNotice from "src/downloadEpisode";
+import downloadEpisodeWithNotice, { cancelDownloads, isDownloading } from "src/downloadEpisode";
 import getUniversalPodcastLink from "src/getUniversalPodcastLink";
 import { getEpisodeMediaType } from "src/utility/mediaType";
 import { TRANSCRIBE_FROM_AUDIO_COMMAND } from "src/services/TranscriptionService";
@@ -119,6 +119,16 @@ export function registerCommands(plugin: PodNotes): void {
 			void downloadEpisodeWithNotice(plugin, episode, plugin.settings.download.path).catch(
 				(error) => console.error("PodNotes: download failed", error),
 			);
+		},
+	});
+
+	plugin.addCommand({
+		id: "cancel-downloads",
+		name: "Cancel downloads",
+		icon: "x",
+		checkCallback: (checking) => {
+			if (checking) return isDownloading();
+			cancelDownloads();
 		},
 	});
 
@@ -332,10 +342,20 @@ export function registerCommands(plugin: PodNotes): void {
 			}
 		},
 	});
+
+	plugin.addCommand({
+		id: "cancel-transcriptions",
+		name: "Cancel transcriptions",
+		icon: "x",
+		checkCallback: (checking) => {
+			if (checking) return plugin.getTranscriptionService().busy;
+			plugin.getTranscriptionService().cancelAll();
+		},
+	});
 }
 
 async function pickEpisodeForNote(plugin: PodNotes, key: string, title: string): Promise<void> {
-	// The cache keeps a long feed's newest episodes, so only a complete feed lists them all.
+	// A full cache keeps only a feed's newest episodes, so only a complete feed lists them all.
 	await plugin.feeds.load([key], "complete");
 	const state = get(plugin.feeds).get(key);
 	const episodes = state?.episodes ?? [];

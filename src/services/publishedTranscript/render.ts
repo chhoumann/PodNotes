@@ -54,8 +54,6 @@ const ENDS_SENTENCE = /[.!?]["')\]]*$/;
  * in Live Preview at 2560x1440 in about 1.4 s; at 4,000 it took over 4 s.
  */
 export const MAX_PARAGRAPH_LENGTH = 2000;
-/** A speaker label repeats on each of its paragraphs. Real names stay under 20 characters. */
-const MAX_SPEAKER_LENGTH = 100;
 
 export function groupCues(
 	cues: readonly TranscriptCue[],
@@ -143,7 +141,8 @@ export function renderTranscriptBody(
 	const label = (speaker: string) => {
 		let written = labels.get(speaker);
 		if (written === undefined) {
-			const name = splitText(escapeTranscriptText(speaker), MAX_SPEAKER_LENGTH)[0];
+			// The label is on the paragraph's line, so a name is held to the measured line length.
+			const name = splitText(escapeTranscriptText(speaker), MAX_PARAGRAPH_LENGTH)[0];
 			written = formatSpeakerLabel(speakerTemplate, name);
 			labels.set(speaker, written);
 		}

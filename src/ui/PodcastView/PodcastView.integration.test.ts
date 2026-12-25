@@ -126,7 +126,7 @@ function createTruncatedFeedCache(): Episode[] {
 	return Array.from({ length: 75 }, (_, index) => createNumberedEpisode(622 + index));
 }
 
-// The cache keeps the newest 75 by date, so the extra episode is the oldest.
+// Storage that is full keeps the newest by date, so the extra episode is the oldest.
 function createFullFeed(): Episode[] {
 	return [
 		{ ...createNumberedEpisode(100), episodeDate: new Date("2023-01-15T00:00:00.000Z") },
@@ -480,11 +480,12 @@ describe("PodcastView integration flow", () => {
 	});
 });
 
-describe("issue #174 feed cache cap regression", () => {
+describe("issue #174 a feed the full storage cut short", () => {
 	const fullFeed = createFullFeed();
-	const [oldEpisode, ...truncatedCache] = fullFeed;
+	const [oldEpisode] = fullFeed;
 
 	beforeEach(async () => {
+		storage.quota = 16_000;
 		await cacheFeeds([testFeed, fullFeed]);
 		respondByUrl({ [testFeed.url]: fullFeed });
 		usePlugin();
@@ -571,7 +572,7 @@ describe("issue #174 feed cache cap regression", () => {
 		expect(await screen.findByText(createNumberedEpisode(622).title)).toBeInTheDocument();
 		await waitFor(() => expect(mockLoad).toHaveBeenCalledTimes(1));
 		expect(screen.queryByText(oldEpisode.title)).not.toBeInTheDocument();
-		expect(listed()).toHaveLength(truncatedCache.length);
+		expect(listed()).toHaveLength(38);
 	});
 
 	test("played view only fetches feeds with finished played episodes", async () => {

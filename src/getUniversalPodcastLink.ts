@@ -4,9 +4,6 @@ import { queryiTunesPodcasts } from "./iTunesAPIConsumer";
 import type { PodcastFeed } from "./types/PodcastFeed";
 import { NetworkError, fetchJsonWithTimeout } from "./utility/networkRequest";
 
-const POD_LINK_REQUEST_TIMEOUT_MS = 15_000;
-const MAX_POD_LINK_RESPONSE_BYTES = 4 * 1024 * 1024;
-
 interface PodLinkEpisode {
 	episodeId: string;
 	title: string;
@@ -78,8 +75,6 @@ export default async function getUniversalPodcastLink(
 
 		const podLinkUrl = `https://pod.link/${collectionId}.json?limit=1000`;
 		const data = await fetchJsonWithTimeout<PodLinkResponse>(podLinkUrl, {
-			timeoutMs: POD_LINK_REQUEST_TIMEOUT_MS,
-			maxResponseBytes: MAX_POD_LINK_RESPONSE_BYTES,
 			acceptedStatuses: [200],
 		});
 

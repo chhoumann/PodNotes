@@ -26,18 +26,15 @@ describe("parseDurationToSeconds", () => {
 		expect(parseDurationToSeconds("1:90")).toBe(150);
 	});
 
-	it("rejects non-finite / implausibly large values", () => {
-		// A huge digit string would become Infinity via Number(); must be rejected
-		// so it never renders as "Infinity:NaN:NaN".
-		expect(parseDurationToSeconds("9".repeat(400))).toBeUndefined();
-		// Larger than a leap year of seconds.
-		expect(parseDurationToSeconds("999999999")).toBeUndefined();
+	it("keeps any duration it can count exactly, over a leap year included", () => {
+		expect(parseDurationToSeconds("31622401")).toBe(31_622_401);
+		expect(parseDurationToSeconds("10000:00:00")).toBe(36_000_000);
+		expect(parseDurationToSeconds(`${Number.MAX_SAFE_INTEGER}`)).toBe(Number.MAX_SAFE_INTEGER);
 	});
 
-	it("accepts the plausible-range boundary and rejects one past it", () => {
-		// MAX_PLAUSIBLE_SECONDS = 86400 * 366 = 31622400 (strict > rejects).
-		expect(parseDurationToSeconds("31622400")).toBe(31622400);
-		expect(parseDurationToSeconds("31622401")).toBeUndefined();
+	it("rejects a number too large to be exact, which could render as Infinity", () => {
+		expect(parseDurationToSeconds("9007199254740992")).toBeUndefined();
+		expect(parseDurationToSeconds("9".repeat(400))).toBeUndefined();
 	});
 
 	it("returns undefined for empty or malformed input", () => {

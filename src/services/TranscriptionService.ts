@@ -53,8 +53,6 @@ export function transcriptNote(
 	return vaultFile(vault, transcriptPath(settings, episode, device).text);
 }
 
-const MAX_CONCURRENT_TRANSCRIPTIONS = 2;
-
 /** What the user reads when the settings name a provider this version does not have. */
 function unknownProvider(storedId: string): string {
 	return `This version of PodNotes cannot transcribe with ${storedId}. Update PodNotes, or choose another provider in the transcript settings.`;
@@ -83,11 +81,12 @@ interface Outcome {
 export class TranscriptionService {
 	private plugin: PodNotes;
 	private disposed = false;
-	private readonly lifetimeAbortController = new AbortController();
-	private readonly signal = this.lifetimeAbortController.signal;
+	/** Ends every transcription under way. Replaced once used, so later ones can run. */
+	private work = new AbortController();
 	private readonly activeNotices = new Set<ReturnType<typeof TimerNotice>>();
-	private pendingJobs: TranscriptionJob[] = [];
-	private activeTranscriptions = new Set<string>();
+	/** Feed lookups for a published transcript, before their transcription starts. */
+	private lookups = 0;
+	private readonly activeTranscriptions = new Set<string>();
 
 	constructor(plugin: PodNotes) {
 		this.plugin = plugin;
@@ -102,24 +101,29 @@ export class TranscriptionService {
 			return;
 		}
 
+		const { signal } = this.work;
 		let transcript: PublishedTranscript | undefined;
+		this.lookups++;
 		try {
-			transcript = await this.waitForLifecycle(
+			transcript = await unlessAborted(
 				findPublishedTranscript(this.plugin.feeds, episode),
+				signal,
 			);
 		} catch (error) {
-			if (this.disposed || this.signal.aborted) return;
+			if (signal.aborted) return;
 			throw error;
+		} finally {
+			this.lookups--;
 		}
 
 		if (transcript) {
-			this.enqueue({ episode, source: { kind: "published", transcript } });
+			this.start({ episode, source: { kind: "published", transcript } });
 		} else if (!paid) {
 			new Notice("No published transcript was found for this episode.");
 		} else {
 			const refusal = this.refusal();
 			if (refusal) new Notice(refusal);
-			else this.enqueue({ episode, source: { kind: "audio" } });
+			else this.start({ episode, source: { kind: "audio" } });
 		}
 	}
 
@@ -135,7 +139,7 @@ export class TranscriptionService {
 			new Notice("No episode is currently playing.");
 			return;
 		}
-		this.enqueue({ episode, source: { kind: "audio" } });
+		this.start({ episode, source: { kind: "audio" } });
 	}
 
 	/** Why audio cannot go to the chosen provider from this device, or undefined when it can. */
@@ -166,7 +170,7 @@ export class TranscriptionService {
 			: `Select or create ${/^[AEIOU]/.test(label) ? "an" : "a"} ${label} API key in the transcript settings on this device.`;
 	}
 
-	private enqueue(job: TranscriptionJob): void {
+	private start(job: TranscriptionJob): void {
 		const existing = transcriptNote(
 			this.plugin.app.vault,
 			this.plugin.settings,
@@ -179,50 +183,41 @@ export class TranscriptionService {
 		}
 
 		const episodeKey = queueKey(job.episode);
-		const isAlreadyQueued =
-			this.pendingJobs.some((pending) => queueKey(pending.episode) === episodeKey) ||
-			this.activeTranscriptions.has(episodeKey);
-
-		if (isAlreadyQueued) {
-			new Notice("This episode is already queued or transcribing.");
+		if (this.activeTranscriptions.has(episodeKey)) {
+			new Notice("This episode is already transcribing.");
 			return;
 		}
 
-		this.pendingJobs.push(job);
-		new Notice(`Queued "${job.episode.title}" for transcription. It will start automatically.`);
-		this.drainQueue();
+		// Each runs at once. A provider that wants fewer answers 429, which the sender waits out.
+		this.activeTranscriptions.add(episodeKey);
+		void this.transcribeEpisode(job).finally(() => {
+			this.activeTranscriptions.delete(episodeKey);
+		});
 	}
 
-	private drainQueue(): void {
-		if (this.disposed) {
-			this.pendingJobs = [];
-			return;
-		}
-		while (
-			this.activeTranscriptions.size < MAX_CONCURRENT_TRANSCRIPTIONS &&
-			this.pendingJobs.length > 0
-		) {
-			const job = this.pendingJobs.shift();
-			if (!job) {
-				return;
-			}
+	/** Whether a transcription is under way, for the command that cancels them. */
+	get busy(): boolean {
+		return this.lookups > 0 || this.activeTranscriptions.size > 0;
+	}
 
-			const episodeKey = queueKey(job.episode);
-			this.activeTranscriptions.add(episodeKey);
-
-			void this.transcribeEpisode(job).finally(() => {
-				this.activeTranscriptions.delete(episodeKey);
-				if (!this.disposed) this.drainQueue();
-			});
-		}
+	/** Stops waiting for every transcription under way and saves no note for them. */
+	cancelAll(): void {
+		const { work } = this;
+		this.work = new AbortController();
+		work.abort(new DOMException("The transcription was cancelled.", "AbortError"));
 	}
 
 	private async transcribeEpisode({ episode, source }: TranscriptionJob): Promise<void> {
-		this.assertActive();
+		const { signal } = this.work;
+		signal.throwIfAborted();
 		const notice = TimerNotice(`Transcription: ${episode.title}`, "Preparing to transcribe...");
 		this.activeNotices.add(notice);
 		const updateNotice = (message: string) => {
 			if (!this.disposed) notice.update(message);
+		};
+		// Work that a cancel cannot stop may still report.
+		const onProgress = (message: string) => {
+			if (!signal.aborted) updateNotice(message);
 		};
 		// A failure, or a note saved with a warning, asks for an action, so it stays until clicked.
 		let lasting = true;
@@ -243,21 +238,31 @@ export class TranscriptionService {
 
 			const outcome =
 				source.kind === "published"
-					? await this.readPublishedTranscript(episode, source.transcript, updateNotice)
-					: await this.transcribeAudio(episode, updateNotice);
-			this.assertActive();
+					? await this.readPublishedTranscript(
+							episode,
+							source.transcript,
+							onProgress,
+							signal,
+						)
+					: await this.transcribeAudio(episode, onProgress, signal);
+			signal.throwIfAborted();
 
 			updateNotice("Saving transcription...");
-			await this.saveTranscription(episode, outcome.body);
-			this.assertActive();
+			await this.saveTranscription(episode, outcome.body, signal);
+			if (this.disposed) return;
 
 			notice.stop();
 			lasting = outcome.warns;
 			updateNotice(outcome.completion);
 		} catch (error) {
-			if (this.disposed || this.signal.aborted) return;
-			console.error("Transcription error:", error);
+			if (this.disposed) return;
 			notice.stop();
+			if (signal.aborted) {
+				lasting = false;
+				updateNotice("Transcription cancelled.");
+				return;
+			}
+			console.error("Transcription error:", error);
 			updateNotice(
 				error instanceof PublishedTranscriptError
 					? this.publishedTranscriptFailure(error)
@@ -278,16 +283,18 @@ export class TranscriptionService {
 		episode: Episode,
 		transcript: PublishedTranscript,
 		updateNotice: (message: string) => void,
+		signal: AbortSignal,
 	): Promise<Outcome> {
 		updateNotice("Fetching the published transcript...");
-		const parsed = await this.waitForLifecycle(
+		const parsed = await unlessAborted(
 			fetchPublishedTranscript(
 				this.plugin.feeds,
 				episode,
 				transcript,
-				this.signal,
+				signal,
 				this.plugin.device(),
 			),
+			signal,
 		);
 		return {
 			body: this.renderBody(episode, parsed),
@@ -299,20 +306,22 @@ export class TranscriptionService {
 	private async transcribeAudio(
 		episode: Episode,
 		updateNotice: (message: string) => void,
+		signal: AbortSignal,
 	): Promise<Outcome> {
-		await this.waitForLifecycle(refreshModels(this.plugin.settings.transcript.provider));
+		await unlessAborted(refreshModels(this.plugin.settings.transcript.provider), signal);
 		const run = this.runnable();
 		if (typeof run === "string") throw new Error(run);
 		const { choice, apiKey } = run;
-		const { content, warnings } = await this.waitForLifecycle(
+		const { content, warnings } = await unlessAborted(
 			transcribe({
 				choice,
 				apiKey,
 				episode,
 				plugin: this.plugin,
-				signal: this.signal,
+				signal,
 				onProgress: updateNotice,
 			}),
+			signal,
 		);
 		return {
 			body: this.renderBody(episode, content),
@@ -341,24 +350,12 @@ export class TranscriptionService {
 			: `${offer} ${label} instead, which uses your API credit.`;
 	}
 
-	private waitForLifecycle<T>(operation: Promise<T>): Promise<T> {
-		this.assertActive();
-		const { signal } = this;
-
-		return new Promise((resolve, reject) => {
-			const onAbort = () =>
-				reject(toError(this.getAbortReason(), "PodNotes transcription was aborted."));
-			signal.addEventListener("abort", onAbort, { once: true });
-			void operation
-				.then(resolve, (error: unknown) =>
-					reject(toError(error, "PodNotes transcription failed.")),
-				)
-				.finally(() => signal.removeEventListener("abort", onAbort));
-		});
-	}
-
-	private async saveTranscription(episode: Episode, transcriptBody: string): Promise<void> {
-		this.assertActive();
+	private async saveTranscription(
+		episode: Episode,
+		transcriptBody: string,
+		signal: AbortSignal,
+	): Promise<void> {
+		signal.throwIfAborted();
 		const device = this.plugin.device();
 		const renderedPath = transcriptPath(this.plugin.settings, episode, device);
 		const path = renderedPath.text;
@@ -376,20 +373,21 @@ export class TranscriptionService {
 		// existing folder, which the old hand-rolled loop surfaced as a spurious
 		// failure (the #87 class of bug).
 		const directory = path.substring(0, path.lastIndexOf("/"));
-		await ensureFolderExists(directory, vault, () => this.assertActive());
-		this.assertActive();
+		await ensureFolderExists(directory, vault, () => signal.throwIfAborted());
+		signal.throwIfAborted();
 
 		const file = vault.getAbstractFileByPath(path);
 
 		if (!file) {
-			this.assertActive();
+			signal.throwIfAborted();
 			const newFile = await vault.create(path, transcriptContent.text);
 			showTemplateWarnings(renderedPath, transcriptContent);
-			this.assertActive();
+			// The note is saved, so only an unload stops it from opening.
+			if (this.disposed) return;
 			await openNote(this.plugin.app, newFile);
 		} else if (file instanceof TFile && !isExternalFile(file)) {
 			// File already exists - open it without overwriting
-			this.assertActive();
+			signal.throwIfAborted();
 			await openNote(this.plugin.app, file);
 		} else {
 			throw new Error("Expected a vault file at the transcript path.");
@@ -399,26 +397,26 @@ export class TranscriptionService {
 	dispose(): void {
 		if (this.disposed) return;
 		this.disposed = true;
-		this.lifetimeAbortController.abort(
+		this.work.abort(
 			new DOMException("PodNotes was unloaded during transcription.", "AbortError"),
 		);
-		this.pendingJobs = [];
 		for (const notice of this.activeNotices) {
 			notice.dispose();
 		}
 		this.activeNotices.clear();
 	}
+}
 
-	private assertActive(): void {
-		if (this.disposed || this.signal.aborted) {
-			throw this.getAbortReason();
-		}
-	}
-
-	private getAbortReason(): unknown {
-		return (
-			this.signal.reason ??
-			new DOMException("PodNotes was unloaded during transcription.", "AbortError")
-		);
-	}
+/** `operation`'s outcome, or a rejection with the signal's reason once it aborts. */
+function unlessAborted<T>(operation: Promise<T>, signal: AbortSignal): Promise<T> {
+	return new Promise((resolve, reject) => {
+		const onAbort = () => reject(toError(signal.reason, "PodNotes transcription was aborted."));
+		signal.addEventListener("abort", onAbort, { once: true });
+		if (signal.aborted) onAbort();
+		void operation
+			.then(resolve, (error: unknown) =>
+				reject(toError(error, "PodNotes transcription failed.")),
+			)
+			.finally(() => signal.removeEventListener("abort", onAbort));
+	});
 }

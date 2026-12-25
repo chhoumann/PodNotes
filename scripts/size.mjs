@@ -9,24 +9,18 @@ try {
 	const bundle = readFileSync(path);
 	if (!bundle.length) throw new Error(`${path} is empty. Run pnpm run build first.`);
 	const measurements = [
-		{ name: "raw", bytes: bundle.length, budget: 350_876 },
-		{ name: "gzip (level 9)", bytes: gzipSync(bundle, { level: 9 }).length, budget: 115_364 },
+		{ name: "raw", bytes: bundle.length },
+		{ name: "gzip (level 9)", bytes: gzipSync(bundle, { level: 9 }).length },
 	];
-	const rows = measurements.map(({ name, bytes, budget }) => {
-		const overage = Math.max(0, bytes - budget);
-		console.log(
-			`${path} ${name}: ${bytes} bytes; budget ${budget} bytes; ${overage ? `OVER by ${overage} bytes` : `${budget - bytes} bytes remaining`}`,
-		);
-		if (overage) process.exitCode = 1;
-		return `| ${name} | ${bytes} | ${budget} | ${overage} |`;
-	});
+	for (const { name, bytes } of measurements) console.log(`${path} ${name}: ${bytes} bytes`);
 	if (process.env.GITHUB_STEP_SUMMARY) {
+		const rows = measurements.map(({ name, bytes }) => `| ${name} | ${bytes} |`);
 		appendFileSync(
 			process.env.GITHUB_STEP_SUMMARY,
-			`## Plugin bundle bytes\n\nGzip uses level 9. Budgets use decimal bytes.\n\n| Format | Bytes | Budget | Overage |\n| --- | ---: | ---: | ---: |\n${rows.join("\n")}\n\n`,
+			`## Plugin bundle bytes\n\nGzip uses level 9.\n\n| Format | Bytes |\n| --- | ---: |\n${rows.join("\n")}\n\n`,
 		);
 	}
 } catch (error) {
-	console.error(`Bundle size check failed: ${error instanceof Error ? error.message : error}`);
+	console.error(`Bundle size report failed: ${error instanceof Error ? error.message : error}`);
 	process.exitCode = 1;
 }

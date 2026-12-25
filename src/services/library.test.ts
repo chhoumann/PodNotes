@@ -18,7 +18,9 @@ import { protectPrivateFeeds, resolveFeedUrl } from "./privateFeeds";
 
 vi.mock("src/utility/networkRequest", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("src/utility/networkRequest")>();
-	return { ...actual, fetchTextWithTimeout: vi.fn() };
+	const { servedText } = await import("../../tests/mocks/feeds");
+	const fetchText = vi.fn();
+	return { ...actual, fetchTextWithTimeout: fetchText, requestText: servedText(fetchText) };
 });
 
 const fetchTextMock = vi.mocked(fetchTextWithTimeout);
@@ -321,7 +323,7 @@ describe("editing a public feed's address", () => {
 
 		expect(Object.keys(get(savedFeeds))).toEqual(["First", "The Show", "Last"]);
 		expect(get(savedFeeds)["The Show"]).toEqual({ ...show, url: NEW_URL });
-		expect(fetchTextMock).toHaveBeenCalledWith(NEW_URL, expect.anything());
+		expect(fetchTextMock).toHaveBeenCalledWith(NEW_URL);
 	});
 
 	test("keeps a private address pasted for it as a secret, never in settings", async () => {

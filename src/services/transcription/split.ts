@@ -9,7 +9,7 @@ export interface AudioPart {
 
 /** What one request may carry. `maxSeconds` limits MP3 parts only, because other formats are not measured without decoding them. */
 export interface PartCaps {
-	readonly maxBytes: number;
+	readonly maxBytes?: number;
 	readonly maxSeconds?: number;
 }
 
@@ -42,7 +42,7 @@ function getMimeType(fileExtension: string): string {
  */
 export async function splitAudio(
 	audio: { readonly buffer: ArrayBuffer; readonly extension: string },
-	{ maxBytes, maxSeconds = Infinity }: PartCaps,
+	{ maxBytes = Infinity, maxSeconds = Infinity }: PartCaps,
 	signal?: AbortSignal,
 ): Promise<AudioPart[]> {
 	const { buffer, extension } = audio;

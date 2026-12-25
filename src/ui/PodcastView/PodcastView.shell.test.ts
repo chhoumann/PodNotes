@@ -204,7 +204,7 @@ describe("library", () => {
 
 		await fireEvent.click(button("Refresh all feeds"));
 
-		expect(loads.at(-1)).toEqual([[feed.title], "network"]);
+		expect(loads.at(-1)).toEqual([[feed.title], "restart"]);
 	});
 });
 
@@ -293,7 +293,7 @@ describe("list pages", () => {
 
 		await fireEvent.click(button("Refresh all feeds"));
 
-		expect(loads.at(-1)).toEqual([[feed.title], "network"]);
+		expect(loads.at(-1)).toEqual([[feed.title], "restart"]);
 	});
 });
 
@@ -339,7 +339,7 @@ describe("offline", () => {
 		dispose();
 		({ services, doc, dispose } = createTestServices({
 			feeds: new FeedRepository({
-				load,
+				load: (url) => load(url),
 				resolveUrl: (saved) => saved.url,
 				storage,
 				now: Date.now,

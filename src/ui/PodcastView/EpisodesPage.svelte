@@ -45,7 +45,7 @@
 		void feeds.load([key], "complete");
 	});
 
-	const refresh = () => void feeds.load([key], "network");
+	const refresh = () => void feeds.load([key], "restart");
 
 	/** Which server failed, without the address: a private feed's address is a secret. */
 	function failedSource({ error, feed }: FeedState): string {

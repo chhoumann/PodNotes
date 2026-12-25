@@ -1,7 +1,8 @@
 import { arrayBufferToBase64 } from "obsidian";
 import { isPlainObject } from "src/persistence/codecUtils";
 import type { NonEmpty } from "src/services/publishedTranscript/parse";
-import { fetchJsonWithTimeout } from "src/utility/networkRequest";
+import { maxAgeMs } from "src/utility/httpCache";
+import { requestText } from "src/utility/networkRequest";
 import type { Listing, ModelProfile, PartInput, Provider, ProviderRequest } from "./types";
 import { verboseJsonTimes } from "./verboseJson";
 
@@ -133,7 +134,6 @@ const MODELS: NonEmpty<ModelProfile & { readonly body: Body }> = [
  */
 export const openrouter: Provider = {
 	models: MODELS,
-	timeoutMs: 10 * 60_000,
 
 	async transcribe(input, send) {
 		const model = MODELS.find(({ id }) => id === input.model.id);
@@ -165,7 +165,8 @@ export const openrouter: Provider = {
 	},
 
 	async catalog() {
-		const answer = await fetchJsonWithTimeout<unknown>(CATALOG_URL, { timeoutMs: 15_000 });
+		const { text, headers } = await requestText(CATALOG_URL, { timeoutMs: 15_000 });
+		const answer: unknown = JSON.parse(text);
 		const entries = isPlainObject(answer) ? answer.data : undefined;
 		if (!Array.isArray(entries)) throw new Error("OpenRouter's catalog lists no models.");
 		const listing: Map<string, string | undefined> = new Map();
@@ -174,6 +175,6 @@ export const openrouter: Provider = {
 			const ends = entry.expiration_date;
 			listing.set(entry.id, typeof ends === "string" ? ends.slice(0, 10) : undefined);
 		}
-		return listing satisfies Listing;
+		return { listing: listing satisfies Listing, maxAgeMs: maxAgeMs(headers, Date.now()) };
 	},
 };

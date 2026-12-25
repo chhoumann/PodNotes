@@ -1,13 +1,13 @@
 import { get } from "svelte/store";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { ParsedEpisodeDocument, ParsedFeedEpisodes } from "src/parser/feedDocumentParser";
+import type { ParsedEpisodeDocument } from "src/parser/feedDocumentParser";
 import { encodeEpisode } from "src/persistence/episodeCodec";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import { getPlayedEpisode } from "src/utility/episodeStatus";
 import { privateFeedPlaceholder } from "src/utility/privateFeedUrl";
 import { deferred, MemoryStorage, stubLegacyStorage } from "../../tests/mocks/feeds";
-import { FeedRepository } from "./FeedRepository";
+import { FeedRepository, type FeedRequest, type FeedResponse } from "./FeedRepository";
 
 const CACHE_KEY = "podnotes:feed-cache:v6";
 const HOUR = 3_600_000;
@@ -31,8 +31,13 @@ function item(number: number, fields: Partial<ParsedEpisodeDocument> = {}): Pars
 	};
 }
 
-function doc(title: string, items: ParsedEpisodeDocument[]): ParsedFeedEpisodes {
-	return { feed: { title }, episodes: items };
+/** A served feed, fresh for six hours unless its headers say otherwise. */
+function doc(
+	title: string,
+	items: ParsedEpisodeDocument[],
+	headers: Pick<FeedResponse, "maxAgeMs" | "etag" | "lastModified"> = {},
+): FeedResponse {
+	return { feed: { title }, episodes: items, maxAgeMs: 6 * HOUR, ...headers };
 }
 
 function setup(
@@ -42,11 +47,14 @@ function setup(
 	} = {},
 ) {
 	let clock = Date.UTC(2026, 9, 11);
-	const requests: { url: string; respond: ReturnType<typeof deferred<ParsedFeedEpisodes>> }[] =
-		[];
-	const load = vi.fn((url: string) => {
-		const respond = deferred<ParsedFeedEpisodes>();
-		requests.push({ url, respond });
+	const requests: {
+		url: string;
+		options: FeedRequest;
+		respond: ReturnType<typeof deferred<FeedResponse>>;
+	}[] = [];
+	const load = vi.fn((url: string, options: FeedRequest) => {
+		const respond = deferred<FeedResponse>();
+		requests.push({ url, options, respond });
 		return respond.promise;
 	});
 	const storage = options.storage ?? new MemoryStorage();
@@ -74,7 +82,7 @@ function setup(
 async function loaded(
 	t: ReturnType<typeof setup>,
 	feeds: Record<string, PodcastFeed>,
-	response: ParsedFeedEpisodes,
+	response: FeedResponse,
 ) {
 	t.repo.setSubscriptions(feeds);
 	const loading = t.repo.ensureAll({ online: true });
@@ -211,17 +219,17 @@ describe("FeedRepository", () => {
 	});
 
 	test("a cached slice of a long feed loads in full when opened, and only once", async () => {
-		const first = setup();
+		const first = setup({ storage: new MemoryStorage(9_000) });
 		const items = Array.from({ length: 76 }, (_, index) => item(76 - index));
 		await loaded(first, { Alpha: alpha }, doc("Alpha", items));
 		expect(first.cached()[alpha.url]).toMatchObject({ complete: false });
-		expect(first.cached()[alpha.url].items).toHaveLength(75);
+		expect(first.cached()[alpha.url].items).toHaveLength(38);
 
 		const t = setup({ storage: first.storage });
 		t.repo.setSubscriptions({ Alpha: alpha });
 		await t.repo.ensureAll({ online: true });
 		expect(t.load).not.toHaveBeenCalled();
-		expect(t.titles("Alpha")).toHaveLength(75);
+		expect(t.titles("Alpha")).toHaveLength(38);
 
 		const opening = t.repo.load(["Alpha"], "complete");
 		t.requests[0].respond.resolve(doc("Alpha", items));
@@ -232,9 +240,9 @@ describe("FeedRepository", () => {
 		expect(t.titles("Alpha")).toHaveLength(76);
 	});
 
-	test("a cached feed of exactly 75 episodes is complete", async () => {
+	test("a cached feed keeps all of its 500 episodes after a restart", async () => {
 		const first = setup();
-		const items = Array.from({ length: 75 }, (_, index) => item(index));
+		const items = Array.from({ length: 500 }, (_, index) => item(index));
 		await loaded(first, { Alpha: alpha }, doc("Alpha", items));
 
 		const t = setup({ storage: first.storage });
@@ -242,11 +250,11 @@ describe("FeedRepository", () => {
 		await t.repo.load(["Alpha"], "complete");
 
 		expect(t.load).not.toHaveBeenCalled();
-		expect(t.titles("Alpha")).toHaveLength(75);
+		expect(t.titles("Alpha")).toHaveLength(500);
 	});
 
-	test("the cache keeps the newest 75 episodes by date, in feed order", async () => {
-		const t = setup();
+	test("full storage keeps the newest episodes by date, in feed order", async () => {
+		const t = setup({ storage: new MemoryStorage(12_000) });
 		const oldestFirst = [
 			item(0, { episodeDate: undefined }),
 			...Array.from({ length: 100 }, (_, index) => item(index + 1)),
@@ -254,7 +262,7 @@ describe("FeedRepository", () => {
 		await loaded(t, { Alpha: alpha }, doc("Alpha", oldestFirst));
 
 		const titles = t.cached()[alpha.url].items.map((cached: { title: string }) => cached.title);
-		expect(titles).toEqual(Array.from({ length: 75 }, (_, index) => `Episode ${index + 26}`));
+		expect(titles).toEqual(Array.from({ length: 50 }, (_, index) => `Episode ${index + 51}`));
 	});
 
 	test("a reloaded cache gives back the same episodes", async () => {
@@ -401,7 +409,7 @@ describe("FeedRepository", () => {
 		expect(t.titles("Alpha")).toEqual(["Episode 3"]);
 	});
 
-	test("a cache over 4 MB keeps the most recently fetched feeds", async () => {
+	test("a cache over 4 MB is kept whole, and full storage keeps the most recently fetched feeds", async () => {
 		const t = setup();
 		const feeds = [1, 2, 3].map((number) => ({
 			title: `Show ${number}`,
@@ -418,15 +426,23 @@ describe("FeedRepository", () => {
 			t.advance(1000);
 		}
 
-		expect(Object.keys(t.cached()).sort()).toEqual([feeds[1].url, feeds[2].url]);
+		expect(Object.keys(t.cached())).toHaveLength(3);
+
+		t.storage.quota = 4_000_000;
+		const refresh = t.repo.load(["Show 3"], "network");
+		t.requests
+			.at(-1)
+			?.respond.resolve(doc("Show 3", [item(1, { content: "x".repeat(1_500_000) })]));
+		await refresh;
+		expect(Object.keys(t.cached())).toEqual([feeds[2].url]);
 	});
 
-	test("a document is fetched again once it is more than six hours old", async () => {
+	test("a document is fetched again once the lifetime its server gave it ends", async () => {
 		const seeded = setup();
 		await loaded(seeded, { Alpha: alpha }, doc("Alpha", [item(1)]));
 
 		const t = setup({ storage: seeded.storage });
-		t.advance(6 * HOUR);
+		t.advance(6 * HOUR - 1);
 		t.repo.setSubscriptions({ Alpha: alpha });
 		void t.repo.ensureAll({ online: true });
 		expect(t.load).not.toHaveBeenCalled();
@@ -436,6 +452,105 @@ describe("FeedRepository", () => {
 		void t.repo.ensureAll({ online: true });
 		expect(t.load).toHaveBeenCalledTimes(1);
 		expect(t.feed("Alpha")).toMatchObject({ status: "loading", episodes: [expect.anything()] });
+	});
+
+	test("a changed feed is asked for with its validators, and an unchanged one keeps its episodes", async () => {
+		const seeded = setup();
+		const lastModified = "Thu, 24 Dec 2026 10:46:50 GMT";
+		await loaded(
+			seeded,
+			{ Alpha: alpha },
+			doc("Alpha", [item(1)], { maxAgeMs: 0, etag: '"v1"', lastModified }),
+		);
+		const t = setup({ storage: seeded.storage });
+		t.repo.setSubscriptions({ Alpha: alpha });
+
+		const unchanged = t.repo.ensureAll({ online: true });
+		expect(t.requests[0].options.validators).toEqual({ etag: '"v1"', lastModified });
+		const episodes = t.feed("Alpha")?.episodes;
+		t.requests[0].respond.resolve({ notModified: true, maxAgeMs: HOUR });
+		await unchanged;
+		expect(t.feed("Alpha")).toMatchObject({ status: "ready", error: undefined });
+		const restarted = setup({ storage: t.storage });
+		restarted.repo.setSubscriptions({ Alpha: alpha });
+		await restarted.repo.ensureAll({ online: true });
+		expect(restarted.load).not.toHaveBeenCalled();
+		expect(t.feed("Alpha")?.episodes).toBe(episodes);
+
+		await t.repo.ensureAll({ online: true });
+		expect(t.load).toHaveBeenCalledTimes(1);
+		t.advance(HOUR);
+		void t.repo.ensureAll({ online: true });
+		expect(t.requests[1].options.validators).toEqual({ etag: '"v1"', lastModified });
+	});
+
+	test("a title whose twin an earlier cut dropped still counts as shared after a second cut", async () => {
+		const first = setup({ storage: new MemoryStorage(9_000) });
+		const items = Array.from({ length: 76 }, (_, index) => item(76 - index));
+		items[0] = item(76, { title: "Rerun" });
+		items[75] = item(1, { title: "Rerun" });
+		await loaded(first, { Alpha: alpha }, doc("Alpha", items));
+		first.storage.quota = 5_000;
+		const second = setup({ storage: first.storage });
+		second.repo.setSubscriptions({ Alpha: alpha, Beta: beta });
+		const loading = second.repo.ensureAll({ online: true });
+		second.requests[0].respond.resolve(doc("Beta", [item(1)]));
+		await loading;
+		expect(second.cached()[alpha.url].items.length).toBeLessThan(38);
+
+		const third = setup({ storage: second.storage });
+		third.repo.setSubscriptions({ Alpha: alpha });
+		await third.repo.ensureAll({ online: true });
+
+		const rerun = third.feed("Alpha")!.episodes.find(({ title }) => title === "Rerun");
+		expect(rerun?.sharedTitle).toBe(true);
+	});
+
+	test("a feed the storage cut short is asked for whole, without validators", async () => {
+		const seeded = setup({ storage: new MemoryStorage(9_000) });
+		const items = Array.from({ length: 76 }, (_, index) => item(index));
+		await loaded(seeded, { Alpha: alpha }, doc("Alpha", items, { etag: '"v1"' }));
+		const t = setup({ storage: seeded.storage });
+		t.repo.setSubscriptions({ Alpha: alpha });
+
+		void t.repo.load(["Alpha"], "complete");
+
+		expect(t.requests[0].options.validators).toBeUndefined();
+	});
+
+	test("a pressed Refresh replaces a request that never answers, whose late answer changes nothing", async () => {
+		const t = setup();
+		t.repo.setSubscriptions({ Alpha: alpha });
+		const hung = t.repo.ensureAll({ online: true });
+
+		const refresh = t.repo.load(["Alpha"], "restart");
+		expect(t.requests[0].options.signal.aborted).toBe(true);
+		t.requests[1].respond.resolve(doc("Alpha", [item(2)]));
+		await refresh;
+		t.requests[0].respond.resolve(doc("Alpha", [item(1)]));
+		await hung;
+
+		expect(t.titles("Alpha")).toEqual(["Episode 2"]);
+		expect(t.feed("Alpha")?.status).toBe("ready");
+	});
+
+	test("a feed that never answers does not keep the others out of the cache", async () => {
+		vi.useFakeTimers();
+		try {
+			stubLegacyStorage();
+			const t = setup();
+			t.repo.setSubscriptions({ Alpha: alpha, Beta: beta });
+			void t.repo.ensureAll({ online: true });
+			t.requests[0].respond.resolve(doc("Alpha", [item(1)]));
+
+			await vi.advanceTimersByTimeAsync(2000);
+
+			expect(Object.keys(t.cached())).toEqual([alpha.url]);
+			t.repo.dispose();
+			expect(t.requests[1].options.signal.aborted).toBe(true);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	test("offline, an expired cache shows without a request", async () => {
@@ -556,7 +671,7 @@ describe("FeedRepository", () => {
 			doc("Private", [item(1)]),
 		);
 
-		expect(t.load).toHaveBeenCalledWith(secretUrl);
+		expect(t.requests[0].url).toBe(secretUrl);
 		expect(t.storage.loadLocalStorage(CACHE_KEY)).not.toContain("s3cret");
 		expect(t.feed("Private")?.episodes[0]).toMatchObject({
 			url: placeholder,
@@ -619,14 +734,14 @@ describe("FeedRepository", () => {
 	});
 
 	test("a guid whose twin the cache cut identifies no episode after a restart", async () => {
-		const first = setup();
+		const first = setup({ storage: new MemoryStorage(12_000) });
 		const items = Array.from({ length: 76 }, (_, index) =>
 			item(76 - index, { guid: `own-${76 - index}` }),
 		);
 		items[0] = item(76, { guid: "shared" });
 		items[75] = item(1, { guid: "shared" });
 		await loaded(first, { Alpha: alpha }, doc("Alpha", items));
-		expect(first.cached()[alpha.url].items).toHaveLength(75);
+		expect(first.cached()[alpha.url].items).toHaveLength(38);
 
 		const t = setup({ storage: first.storage });
 		t.repo.setSubscriptions({ Alpha: alpha });
@@ -639,7 +754,7 @@ describe("FeedRepository", () => {
 	});
 
 	test("a title whose twin the cache cut still lends neither its old record after a failed refresh (#448)", async () => {
-		const first = setup();
+		const first = setup({ storage: new MemoryStorage(9_000) });
 		const items = Array.from({ length: 76 }, (_, index) => item(76 - index));
 		items[0] = item(76, { title: "Rerun", guid: "rerun" });
 		items[75] = item(1, { title: "Rerun", guid: "original" });
@@ -723,6 +838,7 @@ describe("FeedRepository", () => {
 		const storage = new MemoryStorage();
 		const valid = {
 			updatedAt: Date.UTC(2026, 9, 11),
+			freshUntil: Date.UTC(2026, 9, 12),
 			complete: true,
 			channel: { title: "Alpha" },
 		};
@@ -763,6 +879,7 @@ describe("FeedRepository", () => {
 			JSON.stringify({
 				[alpha.url]: {
 					updatedAt: Date.UTC(2026, 9, 11),
+					freshUntil: Date.UTC(2026, 9, 12),
 					complete: true,
 					channel: { title: "Alpha" },
 					items: [
@@ -822,12 +939,12 @@ describe("FeedRepository", () => {
 			const storage = new MemoryStorage();
 			if (failing === "saveLocalStorage") storage.saveLocalStorage = fail;
 			else if (failing === "loadLocalStorage") storage.loadLocalStorage = fail;
-			else vi.stubGlobal("window", { localStorage: { removeItem: fail } });
+			else vi.stubGlobal("window", { ...window, localStorage: { removeItem: fail } });
 			const t = setup({ storage });
 
 			await loaded(t, { Alpha: alpha }, doc("Alpha", [item(1)]));
 
-			expect(t.load).toHaveBeenCalledWith(alpha.url);
+			expect(t.requests[0].url).toBe(alpha.url);
 			expect(t.feed("Alpha")).toMatchObject({ status: "ready" });
 			expect(t.titles("Alpha")).toEqual(["Episode 1"]);
 		},
@@ -841,6 +958,7 @@ describe("FeedRepository", () => {
 			JSON.stringify({
 				[alpha.url]: {
 					updatedAt: Date.UTC(2026, 9, 11),
+					freshUntil: Date.UTC(2026, 9, 12),
 					complete: true,
 					channel: { title: "Alpha" },
 					items: [item(1)],
@@ -984,7 +1102,7 @@ describe("FeedRepository", () => {
 		t.requests[0].respond.resolve(doc("Private Channel", [item(1)]));
 
 		expect(await channel).toMatchObject({ title: "Private Channel", url: privateFeed.url });
-		expect(t.load).toHaveBeenCalledWith(secretUrl);
+		expect(t.requests[0].url).toBe(secretUrl);
 		expect(t.titles("Private")).toEqual(["Episode 1"]);
 	});
 

@@ -31,7 +31,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 describe("queryiTunesPodcasts", () => {
-	it("asks for 20 shows through a bounded request", async () => {
+	it("asks for as many shows as the Search API gives", async () => {
 		fetchJsonMock.mockResolvedValue(searchAppleNews);
 
 		await queryiTunesPodcasts("apple news");
@@ -39,10 +39,8 @@ describe("queryiTunesPodcasts", () => {
 		const url = requestedUrl();
 		expect(url.origin + url.pathname).toBe("https://itunes.apple.com/search");
 		expect(url.searchParams.get("term")).toBe("apple news");
-		expect(url.searchParams.get("limit")).toBe("20");
+		expect(url.searchParams.get("limit")).toBe("200");
 		expect(fetchJsonMock).toHaveBeenCalledWith(expect.any(String), {
-			timeoutMs: 15_000,
-			maxResponseBytes: 2 * 1024 * 1024,
 			acceptedStatuses: [200],
 		});
 	});
@@ -56,7 +54,7 @@ describe("queryiTunesPodcasts", () => {
 		expect(url.searchParams.get("term")).toBe("Ça & va + bien");
 		expect(url.searchParams.get("media")).toBe("podcast");
 		expect(url.searchParams.get("kind")).toBe("podcast");
-		expect(url.searchParams.get("limit")).toBe("20");
+		expect(url.searchParams.get("limit")).toBe("200");
 	});
 
 	it("maps shows to feeds with their episode counts and drops shows without a public RSS feed", async () => {
@@ -161,7 +159,7 @@ describe("parseApplePodcastsId", () => {
 });
 
 describe("lookupiTunesPodcast", () => {
-	it("resolves a show id to its RSS feed through a bounded request", async () => {
+	it("resolves a show id to its RSS feed", async () => {
 		fetchJsonMock.mockResolvedValue(lookupHubermanLab);
 
 		await expect(lookupiTunesPodcast("1545953110")).resolves.toEqual({
@@ -180,8 +178,6 @@ describe("lookupiTunesPodcast", () => {
 		expect(url.searchParams.get("id")).toBe("1545953110");
 		expect(url.searchParams.get("entity")).toBe("podcast");
 		expect(fetchJsonMock).toHaveBeenCalledWith(expect.any(String), {
-			timeoutMs: 15_000,
-			maxResponseBytes: 2 * 1024 * 1024,
 			acceptedStatuses: [200],
 		});
 	});
