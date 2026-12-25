@@ -81,3 +81,8 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
+    ignore:
+      # astro check rejects TypeScript 7. Remove this once it accepts 7 or the docs stop using it.
+      - dependency-name: "typescript"
+        update-types:
+          - "version-update:semver-major"
