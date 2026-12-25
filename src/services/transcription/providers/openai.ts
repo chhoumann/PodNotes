@@ -1,5 +1,13 @@
 import { isPlainObject } from "src/persistence/codecUtils";
-import type { Provider } from "./types";
+import type { ModelProfile, Provider } from "./types";
+
+function requestForm(model: ModelProfile, file: File): FormData {
+	const form = new FormData();
+	form.append("model", model.id);
+	form.append("file", file);
+	form.append("response_format", "json");
+	return form;
+}
 
 /**
  * https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create
@@ -14,24 +22,21 @@ export const openai: Provider = {
 			label: "GPT Transcribe",
 			speakers: false,
 			url: false,
-			// OpenAI's limit is 25 MB a request.
-			maxUploadBytes: 24_000_000,
+			// OpenAI documents 25 MB, and counts the whole request:
+			// https://developers.openai.com/api/docs/guides/speech-to-text
+			maxUploadBytes: 25_000_000,
 			// OpenAI states no length limit, so this is the longest request measured to work.
 			maxSeconds: 2070,
 		},
 	],
-	timeoutMs: 10 * 60_000,
+	form: requestForm,
 
 	async transcribe({ apiKey, model, audio }, send) {
 		if ("url" in audio) throw new Error("OpenAI takes no audio address.");
-		const form = new FormData();
-		form.append("model", model.id);
-		form.append("file", audio.file);
-		form.append("response_format", "json");
 		const answer = await send({
 			url: "https://api.openai.com/v1/audio/transcriptions",
 			headers: { Authorization: `Bearer ${apiKey}` },
-			body: form,
+			body: requestForm(model, audio.file),
 		});
 		return {
 			text: isPlainObject(answer) && typeof answer.text === "string" ? answer.text : "",

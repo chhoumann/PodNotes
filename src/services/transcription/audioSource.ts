@@ -49,8 +49,8 @@ export async function publicAudioUrl(
 	if (isCredentialBearingUrl(address) || !isFetchableUrl(address) || isSignedUrl(address))
 		return undefined;
 	if (listed() === undefined) return undefined;
-	const loaded = await feeds.load([key], "cached");
-	// The cache keeps a long feed's newest items, so an older episode needs the whole feed.
+	const loaded = await feeds.load([key], "held");
+	// A full cache keeps only a feed's newest items, so an older episode needs the whole feed.
 	if (listed() === false && loaded) await feeds.load([key], "complete");
 	return listed() ? (address as PublicAudioUrl) : undefined;
 }

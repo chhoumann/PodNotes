@@ -470,6 +470,22 @@ describe("requestWithTimeout response policy", () => {
 		expectRedactedError(error, "response-too-large");
 	});
 
+	it("without limits sends over 16 MiB and takes over 32 MiB", async () => {
+		const request = implementation(
+			Promise.resolve(makeResponse({ bytes: 32 * 1024 * 1024 + 1 })),
+		);
+		const body = new ArrayBuffer(16 * 1024 * 1024 + 1);
+
+		const response = await requestWithTimeout("https://example.com/feed", {
+			request,
+			body,
+			method: "POST",
+		});
+
+		expect(request.mock.calls[0][0].body).toBe(body);
+		expect(response.arrayBuffer.byteLength).toBe(32 * 1024 * 1024 + 1);
+	});
+
 	it("accepts 2xx by default and rejects an exposed redirect", async () => {
 		await expect(
 			requestWithTimeout("https://example.com/feed", {
@@ -543,6 +559,28 @@ describe("requestWithTimeout timeout and cancellation", () => {
 
 		late.reject(new Error(marker));
 		await Promise.resolve();
+	});
+
+	it("without a timeout waits for a slow answer, and still stops on abort", async () => {
+		vi.useFakeTimers();
+		const slow = deferred<RequestUrlResponse>();
+		const answered = requestWithTimeout("https://example.com/feed", {
+			request: implementation(slow.promise),
+		});
+		const controller = new AbortController();
+		const aborted = rejectionOf(
+			requestWithTimeout("https://example.com/feed", {
+				request: implementation(deferred<RequestUrlResponse>().promise),
+				signal: controller.signal,
+			}),
+		);
+
+		await vi.advanceTimersByTimeAsync(60 * 60_000);
+		controller.abort();
+		slow.resolve(makeResponse({ bytes: 3 }));
+
+		expectRedactedError(await aborted, "aborted");
+		expect((await answered).arrayBuffer.byteLength).toBe(3);
 	});
 
 	it("settles promptly on timeout and discards a later native response", async () => {

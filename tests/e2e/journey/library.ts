@@ -382,7 +382,10 @@ export async function feedCachedAt(obsidian: ObsidianClient, feedUrl: string): P
 export async function ageFeedCache(obsidian: ObsidianClient, ms: number): Promise<void> {
 	await obsidian.dev.evalJson(`(() => {
 		const cache = JSON.parse(app.loadLocalStorage(${jsLiteral(FEED_CACHE_KEY)}));
-		for (const entry of Object.values(cache)) entry.updatedAt -= ${ms};
+		for (const entry of Object.values(cache)) {
+			entry.updatedAt -= ${ms};
+			if (entry.freshUntil) entry.freshUntil -= ${ms};
+		}
 		app.saveLocalStorage(${jsLiteral(FEED_CACHE_KEY)}, JSON.stringify(cache));
 		return true;
 	})()`);

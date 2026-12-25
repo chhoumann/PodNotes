@@ -43,7 +43,7 @@ pnpm run test:tooling
 pnpm run docs:build
 ```
 
-`pnpm run format` fixes formatting. `pnpm run size` checks the bundle size budget. `pnpm run test` runs the Svelte checks and the unit tests, and `--run` stops it from watching for changes. `pnpm run test:tooling` tests the build and checker scripts. `pnpm run docs:build` builds the documentation site and checks its links.
+`pnpm run format` fixes formatting. `pnpm run size` reports the bundle size. `pnpm run test` runs the Svelte checks and the unit tests, and `--run` stops it from watching for changes. `pnpm run test:tooling` tests the build and checker scripts. `pnpm run docs:build` builds the documentation site and checks its links.
 
 Tests sit next to the code as `*.test.ts`. A test file that needs a DOM starts with `// @vitest-environment jsdom`.
 

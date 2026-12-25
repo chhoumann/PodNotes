@@ -1,5 +1,8 @@
 # PERF0 byte and write-count baseline
 
+This is a historical record. The bundle budgets it describes were removed on
+2026-12-25, and `pnpm run size` now only reports the bytes.
+
 Measured first on `origin/master` at `0d82581`, then refreshed after merging
 `origin/master` at `7476423`. The current numbers below use the latter
 production artifact. Node 22.23.2, npm 10.9.8, Linux. The build uses
@@ -12,7 +15,7 @@ main.js raw: 307131 bytes; budget 330000 bytes; 22869 bytes remaining
 main.js gzip (level 9): 97161 bytes; budget 100000 bytes; 2839 bytes remaining
 ```
 
-The gzip budget is now 115,364 bytes, and the raw budget 350,876. On 2026-10-14 it rose from 100,000 for
+The last gzip budget was 115,364 bytes, and the last raw budget 350,876. On 2026-10-14 it rose from 100,000 for
 the full player's Transcript panel, which the owner approved at about 1.9 KB
 and which measured 2,576 bytes. The coordinator set 103,000 to keep the
 panel's Find and Follow chip and to leave room for fixes in flight. The

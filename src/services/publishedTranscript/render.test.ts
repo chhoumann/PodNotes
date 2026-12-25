@@ -282,15 +282,18 @@ describe("paragraph length", () => {
 		]);
 	});
 
-	test("a speaker label keeps at most the speaker's first 100 written characters", () => {
-		const speaker = `${"<".repeat(MAX_PARAGRAPH_LENGTH)} Eve`;
-
-		expect(
+	test("a speaker label keeps a name over 100 characters, up to the longest paragraph line", () => {
+		const label = (speaker: string) =>
 			renderTranscriptBody(
 				{ kind: "timed", cues: [{ start: 1, speaker, text: "Hi." }] },
 				options,
-			),
-		).toBe(`00:00:01 **${"\\<".repeat(50)}:** Hi.`);
+			);
+		const panel = "Dr. Ada Lovelace of the Analytical Society, ".repeat(5).trim();
+
+		expect(label(panel)).toBe(`00:00:01 **${panel}:** Hi.`);
+		expect(label("<".repeat(MAX_PARAGRAPH_LENGTH))).toBe(
+			`00:00:01 **${"\\<".repeat(MAX_PARAGRAPH_LENGTH / 2)}:** Hi.`,
+		);
 	});
 
 	test("a long speaker on many paragraphs renders in linear time", () => {

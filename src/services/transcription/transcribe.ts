@@ -4,8 +4,14 @@ import type { ParsedTranscript } from "src/services/publishedTranscript/parse";
 import type { Episode } from "src/types/Episode";
 import { publicAudioUrl } from "./audioSource";
 import { type SameSpeaker, speakerKey, type TranscribedPart, transcriptFromParts } from "./cues";
-import { createSender, failure, type FailureKind, TranscriptionError } from "./http";
-import type { AudioInput } from "./providers/types";
+import {
+	createSender,
+	failure,
+	type FailureKind,
+	multipartOverhead,
+	TranscriptionError,
+} from "./http";
+import type { AudioInput, Provider } from "./providers/types";
 import { PROVIDERS, type ProviderChoice, providersWithSpeakers } from "./registry";
 import { speakerReel } from "./speakers";
 import { splitAudio } from "./split";
@@ -37,8 +43,12 @@ const ENDS_THE_JOB: ReadonlySet<FailureKind> = new Set([
 	"model-unavailable",
 	"privacy",
 	"rejected",
+	"too-large",
 	"format",
 ]);
+
+/** A server that refuses a file this small as too large takes no useful part of an episode. */
+const SMALLEST_PART_BYTES = 1_000_000;
 
 /**
  * The episode's transcript from the chosen provider. Rejects with a TranscriptionError,
@@ -47,15 +57,17 @@ const ENDS_THE_JOB: ReadonlySet<FailureKind> = new Set([
 export async function transcribe(job: TranscriptionJob): Promise<Transcript> {
 	const { choice, apiKey, episode, signal, onProgress } = job;
 	const { model } = choice;
-	const provider = PROVIDERS[choice.provider];
+	const provider: Provider = PROVIDERS[choice.provider];
 	const endpoint = choice.server?.endpoint;
 	const context = {
 		provider: choice.label,
 		model: model.id,
-		timeoutMs: provider.timeoutMs,
 		server: endpoint ? new URL(endpoint).host : undefined,
 	};
-	const send = createSender(provider.failure, context, signal);
+	const send = createSender(provider.failure, context, signal, (delayMs) => {
+		const until = new Date(Date.now() + delayMs).toLocaleTimeString();
+		onProgress(`${choice.label} asked PodNotes to wait. Sending again at ${until}...`);
+	});
 	const speakers = choice.speakers && model.speakers;
 	let textOnly = false;
 	const transcribeOne = async (audio: AudioInput) => {
@@ -97,20 +109,57 @@ export async function transcribe(job: TranscriptionJob): Promise<Transcript> {
 		onProgress("Fetching episode audio...");
 		const audio = await getEpisodeAudioBuffer(job.plugin, episode);
 		if (signal.aborted) throw signal.reason;
-		const files = await splitAudio(
-			audio,
-			{ maxBytes: model.maxUploadBytes, maxSeconds: model.maxSeconds },
-			signal,
-		);
+		let maxBytes = model.maxUploadBytes;
+		if (maxBytes !== undefined && provider.form) {
+			// Named and typed at least as long as any part.
+			const name = `audio.part000000.${audio.extension}`;
+			const empty = new File([], name, { type: "audio/webm" });
+			maxBytes -= await multipartOverhead(provider.form(model, empty));
+		}
+		const files = await splitAudio(audio, { maxBytes, maxSeconds: model.maxSeconds }, signal);
+		/** The smallest file the server has refused as too large. */
+		let refusedBytes = Infinity;
 		// One part at a time: an upload is held in memory whole, and a failure that ends the
 		// job ends it before the next part is sent.
-		for (const [index, { file, start }] of files.entries()) {
+		for (let index = 0; index < files.length; index++) {
+			const { file, start } = files[index];
+			const smaller = async () => {
+				const parts = await splitAudio(
+					{
+						buffer: await file.arrayBuffer(),
+						extension: file.name.split(".").pop() ?? "",
+					},
+					// In two. A little over half, because an MP3 is cut between frames.
+					{ maxBytes: Math.floor(refusedBytes * 0.6) },
+					signal,
+				);
+				files.splice(
+					index--,
+					1,
+					...parts.map((part) => ({ file: part.file, start: start + part.start })),
+				);
+			};
+			if (file.size >= refusedBytes) {
+				await smaller();
+				continue;
+			}
 			onProgress(
 				files.length === 1 ? progress : `${progress} part ${index + 1} of ${files.length}`,
 			);
 			try {
 				parts.push({ start, transcript: await transcribeOne({ file }) });
 			} catch (error) {
+				// Where the limit is not known, the server's refusal tells it.
+				if (
+					error instanceof TranscriptionError &&
+					error.kind === "too-large" &&
+					model.maxUploadBytes === undefined &&
+					file.size > SMALLEST_PART_BYTES
+				) {
+					refusedBytes = file.size;
+					await smaller();
+					continue;
+				}
 				if (!(error instanceof TranscriptionError) || ENDS_THE_JOB.has(error.kind)) {
 					throw error;
 				}

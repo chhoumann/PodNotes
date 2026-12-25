@@ -36,7 +36,14 @@ import PodcastView from "./PodcastView.svelte";
 
 vi.mock("src/utility/networkRequest", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("src/utility/networkRequest")>();
-	return { ...actual, fetchJsonWithTimeout: vi.fn(), fetchTextWithTimeout: vi.fn() };
+	const { servedText } = await import("../../../tests/mocks/feeds");
+	const fetchText = vi.fn();
+	return {
+		...actual,
+		fetchJsonWithTimeout: vi.fn(),
+		fetchTextWithTimeout: fetchText,
+		requestText: servedText(fetchText),
+	};
 });
 
 const fetchJsonMock = vi.mocked(fetchJsonWithTimeout);

@@ -41,8 +41,6 @@ describe("fetchChapters", () => {
 			{ startTime: 65, title: "Deep Dive" },
 		]);
 		expect(mockFetchTextWithTimeout).toHaveBeenCalledWith("https://example.com/chapters.json", {
-			timeoutMs: 10_000,
-			maxResponseBytes: 4_000_000,
 			acceptedStatuses: [200],
 		});
 	});
@@ -56,10 +54,18 @@ describe("fetchChapters", () => {
 		expect(mockFetchTextWithTimeout).toHaveBeenCalledOnce();
 	});
 
-	it("ignores oversized chapter payloads", async () => {
-		mockFetchTextWithTimeout.mockResolvedValue(" ".repeat(1_000_001));
+	it("keeps every chapter and whole titles of a file over 1,000,000 characters", async () => {
+		const chapters = Array.from({ length: 800 }, (_, index) => ({
+			startTime: index,
+			title: `${index} ${"long ".repeat(300)}`,
+		}));
+		const file = JSON.stringify({ version: "1.2.0", chapters });
+		expect(file.length).toBeGreaterThan(1_000_000);
+		mockFetchTextWithTimeout.mockResolvedValue(file);
 
-		await expect(fetchChapters(json("https://example.com/chapters.json"))).resolves.toEqual([]);
+		await expect(fetchChapters(json("https://example.com/chapters.json"))).resolves.toEqual(
+			chapters,
+		);
 	});
 
 	it("reads the media's ID3 chapters when the feed names no chapters file", async () => {

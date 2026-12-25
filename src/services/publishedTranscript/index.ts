@@ -47,9 +47,9 @@ export async function findPublishedTranscript(
 	episode: Episode,
 ): Promise<PublishedTranscript | undefined> {
 	const key = episode.podcastName;
-	const loaded = await feeds.load([key], "cached");
+	const loaded = await feeds.load([key], "held");
 	let item = feeds.episodeMetadata(key, episode);
-	// The cache keeps a long feed's newest items, so only an older episode waits for the
+	// A full cache keeps only a feed's newest items, so only an older episode waits for the
 	// whole feed. A feed the first load failed to fetch is not asked twice.
 	if (!item && loaded) {
 		await feeds.load([key], "complete");
@@ -85,7 +85,6 @@ export async function fetchPublishedTranscript(
 	let text: string;
 	try {
 		text = await fetchTextWithTimeout(url, {
-			timeoutMs: 30_000,
 			maxResponseBytes: 16 * 1024 * 1024,
 			acceptedStatuses: [200],
 			signal,

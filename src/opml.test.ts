@@ -375,6 +375,40 @@ describe("importOPML (IE-01)", () => {
 		);
 	});
 
+	it("saves what arrived once no feed has for 30 s, and keeps waiting while they do", async () => {
+		vi.useFakeTimers();
+		vi.spyOn(console, "error").mockImplementation(() => {});
+		try {
+			const after = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+			channelAt.mockImplementation(async (feed) => {
+				const delay = { "https://slow.test/": 25_000, "https://slower.test/": 50_000 }[
+					feed.url
+				];
+				await (delay ? after(delay) : new Promise(() => {}));
+				return defaultChannelAt(feed);
+			});
+			const outline = (url: string) => `<outline text="${url}" xmlUrl="${url}" />`;
+
+			const importing = importOPML(
+				plugin,
+				`<opml><body>${["https://hung.test/", "https://slow.test/", "https://slower.test/"].map(outline).join("")}</body></opml>`,
+			);
+			await vi.advanceTimersByTimeAsync(79_999);
+			expect(get(savedFeeds)).toEqual({});
+			await vi.advanceTimersByTimeAsync(1);
+			await importing;
+
+			expect(Object.values(get(savedFeeds)).map(({ url }) => url)).toEqual([
+				"https://slow.test/",
+				"https://slower.test/",
+			]);
+			expect(noticeMessages).toContain("Failed to import 1 podcasts.");
+		} finally {
+			vi.useRealTimers();
+			vi.restoreAllMocks();
+		}
+	});
+
 	it("counts a title-collision against an existing feed as not saved", async () => {
 		// The existing feed has a different URL, so the new feed passes the
 		// URL-dedup and is fetched, but its title collides and it is dropped.

@@ -8,10 +8,12 @@ import FeedDocumentParser, {
 } from "src/parser/feedDocumentParser";
 import { DANGEROUS_KEYS, isPlainObject } from "src/persistence/codecUtils";
 import { decodeDate, newestFirst } from "src/persistence/dateCodec";
+import { DEFAULT_EPISODE_LIST_LIMIT } from "src/constants";
 import type { Episode } from "src/types/Episode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import { findByGuid } from "src/utility/findByGuid";
-import { fetchTextWithTimeout } from "src/utility/networkRequest";
+import { maxAgeMs, readHeader } from "src/utility/httpCache";
+import { NetworkError, requestText } from "src/utility/networkRequest";
 
 /** A savedFeeds key, the only identity of a subscription. */
 export type FeedKey = string;
@@ -32,11 +34,33 @@ export interface FeedState {
 }
 
 /**
- * cached: fetch when there is no document or it expired.
- * complete: also fetch when the cache cap cut the document short.
+ * held: fetch only when there is no document.
+ * cached: also fetch when its HTTP lifetime ended.
+ * complete: also fetch when the cache had room for only part of the document.
  * network: always fetch.
+ * restart: also give up on a request in flight, which can hang, and send another.
  */
-export type LoadMode = "cached" | "complete" | "network";
+export type LoadMode = "held" | "cached" | "complete" | "network" | "restart";
+
+/** What a server gave to ask later whether a document changed. */
+export interface FeedValidators {
+	readonly etag?: string;
+	readonly lastModified?: string;
+}
+
+/** An answer's caching headers. Without `maxAgeMs`, the next load asks the server again. */
+interface FeedFreshness extends FeedValidators {
+	readonly maxAgeMs?: number;
+}
+
+/** A fetched feed, or word that the document the validators came from is still current. */
+export type FeedResponse = FeedFreshness & (ParsedFeedEpisodes | { readonly notModified: true });
+
+export interface FeedRequest {
+	/** Set when the repository holds the whole document they came from. */
+	readonly validators?: FeedValidators;
+	readonly signal: AbortSignal;
+}
 
 export type FeedCacheStorage = Pick<App, "loadLocalStorage" | "saveLocalStorage">;
 
@@ -44,19 +68,21 @@ export type FeedCacheStorage = Pick<App, "loadLocalStorage" | "saveLocalStorage"
 export type FeedAddress = Pick<PodcastFeed, "url" | "urlSecretId">;
 
 export interface FeedRepositoryDeps {
-	load(url: string): Promise<ParsedFeedEpisodes>;
+	load(url: string, request: FeedRequest): Promise<FeedResponse>;
 	/** The URL to fetch a feed from, or null when its private URL is not on this device. */
 	resolveUrl(feed: FeedAddress): string | null;
 	storage: FeedCacheStorage;
 	now(): number;
 }
 
-interface FeedDocument {
+interface FeedDocument extends FeedValidators {
 	channel: ParsedFeedDocument;
 	items: ParsedEpisodeDocument[];
 	/** False when the cache kept only the newest items. */
 	complete: boolean;
 	updatedAt: number;
+	/** When the server's lifetime for it ends. Missing in a cache an earlier version wrote. */
+	freshUntil?: number;
 }
 
 interface Source {
@@ -64,10 +90,12 @@ interface Source {
 	error?: FeedError;
 	/** Rejects when the fetch fails. */
 	inflight?: Promise<void>;
+	/** Gives up on the request in flight. */
+	abort?: AbortController;
 }
 
 interface Projection {
-	doc?: FeedDocument;
+	items?: ParsedEpisodeDocument[];
 	title: string;
 	artworkUrl: string;
 	episodes: Episode[];
@@ -92,6 +120,9 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	/** A subscribed feed fetched a document the cache does not hold yet. */
 	private unsaved = false;
 	private disposed = false;
+	private saveTimer: number | undefined;
+	/** Newest episodes of each feed to cache. Falls when this device's storage is full. */
+	private itemsKept = Infinity;
 
 	constructor(private readonly deps: FeedRepositoryDeps) {
 		// Earlier versions' caches can hold private feed URLs, so they go as soon as
@@ -199,7 +230,8 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	/** Joins the feed's request in flight, or starts one when `mode` asks for it. */
 	private request(feed: FeedAddress, mode: LoadMode, online = true): Promise<void> | undefined {
 		const source = this.source(feed.url);
-		if (source.inflight || !this.needsFetch(source.doc, mode)) return source.inflight;
+		if (source.inflight && mode !== "restart") return source.inflight;
+		if (!this.needsFetch(source.doc, mode)) return undefined;
 		const url = this.deps.resolveUrl(feed);
 		if (url === null) {
 			source.error = "unavailable";
@@ -216,35 +248,62 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	}
 
 	private needsFetch(doc: FeedDocument | undefined, mode: LoadMode): boolean {
-		return (
-			!doc ||
-			mode === "network" ||
-			(mode === "complete" && !doc.complete) ||
-			this.isExpired(doc)
-		);
+		if (!doc || mode === "network" || mode === "restart") return true;
+		if (mode === "held") return false;
+		return (mode === "complete" && !doc.complete) || this.isExpired(doc);
 	}
 
 	private isExpired(doc: FeedDocument): boolean {
-		return this.deps.now() - doc.updatedAt > CACHE_TTL_MS;
+		return this.deps.now() >= (doc.freshUntil ?? doc.updatedAt);
 	}
 
 	/** `sourceUrl` keys the document; `url` is what to fetch, the secret one for a private feed. */
 	private fetch(sourceUrl: string, url: string): Promise<void> {
 		const source = this.source(sourceUrl);
+		const superseded = source.abort;
+		const controller = new AbortController();
+		const current = () => source.abort === controller;
+		// Only a whole document can stand for an unchanged feed.
+		const known = source.doc?.complete ? source.doc : undefined;
+		const validators =
+			known?.etag || known?.lastModified
+				? { etag: known.etag, lastModified: known.lastModified }
+				: undefined;
 		const request = this.deps
-			.load(url)
+			.load(url, { validators, signal: controller.signal })
 			.then(
-				(parsed) => {
+				(response) => {
+					// Whoever waited for a request that was given up on gets the newer one's outcome.
+					if (!current()) return source.inflight;
+					const now = this.deps.now();
+					const freshness = {
+						updatedAt: now,
+						freshUntil: now + (response.maxAgeMs ?? 0),
+						etag: response.etag,
+						lastModified: response.lastModified,
+					};
+					if ("notModified" in response) {
+						if (!known) throw new Error("The server sent no feed.");
+						source.doc = {
+							...known,
+							...freshness,
+							etag: response.etag ?? known.etag,
+							lastModified: response.lastModified ?? known.lastModified,
+						};
+						source.error = undefined;
+						return;
+					}
 					source.doc = {
-						channel: parsed.feed,
-						items: parsed.episodes,
+						channel: response.feed,
+						items: response.episodes,
 						complete: true,
-						updatedAt: this.deps.now(),
+						...freshness,
 					};
 					source.error = undefined;
 					if (this.urls.has(sourceUrl)) this.unsaved = true;
 				},
 				(error: unknown) => {
+					if (!current()) return source.inflight;
 					// A pasted or linked URL can carry a credential, so the log leaves it out.
 					console.error("PodNotes: could not load a feed", error);
 					source.error = "network";
@@ -252,15 +311,34 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 				},
 			)
 			.finally(() => {
+				if (!current()) return;
 				source.inflight = undefined;
-				// The cache is one serialized value, so a refresh of every feed writes it once,
-				// when the last subscribed request settles, not once per feed.
-				if (this.unsaved && !this.loadingSubscribed()) this.persist();
+				source.abort = undefined;
+				this.saveSoon();
 				this.emit();
 			});
 		source.inflight = request;
+		source.abort = controller;
+		superseded?.abort();
 		this.emit();
 		return request;
+	}
+
+	/**
+	 * The cache is one serialized value, so a refresh of every feed writes it once, when the
+	 * last subscribed request settles, or when none has settled for a while, since a server
+	 * that never answers must not keep the others out of the cache.
+	 */
+	private saveSoon(): void {
+		if (!this.unsaved || this.disposed) return;
+		this.stopSaveTimer();
+		if (!this.loadingSubscribed()) this.persist();
+		else this.saveTimer = window.setTimeout(() => this.persist(), SAVE_QUIET_MS);
+	}
+
+	private stopSaveTimer(): void {
+		if (this.saveTimer !== undefined) window.clearTimeout(this.saveTimer);
+		this.saveTimer = undefined;
 	}
 
 	private loadingSubscribed(): boolean {
@@ -283,12 +361,12 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 			let projection = this.projections.get(key);
 			if (
 				!projection ||
-				projection.doc !== doc ||
+				projection.items !== doc?.items ||
 				projection.title !== feed.title ||
 				projection.artworkUrl !== feed.artworkUrl
 			) {
 				projection = {
-					doc,
+					items: doc?.items,
 					title: feed.title,
 					artworkUrl: feed.artworkUrl,
 					episodes: doc ? projectEpisodes(doc.items, feed) : [],
@@ -322,47 +400,102 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 		if (kept.length) this.emit();
 	}
 
-	/** Writes only subscribed feeds, so a removed one leaves the cache with the next write. */
 	/**
 	 * Writes the documents not cached yet and then stops writing, so a request that
 	 * settles after the plugin unloads never replaces the cache a reloaded one wrote.
 	 */
 	dispose(): void {
+		this.stopSaveTimer();
 		if (this.unsaved) this.persist();
 		this.disposed = true;
+		for (const { abort } of this.sources.values()) abort?.abort();
 	}
 
+	/**
+	 * Writes only subscribed feeds, so a removed one leaves the cache with the next write.
+	 * Every episode is kept until the storage itself is full. Then each feed keeps its newest
+	 * ones, and only after that do the feeds fetched longest ago go.
+	 */
 	private persist(): void {
 		if (!this.hydrated || this.disposed) return;
 		this.unsaved = false;
-		const entries: Record<string, FeedDocument> = {};
+		let docs: [string, FeedDocument][] = [];
 		for (const url of this.urls) {
 			const doc = this.sources.get(url)?.doc;
-			if (doc) entries[url] = keepNewestItems(doc);
+			if (doc) docs.push([url, doc]);
 		}
-		let serialized = JSON.stringify(entries);
-		if (serialized.length > MAX_CACHE_BYTES) {
-			serialized = JSON.stringify(evictOldest(entries, MAX_CACHE_BYTES * 0.8));
-		}
+		docs.sort(([, a], [, b]) => b.updatedAt - a.updatedAt);
 		try {
 			// Clearing first leaves no cache, rather than an outdated one, when the write fails.
 			this.deps.storage.saveLocalStorage(CACHE_KEY, null);
-			this.deps.storage.saveLocalStorage(CACHE_KEY, serialized);
+			for (;;) {
+				const entries = docs.map(([url, doc]) => [url, newestItems(doc, this.itemsKept)]);
+				try {
+					this.deps.storage.saveLocalStorage(
+						CACHE_KEY,
+						JSON.stringify(Object.fromEntries(entries)),
+					);
+					return;
+				} catch (error) {
+					if (!isStorageFull(error) || docs.length === 0) throw error;
+				}
+				const longest = Math.min(
+					this.itemsKept,
+					Math.max(...docs.map(([, { items }]) => items.length)),
+				);
+				if (longest > DEFAULT_EPISODE_LIST_LIMIT) {
+					this.itemsKept = Math.max(DEFAULT_EPISODE_LIST_LIMIT, Math.floor(longest / 2));
+				} else {
+					docs = docs.slice(0, Math.floor(docs.length / 2));
+				}
+			}
 		} catch (error) {
 			console.warn("PodNotes: could not save the feed cache", error);
 		}
 	}
 }
 
+function isStorageFull(error: unknown): boolean {
+	return error instanceof DOMException && error.name === "QuotaExceededError";
+}
+
 const parser = new FeedDocumentParser();
 
-export async function loadFeed(url: string): Promise<ParsedFeedEpisodes> {
-	const xml = await fetchTextWithTimeout(url, {
-		timeoutMs: 30_000,
-		maxResponseBytes: 16 * 1024 * 1024,
-		acceptedStatuses: [200],
-	});
-	return parser.parseEpisodes(xml);
+export async function loadFeed(
+	url: string,
+	{ validators, signal }: Partial<FeedRequest> = {},
+): Promise<FeedResponse> {
+	const request = (headers: Record<string, string>, acceptedStatuses: number[]) =>
+		requestText(url, {
+			headers,
+			maxResponseBytes: 16 * 1024 * 1024,
+			acceptedStatuses,
+			signal,
+		});
+	const conditions: Record<string, string> = {};
+	if (validators?.etag) conditions["If-None-Match"] = validators.etag;
+	if (validators?.lastModified) conditions["If-Modified-Since"] = validators.lastModified;
+
+	let response;
+	if (validators) {
+		try {
+			response = await request(conditions, [200, 304]);
+		} catch (error) {
+			// A server or platform that cannot handle a conditional request gets a plain one.
+			const answered =
+				error instanceof NetworkError &&
+				(error.code === "unexpected-status" || error.code === "invalid-response");
+			if (!answered) throw error;
+		}
+	}
+	response ??= await request({}, [200]);
+	const freshness: FeedFreshness = {
+		maxAgeMs: maxAgeMs(response.headers, Date.now()),
+		etag: readHeader(response.headers, "etag"),
+		lastModified: readHeader(response.headers, "last-modified"),
+	};
+	if (response.status === 304) return { ...freshness, notModified: true };
+	return { ...freshness, ...parser.parseEpisodes(response.text) };
 }
 
 function projectEpisodes(
@@ -406,16 +539,13 @@ function channelFeed(channel: ParsedFeedDocument, url: string): PodcastFeed {
 // v6 stores parsed documents instead of episodes projected for one subscription.
 // v1-v4 lived in the global localStorage, v5 in the vault-scoped one.
 const CACHE_KEY = "podnotes:feed-cache:v6";
-const CACHE_TTL_MS = 6 * 3_600_000;
-// Keep this >= MAX_EPISODE_LIST_LIMIT (src/constants.ts): Latest Episodes is built
-// from cached documents on a warm start.
-const MAX_ITEMS_PER_FEED = 75;
-const MAX_CACHE_BYTES = 4 * 1024 * 1024;
+/** How long no feed has settled before the ones that did are saved. */
+const SAVE_QUIET_MS = 2000;
 
 /** The newest items by date, in feed order, so an oldest-first feed still keeps its latest episodes. */
-function keepNewestItems(doc: FeedDocument): FeedDocument {
-	if (doc.items.length <= MAX_ITEMS_PER_FEED) return doc;
-	const kept = new Set([...doc.items].sort(newestFirst).slice(0, MAX_ITEMS_PER_FEED));
+function newestItems(doc: FeedDocument, count: number): FeedDocument {
+	if (doc.items.length <= count) return doc;
+	const kept = new Set([...doc.items].sort(newestFirst).slice(0, count));
 	// The cut can drop one of two items that share a guid or a title, which would make the other look unique.
 	const repeated = repeatedValues(doc.items, "guid");
 	const sharedTitles = repeatedValues(doc.items, "title");
@@ -439,23 +569,6 @@ function repeatedValues(
 	for (const { [field]: value } of items)
 		if (value) (seen.has(value) ? repeated : seen).add(value);
 	return repeated;
-}
-
-function evictOldest(
-	entries: Record<string, FeedDocument>,
-	targetBytes: number,
-): Record<string, FeedDocument> {
-	const kept: Record<string, FeedDocument> = {};
-	let bytes = 0;
-	for (const [url, doc] of Object.entries(entries).sort(
-		([, a], [, b]) => b.updatedAt - a.updatedAt,
-	)) {
-		const size = JSON.stringify({ [url]: doc }).length;
-		if (bytes + size > targetBytes) continue;
-		kept[url] = doc;
-		bytes += size;
-	}
-	return kept;
 }
 
 function decodeCache(raw: unknown): [string, FeedDocument][] {
@@ -495,6 +608,12 @@ function decodeCache(raw: unknown): [string, FeedDocument][] {
 					items,
 					complete: entry.complete === true,
 					updatedAt: entry.updatedAt as number,
+					freshUntil: Number.isFinite(entry.freshUntil)
+						? (entry.freshUntil as number)
+						: undefined,
+					etag: typeof entry.etag === "string" ? entry.etag : undefined,
+					lastModified:
+						typeof entry.lastModified === "string" ? entry.lastModified : undefined,
 				},
 			],
 		];

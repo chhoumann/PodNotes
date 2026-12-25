@@ -131,20 +131,19 @@ export function providersWithSpeakers(): string[] {
 	);
 }
 
-const CATALOG_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-
 /**
  * The last catalog read of each provider that has a catalog, in memory only. A failed read
  * is not kept, so the next one asks again.
  */
-export const catalogs = writable<ReadonlyMap<CredentialKind, { at: number; listing: Listing }>>(
-	new Map(),
-);
+export const catalogs = writable<
+	ReadonlyMap<CredentialKind, { freshUntil: number; listing: Listing }>
+>(new Map());
 
 const reading = new Map<CredentialKind, Promise<void>>();
 
 /**
- * Reads the provider's catalog when it has one and the last read is missing or a day old.
+ * Reads the provider's catalog when it has one and the last read is missing or past the
+ * lifetime its server gave it.
  * Resolves once the read is done, whether or not it worked.
  */
 export function refreshModels(storedProvider: string): Promise<void> {
@@ -152,7 +151,7 @@ export function refreshModels(storedProvider: string): Promise<void> {
 	const provider: CredentialKind = storedProvider;
 	const source: Provider = PROVIDERS[provider];
 	const last = get(catalogs).get(provider);
-	if (!source.catalog || (last && Date.now() - last.at < CATALOG_MAX_AGE_MS)) {
+	if (!source.catalog || (last && Date.now() < last.freshUntil)) {
 		return Promise.resolve();
 	}
 	let pending = reading.get(provider);
@@ -160,9 +159,9 @@ export function refreshModels(storedProvider: string): Promise<void> {
 		pending = source
 			.catalog()
 			.then(
-				(listing) =>
+				({ listing, maxAgeMs }) =>
 					catalogs.update((read) =>
-						new Map(read).set(provider, { at: Date.now(), listing }),
+						new Map(read).set(provider, { freshUntil: Date.now() + maxAgeMs, listing }),
 					),
 				() => {},
 			)

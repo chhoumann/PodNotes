@@ -25,6 +25,39 @@ function getAttributeCaseInsensitive(node: Element, name: string): string | null
 	return attr?.value.trim() || null;
 }
 
+/**
+ * The podcasts are saved together once every feed has answered, so one server that never
+ * does must not hold up the rest. While feeds keep arriving, the import waits.
+ */
+const IMPORT_STALL_MS = 30_000;
+
+/** Rejects `promise` once `progress` has not been called for `ms`. */
+class StallWatch {
+	private timer: number | undefined;
+	private fail!: (error: Error) => void;
+	readonly promise = new Promise<never>((_resolve, reject) => {
+		this.fail = reject;
+	});
+
+	constructor(private readonly ms: number) {
+		// Not every import awaits it, and an unheld rejection would be reported as uncaught.
+		this.promise.catch(() => {});
+		this.progress();
+	}
+
+	progress(): void {
+		window.clearTimeout(this.timer);
+		this.timer = window.setTimeout(
+			() => this.fail(new Error("The server did not answer.")),
+			this.ms,
+		);
+	}
+
+	stop(): void {
+		window.clearTimeout(this.timer);
+	}
+}
+
 async function importOPML(
 	plugin: Pick<PodNotes, "feeds" | "feedUrls" | "library">,
 	opml: string,
@@ -84,20 +117,26 @@ async function importOPML(
 
 		updateProgress();
 
+		const stalled = new StallWatch(IMPORT_STALL_MS);
 		const podcasts: (PodcastFeed | null)[] = await Promise.all(
 			newPodcastsToAdd.map(async (feed) => {
 				try {
-					return await feeds.channelAt({ url: feed.url });
+					return await Promise.race([
+						feeds.channelAt({ url: feed.url }),
+						stalled.promise,
+					]);
 				} catch (error) {
 					console.error(`Failed to fetch feed for ${feed.title}: ${error}`);
 					return null;
 				} finally {
+					stalled.progress();
 					completedImports++;
 					updateProgress();
 				}
 			}),
 		);
 
+		stalled.stop();
 		notice.stop();
 
 		const validPodcasts = podcasts.filter((pod): pod is PodcastFeed => pod !== null);

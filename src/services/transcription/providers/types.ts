@@ -12,8 +12,8 @@ export interface ModelProfile {
 	readonly speakers: boolean;
 	/** Fetches a public address itself, so PodNotes uploads nothing. */
 	readonly url: boolean;
-	/** The largest file one request may carry. */
-	readonly maxUploadBytes: number;
+	/** The largest upload one request may carry. Left out when the server's limit is not known. */
+	readonly maxUploadBytes?: number;
 	/** The most audio, in seconds, one request may carry. */
 	readonly maxSeconds?: number;
 	/**
@@ -76,6 +76,12 @@ export type Send = (request: ProviderRequest) => Promise<unknown>;
 /** The models a provider's live catalog lists, by ID, each with the day it ends (`YYYY-MM-DD`) if it has one. */
 export type Listing = ReadonlyMap<string, string | undefined>;
 
+/** A catalog as read, with how long its server lets it be used without asking again. */
+export interface Catalog {
+	readonly listing: Listing;
+	readonly maxAgeMs: number;
+}
+
 /** Everything that is one provider's own: its models, its request and how to read its answers. */
 export interface Provider {
 	/**
@@ -83,13 +89,16 @@ export interface Provider {
 	 * `endpoint`, the one profile says what PodNotes takes the model the user names to do.
 	 */
 	readonly models: NonEmpty<ModelProfile>;
-	/** How long PodNotes waits for one answer. */
-	readonly timeoutMs: number;
+	/**
+	 * The multipart form that carries `file`, for a provider whose `maxUploadBytes` limits the
+	 * whole request and not only the file in it.
+	 */
+	form?(model: ModelProfile, file: File): FormData;
 	transcribe(input: PartInput, send: Send): Promise<PartTranscript>;
 	/** What a failed answer means here, when the status alone does not say. `body` is the answer's JSON. */
 	failure?(this: void, status: number, body: unknown): FailureKind | undefined;
 	/** Reads which models the provider still serves. Rejects when it cannot tell. */
-	catalog?(): Promise<Listing>;
+	catalog?(): Promise<Catalog>;
 	/**
 	 * Set for a server at an address the user enters, which may be on their own machine or
 	 * network, runs the model they name and may need no key. Gives the address requests go

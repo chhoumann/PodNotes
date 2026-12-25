@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchId3Chapters, parseId3Chapters } from "./id3Chapters";
+import { fetchId3Chapters, readId3Chapters } from "./id3Chapters";
 import { NetworkError, TimeoutError } from "./networkRequest";
 
 const mockRequest = vi.hoisted(() => vi.fn());
@@ -45,10 +45,13 @@ function tag(frames: number[], { version = 3 as Version, flags = 0, padding = 32
 	]);
 }
 
-describe("parseId3Chapters", () => {
-	it("reads each CHAP's start and title in start order, past the CTOC and chapter art", () => {
+/** The chapters of `tag`, served as the start of a media file. */
+const parse = (tag: Uint8Array) => readId3Chapters(async (start, end) => tag.slice(start, end));
+
+describe("readId3Chapters", () => {
+	it("reads each CHAP's start and title in start order, past the CTOC and chapter art", async () => {
 		const v = 3;
-		const chapters = parseId3Chapters(
+		const chapters = await parse(
 			tag([
 				...frame("TIT2", latin1("Efer 756"), v),
 				...frame("CTOC", [...Buffer.from("TOC\0"), 3, 2, ...Buffer.from("b\0a\0")], v),
@@ -77,9 +80,9 @@ describe("parseId3Chapters", () => {
 		]);
 	});
 
-	it("decodes UTF-16 with either byte order, and v2.4 UTF-8 with synchsafe sizes", () => {
+	it("decodes UTF-16 with either byte order, and v2.4 UTF-8 with synchsafe sizes", async () => {
 		expect(
-			parseId3Chapters(
+			await parse(
 				tag([
 					...chap("chp0", 0, frame("TIT2", utf16le("🍕 Pizza"), 3)),
 					...chap("chp1", 60_000, frame("TIT2", utf16be("Follow-up"), 3)),
@@ -92,16 +95,14 @@ describe("parseId3Chapters", () => {
 
 		const long = "Ünïcode ".repeat(20).trim();
 		expect(
-			parseId3Chapters(
-				tag(chap("c", 5_000, frame("TIT2", utf8(long), 4), 4), { version: 4 }),
-			),
+			await parse(tag(chap("c", 5_000, frame("TIT2", utf8(long), 4), 4), { version: 4 })),
 		).toEqual([{ startTime: 5, title: long }]);
 	});
 
-	it("keeps an untitled chapter and leaves transformed frames unread", () => {
+	it("keeps an untitled chapter and leaves transformed frames unread", async () => {
 		const v = 3;
 		expect(
-			parseId3Chapters(
+			await parse(
 				tag([
 					...chap("a", 0, []),
 					...chap("b", 30_000, frame("TIT2", latin1("Compressed"), v, 0x80)),
@@ -114,21 +115,21 @@ describe("parseId3Chapters", () => {
 		]);
 	});
 
-	it("skips an extended header", () => {
+	it("skips an extended header", async () => {
 		const extended = [0, 0, 0, 6, 0, 0, 0, 0, 0, 0];
 		const chapter = chap("a", 1_000, frame("TIT2", latin1("After"), 3));
 
-		expect(parseId3Chapters(tag([...extended, ...chapter], { flags: 0x40 }))).toEqual([
+		expect(await parse(tag([...extended, ...chapter], { flags: 0x40 }))).toEqual([
 			{ startTime: 1, title: "After" },
 		]);
 	});
 
-	it("reads nothing from an unsynchronised, truncated, or missing tag", () => {
+	it("reads nothing from an unsynchronised, truncated, or missing tag", async () => {
 		const chapter = chap("a", 0, frame("TIT2", latin1("Intro"), 3));
 
-		expect(parseId3Chapters(tag(chapter, { flags: 0x80 }))).toEqual([]);
-		expect(parseId3Chapters(tag(chapter).subarray(0, 30))).toEqual([]);
-		expect(parseId3Chapters(Uint8Array.from(Buffer.from("RIFF....WAVEfmt ")))).toEqual([]);
+		expect(await parse(tag(chapter, { flags: 0x80 }))).toEqual([]);
+		expect(await parse(tag(chapter).subarray(0, 30))).toEqual([]);
+		expect(await parse(Uint8Array.from(Buffer.from("RIFF....WAVEfmt ")))).toEqual([]);
 	});
 });
 
@@ -140,7 +141,9 @@ describe("fetchId3Chapters", () => {
 		arrayBuffer: bytes.slice().buffer,
 	});
 
-	beforeEach(() => mockRequest.mockReset());
+	beforeEach(() => {
+		mockRequest.mockReset();
+	});
 
 	it("reads a small tag with one Range request", async () => {
 		const small = tag(chap("a", 0, frame("TIT2", latin1("Intro"), 3)));
@@ -149,38 +152,96 @@ describe("fetchId3Chapters", () => {
 		await expect(fetchId3Chapters(url)).resolves.toEqual([{ startTime: 0, title: "Intro" }]);
 		expect(mockRequest).toHaveBeenCalledExactlyOnceWith(url, {
 			headers: { Range: "bytes=0-65535" },
-			timeoutMs: 30_000,
 			maxResponseBytes: 65_536,
 			acceptedStatuses: [206],
 		});
 	});
 
-	it("asks for the rest of a larger tag and nothing past it", async () => {
-		const art = frame(
-			"APIC",
-			Array.from({ length: 100_000 }, () => 0xff),
+	/** Answers each Range request with `bytes` of it. */
+	const serve = (bytes: (start: number, end: number) => Uint8Array) =>
+		mockRequest.mockImplementation(async (_url, options) => {
+			const [start, last] = options.headers.Range.slice("bytes=".length)
+				.split("-")
+				.map(Number);
+			return ranged(bytes(start, last + 1));
+		});
+	const requested = () =>
+		mockRequest.mock.calls.reduce((sum, [, options]) => sum + options.maxResponseBytes, 0);
+
+	it("passes over the cover art of a tag over 16 MiB, asking for nothing past the tag", async () => {
+		const artBytes = 20 * 1024 * 1024;
+		const before = Uint8Array.from([
+			...Buffer.from("ID3"),
 			3,
-		);
-		const large = tag([...art, ...chap("a", 90_000, frame("TIT2", latin1("Late"), 3))]);
-		mockRequest
-			.mockResolvedValueOnce(ranged(large.subarray(0, 65_536)))
-			.mockResolvedValueOnce(ranged(large.subarray(65_536)));
+			0,
+			0,
+			0,
+			0,
+			0,
+			0,
+			...Buffer.from("APIC"),
+			...size(artBytes, 3),
+			0,
+			0,
+		]);
+		const after = Uint8Array.from(chap("a", 90_000, frame("TIT2", latin1("Late"), 3)));
+		const total = before.length + artBytes + after.length;
+		before.set(size(total - 10, 4), 6);
+		const media = new Uint8Array(total);
+		media.set(before);
+		media.set(after, before.length + artBytes);
+		serve((start, end) => media.subarray(start, end));
 
 		await expect(fetchId3Chapters(url)).resolves.toEqual([{ startTime: 90, title: "Late" }]);
-		expect(mockRequest.mock.calls[1][1]).toMatchObject({
-			headers: { Range: `bytes=65536-${large.length - 1}` },
-			maxResponseBytes: large.length - 65_536,
-		});
+		expect(requested()).toBeLessThan(200_000);
+		expect(mockRequest.mock.calls.at(-1)?.[1].headers.Range).toBe(
+			`bytes=${before.length + artBytes}-${total - 1}`,
+		);
 	});
 
-	it("does not fetch a tag over 16 MB", async () => {
-		const header = Uint8Array.from([...Buffer.from("ID3"), 4, 0, 0, 0x08, 0, 0, 0]);
-		const first = new Uint8Array(65_536);
-		first.set(header);
-		mockRequest.mockResolvedValueOnce(ranged(first));
+	it("passes over a chapter's own art too", async () => {
+		const art = Array.from({ length: 300_000 }, () => 0xff);
+		const large = tag([
+			...chap("a", 0, [...frame("APIC", art, 3), ...frame("TIT2", latin1("One"), 3)]),
+			...chap("b", 5_000, [...frame("TIT2", latin1("Two"), 3), ...frame("APIC", art, 3)]),
+			...chap("c", 9_000, frame("TIT2", latin1("Three"), 3)),
+		]);
+		serve((start, end) => large.subarray(start, end));
 
-		await expect(fetchId3Chapters(url)).resolves.toEqual([]);
-		expect(mockRequest).toHaveBeenCalledOnce();
+		await expect(fetchId3Chapters(url)).resolves.toEqual([
+			{ startTime: 0, title: "One" },
+			{ startTime: 5, title: "Two" },
+			{ startTime: 9, title: "Three" },
+		]);
+		expect(requested()).toBeLessThan(300_000);
+	});
+
+	it("reads a tag of the largest size ID3v2 can state", async () => {
+		const largest = 0x0fffffff + 10;
+		const chapter = Uint8Array.from(chap("a", 1_000, frame("TIT2", utf8("Far"), 4), 4));
+		const artBytes = largest - 20 - chapter.length;
+		const head = Uint8Array.from([
+			...Buffer.from("ID3"),
+			4,
+			0,
+			0,
+			0x7f,
+			0x7f,
+			0x7f,
+			0x7f,
+			...Buffer.from("APIC"),
+			...size(artBytes, 4),
+			0,
+			0,
+		]);
+		serve((start, end) => {
+			const bytes = new Uint8Array(end - start);
+			if (start === 0) bytes.set(head);
+			if (start === largest - chapter.length) bytes.set(chapter);
+			return bytes;
+		});
+
+		await expect(fetchId3Chapters(url)).resolves.toEqual([{ startTime: 1, title: "Far" }]);
 	});
 
 	it("tries again after a network failure, but not after a server that ignores Range", async () => {

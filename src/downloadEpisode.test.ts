@@ -5,8 +5,10 @@ import { fireEvent, screen } from "@testing-library/svelte";
 import { get } from "svelte/store";
 import { Notice, requestUrl, TFile } from "obsidian";
 import downloadEpisodeWithNotice, {
+	cancelDownloads,
 	type DownloadHost,
 	getEpisodeAudioBuffer,
+	isDownloading,
 	removeDownloadedEpisode,
 	safeDownloadBasename,
 	safeDownloadFilePath,
@@ -1802,6 +1804,28 @@ describe("downloadEpisodeWithNotice (streaming range path)", () => {
 		await downloadEpisodeWithNotice(plugin, episodeB, template);
 		expect(requestUrlMock).toHaveBeenCalledTimes(2);
 		expect(get(downloadedEpisodes)["Podcast B"]?.[0]?.filePath).toBe("Podcasts/shared.mp3");
+	});
+
+	it("cancelling a download that never answers removes its partial and frees its destination", async () => {
+		const v = setupVault();
+		requestUrlMock
+			.mockResolvedValueOnce(
+				rangeResponse(206, [1, 2, 3, 4, 5, 6, 7, 8], {
+					"content-type": "audio/mpeg",
+					"content-range": "bytes 0-7/16",
+				}),
+			)
+			.mockReturnValueOnce(new Promise(() => {}) as never);
+
+		const download = downloadEpisodeWithNotice(plugin, makeEpisode(), "Podcasts/{{title}}");
+		await vi.waitFor(() => expect(requestUrlMock).toHaveBeenCalledTimes(2));
+		expect(isDownloading()).toBe(true);
+		cancelDownloads();
+		await download;
+
+		expect(isDownloading()).toBe(false);
+		expect(v.removeFile).toHaveBeenCalledTimes(1);
+		expect(get(downloadedEpisodes)["Pod"]).toBeUndefined();
 	});
 
 	it("removes the partial file via the adapter (not yet vault-indexed) and rethrows on a mid-stream failure", async () => {

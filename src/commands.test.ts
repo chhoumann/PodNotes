@@ -14,10 +14,15 @@ import { dataFileText } from "../tests/mocks/dataFileWriter";
 import { fakeEditor, editInTableCell } from "../tests/mocks/captureEditor";
 import { fakeQuickAdd, unusableQuickAdd } from "../tests/mocks/quickAdd";
 
-vi.mock("./utility/networkRequest", async (importOriginal) => ({
-	...(await importOriginal<typeof import("./utility/networkRequest")>()),
-	fetchTextWithTimeout: vi.fn(),
-}));
+vi.mock("./utility/networkRequest", async (importOriginal) => {
+	const { servedText } = await import("../tests/mocks/feeds");
+	const fetchText = vi.fn();
+	return {
+		...(await importOriginal<typeof import("./utility/networkRequest")>()),
+		fetchTextWithTimeout: fetchText,
+		requestText: servedText(fetchText),
+	};
+});
 
 const episode: Episode = {
 	title: "Saved Episode",

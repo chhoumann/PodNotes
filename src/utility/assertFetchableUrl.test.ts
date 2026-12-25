@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-	MAX_NETWORK_TARGET_BYTES,
 	UnsafeFetchUrlError,
 	assertFetchableUrl,
 	isFetchableUrl,
@@ -224,22 +223,12 @@ describe("assertFetchableUrl", () => {
 		},
 	);
 
-	it("bounds both raw and canonical encoded targets by UTF-8 bytes", () => {
-		const prefix = "https://example.com/";
-		const oversized = `${prefix}${"x".repeat(MAX_NETWORK_TARGET_BYTES - prefix.length + 1)}`;
-		expectRejection(oversized, "too-large");
-
-		const multibyte = `${prefix}${"é".repeat(MAX_NETWORK_TARGET_BYTES / 2)}`;
-		expect(multibyte.length).toBeLessThan(MAX_NETWORK_TARGET_BYTES);
-		expectRejection(multibyte, "too-large");
-
-		const expandsPastLimit = `${prefix}${" ".repeat(
-			MAX_NETWORK_TARGET_BYTES - prefix.length - 1,
-		)}x`;
-		expect(new TextEncoder().encode(expandsPastLimit).byteLength).toBe(
-			MAX_NETWORK_TARGET_BYTES,
+	it("accepts a signed URL over 16 KiB and still checks its host", () => {
+		const query = `?token=${"x".repeat(20_000)}`;
+		expect(assertFetchableUrl(`https://example.com/a.mp3${query}`).href).toBe(
+			`https://example.com/a.mp3${query}`,
 		);
-		expectRejection(expandsPastLimit, "too-large");
+		expectRejection(`https://127.0.0.1/a.mp3${query}`, "non-public-or-special-host");
 	});
 
 	it("exposes a non-throwing predicate", () => {

@@ -1,8 +1,5 @@
 import { encodeUrlForRequest } from "./encodeUrlForRequest";
 
-/** Maximum UTF-8 size accepted for both raw and encoded network targets. */
-export const MAX_NETWORK_TARGET_BYTES = 16 * 1024;
-
 type HostClassification =
 	| "ordinary-public-literal"
 	| "non-public-or-special-literal"
@@ -10,12 +7,7 @@ type HostClassification =
 
 type LiteralAddressClassification = Exclude<HostClassification, "hostname-requires-resolution">;
 
-type TargetPolicyFailureReason =
-	| "empty"
-	| "too-large"
-	| "malformed"
-	| "unsupported-scheme"
-	| "unsafe-unicode";
+type TargetPolicyFailureReason = "empty" | "malformed" | "unsupported-scheme" | "unsafe-unicode";
 
 export type UnsafeFetchUrlReason = TargetPolicyFailureReason | "non-public-or-special-host";
 
@@ -246,22 +238,13 @@ function normalizedHostFromUrl(url: URL): string | undefined {
 	return hostname.length === 0 ? undefined : hostname;
 }
 
-function exceedsTargetByteLimit(value: string): boolean {
-	return (
-		value.length > MAX_NETWORK_TARGET_BYTES ||
-		new TextEncoder().encode(value).byteLength > MAX_NETWORK_TARGET_BYTES
-	);
-}
-
 function parseTargetPolicy(value: unknown): TargetPolicyResult {
 	if (typeof value !== "string" || value.length === 0) {
 		return { ok: false, reason: "empty" };
 	}
-	if (value.length > MAX_NETWORK_TARGET_BYTES) return { ok: false, reason: "too-large" };
 	// Reject leading and trailing whitespace rather than silently normalizing it.
 	if (value !== value.trim()) return { ok: false, reason: "empty" };
 	if (containsUnsafeCodePoint(value)) return { ok: false, reason: "unsafe-unicode" };
-	if (exceedsTargetByteLimit(value)) return { ok: false, reason: "too-large" };
 	// WHATWG special-URL backslash normalization is not safe for an exact target
 	// interpreted later by a different transport.
 	if (value.includes("\\")) return { ok: false, reason: "malformed" };
@@ -297,7 +280,6 @@ function parseTargetPolicy(value: unknown): TargetPolicyResult {
 
 const UNSAFE_FETCH_URL_MESSAGES: Readonly<Record<UnsafeFetchUrlReason, string>> = Object.freeze({
 	empty: "Refusing to fetch an empty URL.",
-	"too-large": "Refusing to fetch an oversized URL.",
 	malformed: "Refusing to fetch a malformed URL.",
 	"unsupported-scheme": "Refusing to fetch an unsupported URL scheme.",
 	"unsafe-unicode": "Refusing to fetch a URL containing unsafe characters.",
@@ -335,9 +317,7 @@ export function assertFetchableUrl(
 		throw new UnsafeFetchUrlError("non-public-or-special-host");
 	}
 
-	const encodedTarget = encodeUrlForRequest(policy.value.url.href);
-	if (exceedsTargetByteLimit(encodedTarget)) throw new UnsafeFetchUrlError("too-large");
-	return new URL(encodedTarget);
+	return new URL(encodeUrlForRequest(policy.value.url.href));
 }
 
 /** Non-throwing companion to {@link assertFetchableUrl}. */

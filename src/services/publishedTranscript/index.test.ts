@@ -22,6 +22,7 @@ vi.mock("src/utility/networkRequest", async (importOriginal) => ({
 	fetchTextWithTimeout: fetchTextMock,
 }));
 
+const HOUR_MS = 3_600_000;
 const SECRET_URL = "https://private.test/s3cret/feed.xml?auth=s3cret";
 const show: PodcastFeed = { title: "Show", url: "https://show.test/feed.xml", artworkUrl: "" };
 const hidden: PodcastFeed = {
@@ -56,7 +57,11 @@ function episodeOf(feed: PodcastFeed, number = 1): Episode {
 }
 
 function repository(items: ParsedEpisodeDocument[], storage = new MemoryStorage()) {
-	const load = vi.fn(async () => ({ feed: { title: "Channel" }, episodes: items }));
+	const load = vi.fn(async () => ({
+		feed: { title: "Channel" },
+		episodes: items,
+		maxAgeMs: HOUR_MS,
+	}));
 	const feeds = new FeedRepository({
 		load,
 		resolveUrl: (feed) => (feed.urlSecretId ? SECRET_URL : feed.url),
@@ -132,7 +137,7 @@ describe("findPublishedTranscript", () => {
 	});
 
 	test("finds a newer episode in a cached feed cut to its newest items without fetching it", async () => {
-		const storage = new MemoryStorage();
+		const storage = new MemoryStorage(9_000);
 		const items = Array.from({ length: 76 }, (_, index) =>
 			item(index === 75 ? [{ url: "t.vtt", type: "text/vtt" }] : [], index + 1),
 		);
@@ -147,7 +152,7 @@ describe("findPublishedTranscript", () => {
 	});
 
 	test("refetches a cached feed cut to its newest items to find an older episode", async () => {
-		const storage = new MemoryStorage();
+		const storage = new MemoryStorage(9_000);
 		const newest = Array.from({ length: 75 }, (_, index) => item([], index + 2));
 		const older = item([{ url: "t.vtt", type: "text/vtt" }], 1);
 		const seeded = repository([...newest, older], storage);
@@ -184,7 +189,7 @@ describe("findPublishedTranscript", () => {
 	});
 
 	test("after a failed refetch, the next lookup refetches the cut feed for an older episode", async () => {
-		const storage = new MemoryStorage();
+		const storage = new MemoryStorage(9_000);
 		const newest = Array.from({ length: 75 }, (_, index) => item([], index + 2));
 		const older = item([{ url: "t.vtt", type: "text/vtt" }], 1);
 		await repository([...newest, older], storage).feeds.load(["Show"], "network");
@@ -257,7 +262,6 @@ describe("fetchPublishedTranscript", () => {
 		expect(fetchTextMock).toHaveBeenCalledExactlyOnceWith(
 			"https://show.test/transcripts/1.vtt",
 			{
-				timeoutMs: 30_000,
 				maxResponseBytes: 16 * 1024 * 1024,
 				acceptedStatuses: [200],
 				signal,
