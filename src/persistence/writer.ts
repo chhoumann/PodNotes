@@ -1,5 +1,5 @@
 import { toError } from "src/utility/toError";
-import { jsonValuesEqual, mergeDataFile, threeWayMergeSettings } from "./merge";
+import { jsonValuesEqual, mergeDataFile, mergeReplacedSave, threeWayMergeSettings } from "./merge";
 
 /** Timers of the main window. A popout's timers stop when the popout closes. */
 export interface Clock {
@@ -56,6 +56,13 @@ export interface DataFileAccess<Doc> {
 	publish(doc: Doc): void;
 }
 
+/** What a save wrote, the memory it was made from, and the file it read (null: none). */
+interface Save<Doc> {
+	readonly local: Doc;
+	readonly written: Doc;
+	readonly before: Doc | null;
+}
+
 export type WriterStart<Doc> =
 	| { readonly base: Doc }
 	| { readonly base: null; readonly refusal: Refusal };
@@ -102,8 +109,8 @@ export class DataFileWriter<Doc> {
 	private publishing = false;
 	private checkpointing = false;
 	private lastSaveAt = Number.NEGATIVE_INFINITY;
-	/** A write that failed, and the memory it was made from. It may have reached disk anyway. */
-	private failedWrite: { local: Doc; written: Doc } | null = null;
+	/** A save whose write failed. It may have reached disk anyway. */
+	private failedWrite: Save<Doc> | null = null;
 	private rewritePending = false;
 	/** What PodNotes last loaded or wrote; null until a readable file was loaded. */
 	private base: Doc | null;
@@ -349,17 +356,17 @@ export class DataFileWriter<Doc> {
 			} catch (error) {
 				if (error instanceof WriteRefusedError) throw error;
 				if (reportFailure) this.events.onWriteFailed();
-				this.failedWrite = { local, written: toWrite };
+				this.failedWrite = { local, written: toWrite, before: disk };
 				this.scheduleCheckpoint();
 				throw error;
 			}
 			this.rewritePending = false;
+			this.failedWrite = null;
 			if (outcome.kind === "verified") {
-				this.failedWrite = null;
 				this.settle(local, toWrite);
 				return;
 			}
-			this.adopt(outcome.doc, local);
+			this.adoptReplacement({ local, written: toWrite, before: disk }, outcome.doc);
 			if (!outcome.rewrite && !this.pending()) return;
 			disk = await this.readForWrite();
 		}
@@ -381,10 +388,17 @@ export class DataFileWriter<Doc> {
 		);
 	}
 
-	private settleFailedWrite(disk: Doc | null): void {
-		if (!this.failedWrite || !disk || !jsonValuesEqual(disk, this.failedWrite.written)) return;
-		this.settle(this.failedWrite.local, this.failedWrite.written);
+	/**
+	 * Once the file shows what became of a failed write: it reached disk after all, or
+	 * another device's file replaced it, whose merge into memory this returns.
+	 */
+	private settleFailedWrite(disk: Doc | null): Doc | null {
+		const save = this.failedWrite;
+		if (!save || !disk || jsonValuesEqual(disk, save.before)) return null;
 		this.failedWrite = null;
+		if (!jsonValuesEqual(disk, save.written)) return this.adoptReplacement(save, disk);
+		this.settle(save.local, save.written);
+		return null;
 	}
 
 	private async applyExternalChange(): Promise<void> {
@@ -403,22 +417,32 @@ export class DataFileWriter<Doc> {
 			return;
 		}
 		if (!disk) return;
-		this.settleFailedWrite(disk);
-		if (this.base && jsonValuesEqual(disk, this.base)) {
+		const replaced = this.settleFailedWrite(disk);
+		if (!replaced && this.base && jsonValuesEqual(disk, this.base)) {
 			if (this.rewritePending) this.request();
 			return;
 		}
 
-		const merged = this.adopt(disk, this.local());
+		const merged = replaced ?? this.adoptChange(disk);
 		if (!this.rewritePending && jsonValuesEqual(merged, disk)) this.cancelTimer();
 		else this.request();
 	}
 
-	private adopt(disk: Doc, captured: Doc): Doc {
+	/** The file changed elsewhere. Edits not saved yet are newer than it, and win a conflict. */
+	private adoptChange(disk: Doc): Doc {
+		const local = this.local();
+		return this.adopt(disk, local, this.base ? mergeDataFile(this.base, local, disk) : disk);
+	}
+
+	/** The file replaced a save, so it is newer than the edits the save wrote. */
+	private adoptReplacement({ local, written, before }: Save<Doc>, disk: Doc): Doc {
+		const base = before ?? this.base;
+		return this.adopt(disk, local, base ? mergeReplacedSave(base, written, disk) : disk);
+	}
+
+	/** `external` is `disk` merged with memory `captured`. Edits made since stay on top. */
+	private adopt(disk: Doc, captured: Doc, external: Doc): Doc {
 		const current = this.local();
-		const external = this.base
-			? mergeDataFile(this.base, captured, disk)
-			: structuredClone(disk);
 		const merged = threeWayMergeSettings(captured, current, external);
 		this.base = disk;
 		this.lift();

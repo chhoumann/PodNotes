@@ -236,6 +236,18 @@ export function mergeDataFile<T>(base: T, local: T, disk: T): T {
 	return merged as T;
 }
 
+/**
+ * The document for a save that another device's file replaced. `before` is the file the save
+ * read, `written` what it wrote and `disk` the file found since. That file came later, so a
+ * value it changed wins; a value it only repeats from `before` yields to the save.
+ */
+export function mergeReplacedSave<T>(before: T, written: T, disk: T): T {
+	const libraryOf = (doc: T) => (doc as UnknownRecord).libraryId;
+	return libraryOf(before) === libraryOf(disk)
+		? threeWayMergeSettings(before, disk, written)
+		: mergeDataFile(before, written, disk);
+}
+
 function startedFirst(library: string, other: string): string {
 	return library < other ? library : other;
 }

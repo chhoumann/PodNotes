@@ -3,7 +3,13 @@ import { DEFAULT_SETTINGS } from "src/constants";
 import type { PlayedEpisode } from "src/types/PlayedEpisode";
 import type { PodcastFeed } from "src/types/PodcastFeed";
 import type { PersistedEpisode, PersistedPlaylist } from "./episodeCodec";
-import { jsonValuesEqual, mergeDataFile, restoreDropped, threeWayMergeSettings } from "./merge";
+import {
+	jsonValuesEqual,
+	mergeDataFile,
+	mergeReplacedSave,
+	restoreDropped,
+	threeWayMergeSettings,
+} from "./merge";
 import { encodePodNotesData, type PersistedPodNotesDataV2 } from "./podNotesData";
 
 type Data = PersistedPodNotesDataV2;
@@ -616,6 +622,13 @@ describe("mergeDataFile", () => {
 			]);
 			expect(merged.defaultPlaybackRate).toBe(1.5);
 		}
+	});
+
+	it("keeps every entry when another library replaces a save", () => {
+		const saved = library("Pod A", "");
+		const replaced = mergeReplacedSave(saved, saved, library("Pod B", earlierId));
+
+		expect(Object.keys(replaced.savedFeeds).sort()).toEqual(["Pod A", "Pod B"]);
 	});
 
 	it("keeps the lineage of the library started first", () => {

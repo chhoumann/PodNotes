@@ -577,6 +577,71 @@ describe("DataFileWriter saves another writer replaced", () => {
 		expect(state.disk).toEqual(expected);
 	});
 
+	it("keeps newer progress for the episode it just saved, and an edit the other device lacks", async () => {
+		const { access, state, writer } = setup();
+		access.write.mockImplementationOnce(
+			replacedWith(state, (before) => {
+				before.playedEpisodes["Pod::Ep"] = { time: 45 };
+				return before;
+			}),
+		);
+		state.memory.defaultVolume = 0.5;
+		state.memory.playedEpisodes["Pod::Ep"] = { time: 12 };
+
+		await writer.save();
+
+		const expected = { ...doc(), defaultVolume: 0.5 };
+		expected.playedEpisodes["Pod::Ep"] = { time: 45 };
+		expect(state.memory).toEqual(expected);
+		expect(state.disk).toEqual(expected);
+	});
+
+	it("keeps its own progress when the file that replaced a save only repeats what the save read", async () => {
+		const { access, state, writer } = setup();
+		state.disk!.playedEpisodes["Pod::Ep"] = { time: 45 };
+		access.write.mockImplementationOnce(
+			replacedWith(state, (before) => withFeed(before, "Synced")),
+		);
+		state.memory.playedEpisodes["Pod::Ep"] = { time: 12 };
+
+		await writer.save();
+
+		const expected = withFeed(doc(), "Synced");
+		expected.playedEpisodes["Pod::Ep"] = { time: 12 };
+		expect(state.memory).toEqual(expected);
+		expect(state.disk).toEqual(expected);
+	});
+
+	it.each(["is reported", "is found by the retry"])(
+		"keeps newer progress that was half written when a save read it back, once it %s",
+		async (found) => {
+			const { access, clock, state, writer } = setup();
+			vi.spyOn(console, "error").mockImplementation(() => undefined);
+			access.write.mockImplementationOnce(async () => {
+				state.disk!.playedEpisodes["Pod::Ep"] = { time: 45 };
+				throw new Error("unreadable");
+			});
+			state.memory.defaultVolume = 0.5;
+			state.memory.playedEpisodes["Pod::Ep"] = { time: 12 };
+			writer.request();
+			await writer.flush();
+
+			if (found === "is reported") {
+				await writer.onExternalChange();
+			} else {
+				clock.advance(10_000);
+				clock.runAll();
+			}
+			await writer.flush();
+
+			const expected = { ...doc(), defaultVolume: 0.5 };
+			expected.playedEpisodes["Pod::Ep"] = { time: 45 };
+			expect(state.memory).toEqual(expected);
+			expect(state.disk).toEqual(expected);
+			expect(clock.pending()).toBe(0);
+		},
+	);
+
 	it("finishes a strict save through every replacement in a row", async () => {
 		const { access, state, writer } = setup();
 		for (const title of ["A", "B", "C"]) {
@@ -636,6 +701,35 @@ describe("DataFileWriter changes made elsewhere", () => {
 		await writer.flush();
 		expect(state.writes).toEqual([state.memory]);
 		expect(clock.pending()).toBe(0);
+	});
+
+	it.each(["a change report", "a save"])(
+		"keeps progress not saved yet over another device's for the same episode, found by %s",
+		async (found) => {
+			const { state, writer } = setup();
+			state.memory.playedEpisodes["Pod::Ep"] = { time: 42 };
+			state.disk!.playedEpisodes["Pod::Ep"] = { time: 45 };
+
+			if (found === "a save") await writer.save();
+			else await writer.onExternalChange();
+			await writer.flush();
+
+			expect(state.memory.playedEpisodes["Pod::Ep"]).toEqual({ time: 42 });
+			expect(state.disk).toEqual(state.memory);
+		},
+	);
+
+	it("takes nothing from its own save when that is reported as a change", async () => {
+		const { state, writer } = setup();
+		state.memory.playedEpisodes["Pod::Ep"] = { time: 12 };
+		await writer.save();
+		state.memory.playedEpisodes["Pod::Ep"] = { time: 13 };
+
+		await writer.onExternalChange();
+
+		expect(state.published).toHaveLength(0);
+		expect(state.memory.playedEpisodes["Pod::Ep"]).toEqual({ time: 13 });
+		expect(state.writes).toHaveLength(1);
 	});
 
 	it("leaves no save pending when a store binding asks for one while memory takes the file", async () => {
