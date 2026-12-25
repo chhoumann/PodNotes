@@ -108,7 +108,8 @@ export async function notices(obsidian: ObsidianClient): Promise<string[]> {
 
 /**
  * Resolves to what `read` returns once it equals `expected`, or after `ms` to its last
- * read, so the assertion that follows shows what differed.
+ * read, so the assertion that follows shows what differed. A read that fails, as of a
+ * file still being written, is tried again.
  */
 export async function eventually<T>(
 	obsidian: ObsidianClient,
@@ -116,7 +117,12 @@ export async function eventually<T>(
 	expected: T,
 	ms = 5_000,
 ): Promise<T> {
-	let last = await read();
+	const { value } = await obsidian.waitFor(async () => ({ value: await read() }), {
+		timeoutMs: ms,
+		intervalMs: 100,
+		message: "a read that does not fail",
+	});
+	let last = value;
 	await obsidian
 		.waitFor(async () => JSON.stringify((last = await read())) === JSON.stringify(expected), {
 			timeoutMs: ms,
