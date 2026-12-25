@@ -449,6 +449,64 @@ describe("DataFileWriter saves", () => {
 		expect(state.memory).toEqual(state.disk);
 	});
 
+	describe("after a failed save whose edit another device's file already holds", () => {
+		async function heldElsewhere() {
+			const context = setup();
+			const { access, state, writer } = context;
+			vi.spyOn(console, "error").mockImplementation(() => undefined);
+			withFeed(state.disk!, "Synced");
+			access.write.mockRejectedValueOnce(new Error("disk full"));
+			state.memory.defaultVolume = 0.5;
+			writer.request();
+			await writer.flush();
+
+			state.disk = { ...withFeed(state.disk!, "Later"), defaultVolume: 0.5 };
+			await writer.onExternalChange();
+			expect(state.memory).toEqual(state.disk);
+			return context;
+		}
+
+		it("warns again when a later save fails", async () => {
+			const { access, events, state, writer } = await heldElsewhere();
+			expect(events.onWriteFailed).toHaveBeenCalledTimes(1);
+
+			access.write.mockRejectedValueOnce(new Error("disk full"));
+			state.memory.defaultVolume = 0.25;
+			writer.request();
+			await writer.flush();
+
+			expect(events.onWriteFailed).toHaveBeenCalledTimes(2);
+		});
+
+		it("does not bring back a podcast removed since when the file goes missing", async () => {
+			const { state, writer } = await heldElsewhere();
+
+			delete state.memory.savedFeeds.Synced;
+			state.disk = null;
+			await writer.save();
+
+			expect(Object.keys(state.memory.savedFeeds)).toEqual(["Local", "Later"]);
+			expect(state.disk).toEqual(state.memory);
+		});
+	});
+
+	it("warns once while every save fails, however many files other devices send", async () => {
+		const { access, events, state, writer } = setup();
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		access.write.mockRejectedValue(new Error("disk full"));
+		state.memory.defaultVolume = 0.5;
+		writer.request();
+		await writer.flush();
+
+		for (const title of ["A", "B", "C"]) {
+			withFeed(state.disk!, title);
+			await writer.onExternalChange();
+			await writer.flush();
+		}
+
+		expect(events.onWriteFailed).toHaveBeenCalledTimes(1);
+	});
+
 	it("writes nothing over a file it cannot read, even after a failed write", async () => {
 		const { access, clock, state, writer } = setup();
 		access.write.mockRejectedValueOnce(new Error("disk full"));

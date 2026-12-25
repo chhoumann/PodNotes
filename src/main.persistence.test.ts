@@ -100,6 +100,73 @@ it("merges a valid readback replacement without a failure Notice and writes once
 	expect(clock.pending()).toBe(0);
 });
 
+describe("when the file replacing a save is half written at the readback", () => {
+	function replacedMidway() {
+		const plugin = makePlugin();
+		const synced = encodePodNotesData(structuredClone(DEFAULT_SETTINGS));
+		synced.savedFeeds = {
+			Synced: { title: "Synced", url: "https://example.com/synced.xml", artworkUrl: "" },
+		};
+		const disk = { text: dataFileText(encodePodNotesData(plugin.settings)) };
+		const parsed = async () => {
+			try {
+				return JSON.parse(disk.text);
+			} catch {
+				return undefined;
+			}
+		};
+		Object.assign(plugin, {
+			loadData: vi.fn(parsed),
+			saveData: vi
+				.fn(async (data: unknown) => void (disk.text = dataFileText(data)))
+				.mockImplementationOnce(async () => {
+					disk.text = dataFileText(synced).slice(0, 100);
+					setTimeout(() => (disk.text = dataFileText(synced)), 10);
+				}),
+		});
+		Object.assign(plugin.app.vault.adapter, {
+			exists: vi.fn().mockResolvedValue(true),
+			read: vi.fn(async () => disk.text),
+		});
+		plugin.settings.skipForwardLength = 25;
+		return { plugin, disk };
+	}
+	const both = { skipForwardLength: 25, savedFeeds: { Synced: { title: "Synced" } } };
+
+	it("saves the merge without a failure Notice", async () => {
+		const notice = vi.spyOn(obsidian, "Notice");
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const { plugin, disk } = replacedMidway();
+
+		await saveInBackground(plugin);
+		await plugin.flushSaves();
+
+		expect(notice.mock.calls).toEqual([]);
+		expect(JSON.parse(disk.text)).toMatchObject(both);
+		expect(plugin.settings).toMatchObject(both);
+	});
+
+	it("resolves a strict save, so an import is not rolled back", async () => {
+		const { plugin, disk } = replacedMidway();
+
+		await expect(plugin.saveSettingsStrict()).resolves.toBeUndefined();
+
+		expect(JSON.parse(disk.text)).toMatchObject(both);
+	});
+
+	it("saves the edit when PodNotes is turned off meanwhile", async () => {
+		vi.spyOn(console, "error").mockImplementation(() => undefined);
+		const { plugin, disk } = replacedMidway();
+
+		await plugin.saveSettings();
+		await settled();
+		await (plugin as unknown as { writer: { unload(): Promise<void> } }).writer.unload();
+		await vi.waitFor(() => JSON.parse(disk.text));
+
+		expect(JSON.parse(disk.text)).toMatchObject(both);
+	});
+});
+
 it("writes nothing more when the file that replaced a save holds it as written", async () => {
 	const plugin = makePlugin();
 	const write = plugin.saveData.bind(plugin);
@@ -2174,9 +2241,7 @@ describe("PodNotes persistence integration", () => {
 		const notice = vi.spyOn(obsidian, "Notice");
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 		const plugin = makePlugin();
-		vi.mocked(plugin.app.vault.adapter.read)
-			.mockImplementationOnce(readBack)
-			.mockImplementationOnce(readBack);
+		vi.mocked(plugin.app.vault.adapter.read).mockImplementation(readBack);
 		plugin.settings.skipForwardLength = 25;
 
 		await saveInBackground(plugin);
