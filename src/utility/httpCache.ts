@@ -15,14 +15,12 @@ export function maxAgeMs(headers: Readonly<Record<string, string>>, now: number)
 	const cacheControl = readHeader(headers, "cache-control") ?? "";
 	if (/(?:^|[\s,])no-(?:cache|store)\b/i.test(cacheControl)) return 0;
 	const maxAge = /(?:^|[\s,])max-age="?(\d+)/i.exec(cacheControl)?.[1];
-	if (maxAge !== undefined) {
-		const age = Number.parseInt(readHeader(headers, "age") ?? "", 10) || 0;
-		return lifetime((Number(maxAge) - age) * 1000);
-	}
+	const ageMs = (Number.parseInt(readHeader(headers, "age") ?? "", 10) || 0) * 1000;
+	if (maxAge !== undefined) return lifetime(Number(maxAge) * 1000 - ageMs);
 	// Measured by the server's own clock when it gave one, since the two can disagree.
 	const sent = Date.parse(readHeader(headers, "date") ?? "");
 	const expires = Date.parse(readHeader(headers, "expires") ?? "");
-	return lifetime(expires - (Number.isNaN(sent) ? now : sent));
+	return lifetime(expires - (Number.isNaN(sent) ? now : sent) - ageMs);
 }
 
 function lifetime(ms: number): number {

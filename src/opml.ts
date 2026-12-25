@@ -122,7 +122,8 @@ async function importOPML(
 			newPodcastsToAdd.map(async (feed) => {
 				try {
 					return await Promise.race([
-						feeds.channelAt({ url: feed.url }),
+						// Not joined to a request an earlier import gave up on.
+						feeds.channelAt({ url: feed.url }, "restart"),
 						stalled.promise,
 					]);
 				} catch (error) {

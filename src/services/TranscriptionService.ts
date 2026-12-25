@@ -84,6 +84,8 @@ export class TranscriptionService {
 	/** Ends every transcription under way. Replaced once used, so later ones can run. */
 	private work = new AbortController();
 	private readonly activeNotices = new Set<ReturnType<typeof TimerNotice>>();
+	/** Feed lookups for a published transcript, before their transcription starts. */
+	private lookups = 0;
 	private readonly activeTranscriptions = new Set<string>();
 
 	constructor(plugin: PodNotes) {
@@ -101,6 +103,7 @@ export class TranscriptionService {
 
 		const { signal } = this.work;
 		let transcript: PublishedTranscript | undefined;
+		this.lookups++;
 		try {
 			transcript = await unlessAborted(
 				findPublishedTranscript(this.plugin.feeds, episode),
@@ -109,6 +112,8 @@ export class TranscriptionService {
 		} catch (error) {
 			if (signal.aborted) return;
 			throw error;
+		} finally {
+			this.lookups--;
 		}
 
 		if (transcript) {
@@ -192,7 +197,7 @@ export class TranscriptionService {
 
 	/** Whether a transcription is under way, for the command that cancels them. */
 	get busy(): boolean {
-		return this.activeTranscriptions.size > 0;
+		return this.lookups > 0 || this.activeTranscriptions.size > 0;
 	}
 
 	/** Stops waiting for every transcription under way and saves no note for them. */
@@ -209,6 +214,10 @@ export class TranscriptionService {
 		this.activeNotices.add(notice);
 		const updateNotice = (message: string) => {
 			if (!this.disposed) notice.update(message);
+		};
+		// Work that a cancel cannot stop may still report.
+		const onProgress = (message: string) => {
+			if (!signal.aborted) updateNotice(message);
 		};
 		// A failure, or a note saved with a warning, asks for an action, so it stays until clicked.
 		let lasting = true;
@@ -232,10 +241,10 @@ export class TranscriptionService {
 					? await this.readPublishedTranscript(
 							episode,
 							source.transcript,
-							updateNotice,
+							onProgress,
 							signal,
 						)
-					: await this.transcribeAudio(episode, updateNotice, signal);
+					: await this.transcribeAudio(episode, onProgress, signal);
 			signal.throwIfAborted();
 
 			updateNotice("Saving transcription...");

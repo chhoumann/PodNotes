@@ -212,8 +212,8 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 	}
 
 	/** The feed as a podcast, to preview, subscribe to or describe in a feed note. */
-	async channelAt(feed: FeedAddress): Promise<PodcastFeed> {
-		return channelFeed((await this.documentAt(feed, "cached")).channel, feed.url);
+	async channelAt(feed: FeedAddress, mode: LoadMode = "cached"): Promise<PodcastFeed> {
+		return channelFeed((await this.documentAt(feed, mode)).channel, feed.url);
 	}
 
 	private async documentAt(feed: FeedAddress, mode: LoadMode): Promise<FeedDocument> {
@@ -291,6 +291,7 @@ export class FeedRepository implements Readable<ReadonlyMap<FeedKey, FeedState>>
 							lastModified: response.lastModified ?? known.lastModified,
 						};
 						source.error = undefined;
+						if (this.urls.has(sourceUrl)) this.unsaved = true;
 						return;
 					}
 					source.doc = {
@@ -554,7 +555,8 @@ function newestItems(doc: FeedDocument, count: number): FeedDocument {
 		.map((item) => ({
 			...item,
 			guid: item.guid && !repeated.has(item.guid) ? item.guid : undefined,
-			sharedTitle: sharedTitles.has(item.title) || undefined,
+			// An earlier cut may have dropped the twin already.
+			sharedTitle: item.sharedTitle === true || sharedTitles.has(item.title) || undefined,
 		}));
 	return { ...doc, items, complete: false };
 }

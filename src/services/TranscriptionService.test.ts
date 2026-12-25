@@ -505,6 +505,37 @@ describe("TranscriptionService", () => {
 		});
 	});
 
+	test("a lookup of the feed's transcript that never answers can be cancelled", async () => {
+		const plugin = createMockPlugin({ loadFeed: () => new Promise(() => {}) });
+		const service = new TranscriptionService(plugin);
+
+		const pending = service.transcribeCurrentEpisode();
+		expect(service.busy).toBe(true);
+		service.cancelAll();
+		await pending;
+
+		expect(service.busy).toBe(false);
+		expect(noticeMessages).toEqual([]);
+	});
+
+	test("audio that arrives after a cancel does not replace the cancelled notice", async () => {
+		const audio = deferred<{ buffer: ArrayBuffer; extension: string }>();
+		getEpisodeAudioBufferMock.mockReturnValue(audio.promise);
+		const setMessage = vi.spyOn(Notice.prototype, "setMessage");
+		onTestFinished(() => setMessage.mockRestore());
+		const service = new TranscriptionService(createMockPlugin());
+		service.transcribeCurrentEpisodeFromAudio();
+		await vi.waitFor(() => expect(getEpisodeAudioBufferMock).toHaveBeenCalledOnce());
+
+		service.cancelAll();
+		audio.resolve({ buffer: new ArrayBuffer(1024), extension: "mp3" });
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		expect(String(setMessage.mock.calls.at(-1)?.[0])).toMatch(/Transcription cancelled\.$/);
+		expect(providerMock).not.toHaveBeenCalled();
+		service.dispose();
+	});
+
 	describe("the progress notice", () => {
 		const hiddenAfter = async (plugin: PodNotes, ms: number): Promise<boolean> => {
 			vi.useFakeTimers();
@@ -2760,6 +2791,29 @@ describe("TranscriptionService", () => {
 
 			expect(providerMock).toHaveBeenCalledOnce();
 			expect((await sentFile(providerMock.mock.calls[0][0])).size).toBe(buffer.byteLength);
+		});
+
+		test("an MP3 whose tag alone is over the server's limit fails instead of splitting forever", async () => {
+			const plugin = useServer();
+			const tagBytes = 20 * 1024 * 1024;
+			const frames = mp3Bytes(MP3_STREAMS.mpeg1At96Kbps, 1000);
+			const tagged = new Uint8Array(10 + tagBytes + frames.length);
+			tagged.set([0x49, 0x44, 0x33, 3, 0, 0]);
+			tagged.set(
+				[21, 14, 7, 0].map((shift) => (tagBytes >> shift) & 0x7f),
+				6,
+			);
+			tagged.set(frames, 10 + tagBytes);
+			getEpisodeAudioBufferMock.mockResolvedValue({
+				buffer: tagged.buffer,
+				extension: "mp3",
+			});
+			providerMock.mockImplementation(async () => new Response("", { status: 413 }));
+
+			await expect(finalNotice(plugin)).resolves.toBe(
+				"Transcription failed: OpenAI-compatible server refused this audio as too large.",
+			);
+			expect(providerMock).toHaveBeenCalledOnce();
 		});
 
 		test("a server that refuses even a small upload as too large fails the job", async () => {

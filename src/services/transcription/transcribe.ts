@@ -124,15 +124,20 @@ export async function transcribe(job: TranscriptionJob): Promise<Transcript> {
 		for (let index = 0; index < files.length; index++) {
 			const { file, start } = files[index];
 			const smaller = async () => {
+				// In two. A little over half, because an MP3 is cut between frames.
+				const maxBytes = Math.floor(refusedBytes * 0.6);
 				const parts = await splitAudio(
 					{
 						buffer: await file.arrayBuffer(),
 						extension: file.name.split(".").pop() ?? "",
 					},
-					// In two. A little over half, because an MP3 is cut between frames.
-					{ maxBytes: Math.floor(refusedBytes * 0.6) },
+					{ maxBytes },
 					signal,
 				);
+				// A tag at the start of an MP3 stays whole, so it can keep a part this large.
+				if (parts.some((part) => part.file.size > maxBytes)) {
+					throw failure("too-large", context);
+				}
 				files.splice(
 					index--,
 					1,

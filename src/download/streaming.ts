@@ -122,9 +122,10 @@ export async function writeStreamedFile(
 		if (response.status === 416) break; // requested past end of file
 
 		// A server that sends the same bytes again makes no progress, and with an unknown
-		// total ("bytes 0-N/*") would never reach an end.
+		// total ("bytes 0-N/*") would never reach an end, so then each part must say where it
+		// starts, as a 206 has to.
 		const sentFrom = readHeader(response.headers, "content-range")?.match(/^bytes (\d+)-/)?.[1];
-		if (sentFrom !== undefined && Number(sentFrom) !== written) {
+		if (sentFrom === undefined ? probe.totalSize === null : Number(sentFrom) !== written) {
 			throw new Error("The server sent a different part of the file than the next one.");
 		}
 

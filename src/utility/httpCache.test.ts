@@ -16,6 +16,7 @@ describe("maxAgeMs", () => {
 			{ date: "Fri, 25 Dec 2026 05:00:00 GMT", expires: "Fri, 25 Dec 2026 05:01:00 GMT" },
 			60_000,
 		],
+		[{ expires: "Fri, 25 Dec 2026 01:02:00 GMT", age: "30" }, 90_000],
 		[{ expires: "0" }, 0],
 		[{}, 0],
 	])("%j lets a response be used for %i ms", (headers, ms) => {

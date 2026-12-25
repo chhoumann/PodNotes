@@ -169,7 +169,9 @@ describe("writeStreamedFile", () => {
 
 	it("stops on a short chunk when the total size is unknown (EOF heuristic)", async () => {
 		const a = setupAdapter();
-		requestUrlMock.mockResolvedValueOnce(res(206, [3, 4])).mockResolvedValueOnce(res(206, [5]));
+		requestUrlMock
+			.mockResolvedValueOnce(res(206, [3, 4], { "content-range": "bytes 2-3/*" }))
+			.mockResolvedValueOnce(res(206, [5], { "content-range": "bytes 4-4/*" }));
 
 		const total = await writeStreamedFile(
 			adapter,
@@ -241,9 +243,12 @@ describe("a download of any size", () => {
 		}
 	});
 
-	it("stops when a server of unknown total sends the same part again", async () => {
+	it.each([
+		["sends the same part again", { "content-range": "bytes 0-1/*" }],
+		["does not say which part it sent", {}],
+	])("stops when a server of unknown total %s", async (_, headers) => {
 		const a = setupAdapter();
-		requestUrlMock.mockResolvedValue(res(206, [1, 2], { "content-range": "bytes 0-1/*" }));
+		requestUrlMock.mockResolvedValue(res(206, [1, 2], headers));
 
 		await expect(
 			writeStreamedFile(adapter, url, "out.mp3", probe({ totalSize: null }), undefined, 2),

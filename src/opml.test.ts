@@ -113,7 +113,7 @@ describe("exportOPML (IE-02)", () => {
 
 		// The escaped attributes parse back to the original raw values.
 		expect(channelAt).toHaveBeenCalledTimes(1);
-		expect(channelAt).toHaveBeenCalledWith({ url: "https://x.test/feed?a=1&b=2" });
+		expect(channelAt).toHaveBeenCalledWith({ url: "https://x.test/feed?a=1&b=2" }, "restart");
 	});
 });
 
@@ -145,7 +145,7 @@ describe("importOPML (IE-01)", () => {
 		await importOPML(plugin, validOpml);
 
 		expect(channelAt).toHaveBeenCalledTimes(1);
-		expect(channelAt).toHaveBeenCalledWith({ url: "https://a.test/feed" });
+		expect(channelAt).toHaveBeenCalledWith({ url: "https://a.test/feed" }, "restart");
 	});
 
 	it("imports feeds whose xmlUrl attribute is lower/variant cased", async () => {
@@ -180,7 +180,7 @@ describe("importOPML (IE-01)", () => {
 		await importOPML(plugin, opml);
 
 		expect(channelAt).toHaveBeenCalledTimes(1);
-		expect(channelAt).toHaveBeenCalledWith({ url: "https://good.test/feed" });
+		expect(channelAt).toHaveBeenCalledWith({ url: "https://good.test/feed" }, "restart");
 	});
 
 	it("does not re-fetch a feed whose url is already saved", async () => {

@@ -471,6 +471,10 @@ describe("FeedRepository", () => {
 		t.requests[0].respond.resolve({ notModified: true, maxAgeMs: HOUR });
 		await unchanged;
 		expect(t.feed("Alpha")).toMatchObject({ status: "ready", error: undefined });
+		const restarted = setup({ storage: t.storage });
+		restarted.repo.setSubscriptions({ Alpha: alpha });
+		await restarted.repo.ensureAll({ online: true });
+		expect(restarted.load).not.toHaveBeenCalled();
 		expect(t.feed("Alpha")?.episodes).toBe(episodes);
 
 		await t.repo.ensureAll({ online: true });
@@ -478,6 +482,28 @@ describe("FeedRepository", () => {
 		t.advance(HOUR);
 		void t.repo.ensureAll({ online: true });
 		expect(t.requests[1].options.validators).toEqual({ etag: '"v1"', lastModified });
+	});
+
+	test("a title whose twin an earlier cut dropped still counts as shared after a second cut", async () => {
+		const first = setup({ storage: new MemoryStorage(9_000) });
+		const items = Array.from({ length: 76 }, (_, index) => item(76 - index));
+		items[0] = item(76, { title: "Rerun" });
+		items[75] = item(1, { title: "Rerun" });
+		await loaded(first, { Alpha: alpha }, doc("Alpha", items));
+		first.storage.quota = 5_000;
+		const second = setup({ storage: first.storage });
+		second.repo.setSubscriptions({ Alpha: alpha, Beta: beta });
+		const loading = second.repo.ensureAll({ online: true });
+		second.requests[0].respond.resolve(doc("Beta", [item(1)]));
+		await loading;
+		expect(second.cached()[alpha.url].items.length).toBeLessThan(38);
+
+		const third = setup({ storage: second.storage });
+		third.repo.setSubscriptions({ Alpha: alpha });
+		await third.repo.ensureAll({ online: true });
+
+		const rerun = third.feed("Alpha")!.episodes.find(({ title }) => title === "Rerun");
+		expect(rerun?.sharedTitle).toBe(true);
 	});
 
 	test("a feed the storage cut short is asked for whole, without validators", async () => {
