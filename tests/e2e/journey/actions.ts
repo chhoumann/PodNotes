@@ -12,7 +12,7 @@ import {
 } from "obsidian-e2e/runner";
 import { jsLiteral, PLUGIN_ID, VIEW_TYPE, waitForPodNotesReady } from "../runtime";
 import { collectRuntimeErrors, POPOUT_RESIZE_LOOP } from "../runtime-evidence";
-import { cdp, click, clickAt, type Point, pressHotkey, typeInto } from "./input";
+import { cdp, click, clickAt, type Point, pressHotkey, pressKey, typeInto } from "./input";
 import { PLAYER_VIEW, ui } from "./targets";
 import { isShown, waitUntilShown } from "./wait";
 
@@ -605,4 +605,26 @@ export async function setMobileEmulation(obsidian: ObsidianClient, on: boolean):
 	await waitForPodNotesReady(obsidian);
 	await dismissNotices(obsidian);
 	await setOffline(obsidian, false);
+}
+
+export async function settingValue(obsidian: ObsidianClient, name: string): Promise<unknown> {
+	return await obsidian.dev.evalJson(`(() => {
+		const row = [...document.querySelectorAll(".modal.mod-settings .setting-item")].find(
+			(candidate) => candidate.querySelector(".setting-item-name")?.textContent === ${jsLiteral(name)},
+		);
+		const toggle = row?.querySelector(".checkbox-container");
+		return toggle ? toggle.classList.contains("is-enabled") : (row?.querySelector("input, textarea")?.value ?? null);
+	})()`);
+}
+
+// On 1.13.4 Tab cycles within a row. Escape returns focus to the row,
+// where the arrow keys move between settings and Enter focuses a control.
+export async function leaveField(obsidian: ObsidianClient): Promise<void> {
+	if ((await obsidian.app.version()).split(" ")[0] === "1.13.4") {
+		await pressKey(obsidian, "Escape");
+		await pressKey(obsidian, "ArrowDown");
+		await pressKey(obsidian, "Enter");
+	} else {
+		await pressKey(obsidian, "Tab");
+	}
 }

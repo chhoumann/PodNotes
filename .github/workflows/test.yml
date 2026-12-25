@@ -9,10 +9,17 @@ on:
 permissions:
   contents: read
 
+# Only a new push to a PR cancels a run, and that run tested a superseded head. A
+# cancelled run fails its head's checks, so runs from other events never share a group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.action == 'synchronize' && github.event.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -21,8 +28,10 @@ jobs:
             run: pnpm run lint && pnpm run format:check
           - name: Build and sizes
             run: pnpm run build && pnpm run size && pnpm run size:data
-          - name: Unit tests
-            run: pnpm run test:unit
+          - name: Unit tests 1/2
+            run: pnpm run test:unit --shard=1/2
+          - name: Unit tests 2/2
+            run: pnpm run test:unit --shard=2/2
           - name: Svelte checks and tooling tests
             run: pnpm run check:a11y && pnpm run test:tooling
     steps:
@@ -42,29 +51,78 @@ jobs:
       - name: ${{ matrix.name }}
         run: ${{ matrix.run }}
 
+  # Each shard is its own Obsidian instance. Keep the shards about equally long.
   e2e:
-    uses: chhoumann/obsidian-plugin-workflows/.github/workflows/obsidian-e2e.yml@5e721525775ffc0461c9628e0ad05c50315356af # v5.2.0
-    with:
-      package-manager: pnpm
-      node-version: "22"
-      obsidian-versions: |
-        [
-          {"version": "1.13.4", "sha256": "ebac249f949b6894819fbb4bc5657ec8892f006cefed955d34a6c1ffe262f16b"},
-          {"version": "1.15.1", "sha256": "09074f0635ecf366307d808d0fec06c01a87a0bcc66da6d34126ceece0eb8519"}
-        ]
-      e2e-command: |
-        export PULSE_SERVER=unix:/dev/null
-        export PODNOTES_OBSIDIAN_APP="$OBSIDIAN_APP"
-        export PODNOTES_OBSIDIAN_BIN="$OBSIDIAN_CLI"
-        pnpm run test:e2e podnotes-runtime marketplace-review-runtime local-files-runtime settings-tab
-      artifact-paths: .obsidian-e2e-artifacts/
+    name: E2E ${{ matrix.shard.name }} (Obsidian ${{ matrix.obsidian.version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        obsidian:
+          - version: "1.13.4"
+            sha256: ebac249f949b6894819fbb4bc5657ec8892f006cefed955d34a6c1ffe262f16b
+          - version: "1.15.1"
+            sha256: 09074f0635ecf366307d808d0fec06c01a87a0bcc66da6d34126ceece0eb8519
+        shard:
+          - name: runtime
+            suites: podnotes-runtime
+          - name: media
+            suites: media-controls-runtime marketplace-review-runtime
+          - name: files
+            suites: data-file-runtime local-files-runtime
+          - name: settings
+            suites: settings-tab
+          - name: settings saves
+            suites: settings-saves
+    steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      # Docs never reach the plugin bundle. HEAD is the PR's merge commit or the squash
+      # commit on master, so its first parent is the base. Each shard looks for itself,
+      # because a job they all wait for would delay every code change.
+      - name: Look for changes outside the docs
+        id: diff
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            echo "$files"
+            if [ -n "$files" ] && ! grep -qvE '^docs/|^[^/]+\.md$' <<< "$files"; then
+              code=false
+            fi
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+      - name: E2E
+        if: steps.diff.outputs.code == 'true'
+        uses: ./.github/actions/e2e
+        with:
+          obsidian-version: ${{ matrix.obsidian.version }}
+          obsidian-sha256: ${{ matrix.obsidian.sha256 }}
+          suites: ${{ matrix.shard.suites }}
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-${{ matrix.shard.name }}-${{ matrix.obsidian.version }}
+          path: .obsidian-e2e-artifacts/
+          if-no-files-found: ignore
+          include-hidden-files: true
 
   # A skipped required check counts as passing.
   test:
     name: Test
     needs: [check, e2e]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - name: Require every check to pass
         run: test "$CHECK_RESULT" = success && test "$E2E_RESULT" = success

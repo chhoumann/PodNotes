@@ -1,0 +1,54 @@
+name: E2E
+description: Installs an Obsidian release and runs the given E2E suites in it.
+
+inputs:
+  obsidian-version:
+    description: Obsidian release to test against.
+    required: true
+  obsidian-sha256:
+    description: SHA-256 of that release's obsidian-<version>.tar.gz.
+    required: true
+  suites:
+    description: Vitest file filters, separated by spaces.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Setup pnpm
+      shell: bash
+      run: corepack enable pnpm
+    - name: Setup Node
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "22"
+        cache: "pnpm"
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile
+    # The runner image ships Xvfb, and refreshing the package lists can take 30 s.
+    - name: Install Xvfb
+      shell: bash
+      run: |
+        if ! command -v xvfb-run Xvfb xauth; then
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb xauth
+        fi
+    - name: Install Obsidian
+      shell: bash
+      env:
+        VERSION: ${{ inputs.obsidian-version }}
+        SHA256: ${{ inputs.obsidian-sha256 }}
+      run: |
+        archive="$RUNNER_TEMP/obsidian-$VERSION.tar.gz"
+        curl -fsSL --retry 3 -o "$archive" "https://github.com/obsidianmd/obsidian-releases/releases/download/v$VERSION/obsidian-$VERSION.tar.gz"
+        echo "$SHA256  $archive" | sha256sum -c -
+        tar -xzf "$archive" -C "$RUNNER_TEMP"
+    - name: Run E2E suites
+      shell: bash
+      env:
+        PULSE_SERVER: unix:/dev/null
+        PODNOTES_OBSIDIAN_APP: ${{ runner.temp }}/obsidian-${{ inputs.obsidian-version }}/obsidian
+        SUITES: ${{ inputs.suites }}
+      # SUITES is a list, so it is split on purpose.
+      run: pnpm run test:e2e $SUITES

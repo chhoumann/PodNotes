@@ -89,7 +89,13 @@ pnpm run docs:build
 ```
 
 The `Platforms` workflow runs `pnpm run test:unit` and `pnpm run test:tooling` on
-macOS and Windows for every PR and `master` push. It is not a required check.
+macOS and Windows for every PR and `master` push that changes more than `docs/`
+and root `*.md` files. It is not a required check.
+
+For such a docs-only change, the `Test` workflow's E2E shards pass without running
+their suites. Its `e2e` matrix lists every suite CI runs, so a new suite runs in CI
+only once a shard names it. Add it to the shortest shard, so the shards stay about
+equally long.
 
 The `Obsidian review` workflow runs the Obsidian community directory review
 checks that `pnpm run lint` misses, from the reusable workflow in
@@ -333,9 +339,8 @@ Goal: publish each version from a tested, reviewed, and attested commit. Stop
 when the GitHub release is public, its tag points at the release commit, and
 `main.js`, `manifest.json`, and `styles.css` match their recorded SHA-256 digests.
 
-Three release workflows in `.github/workflows/` (and the desktop E2E job in
-`test.yml`) call reusable workflows in `chhoumann/obsidian-plugin-workflows`
-pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
+Three release workflows in `.github/workflows/` call reusable workflows in
+`chhoumann/obsidian-plugin-workflows` pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
 
 1. `Prepare release` (`release-prepare.yml`) runs after a green `Test` push run
    on `master`, or by `workflow_dispatch` with an optional `targetSha`. It skips
@@ -412,11 +417,13 @@ workflow from `master`, so the PR still reports the old name. `Prepare release`
 also matches the `Test` workflow by its top-level `name:`, so renaming the
 workflow stops release planning without failing any check.
 
-The `Test`, `Documentation`, `PR Title`, `Dependency Review`, `Platforms`, and
-`Obsidian review` workflows have no `concurrency` block. Do not add one: a group cancels a
-pending run when a newer run joins it, even with `cancel-in-progress: false`,
-and a cancelled run on a PR head turns its check rollup to `FAILURE`. Duplicate
-runs on one head, such as after a reopen, must all finish. `Model review` is no
+A cancelled run on a PR head turns its check rollup to `FAILURE`, so duplicate runs
+on one head, such as after a reopen, must all finish. In `Test` and `Platforms`,
+only runs from a PR's `synchronize` event share a `concurrency` group, so a new push
+cancels only the run on the head it replaces. Every other run gets its own group.
+The `Documentation`, `PR Title`, `Dependency Review`, and `Obsidian review` workflows
+have no `concurrency` block. Do not add one: a group cancels a pending run when a
+newer run joins it, even with `cancel-in-progress: false`. `Model review` is no
 PR check and has one, so two runs cannot each open a `model-review` issue.
 
 Recovery is for the owner. Agents never dispatch release workflows. The release
