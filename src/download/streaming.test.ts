@@ -171,7 +171,7 @@ describe("writeStreamedFile", () => {
 		const a = setupAdapter();
 		requestUrlMock
 			.mockResolvedValueOnce(res(206, [3, 4], { "content-range": "bytes 2-3/*" }))
-			.mockResolvedValueOnce(res(206, [5], { "content-range": "bytes 4-4/*" }));
+			.mockResolvedValueOnce(res(206, [5], { "content-range": "Bytes 4-4/*" }));
 
 		const total = await writeStreamedFile(
 			adapter,

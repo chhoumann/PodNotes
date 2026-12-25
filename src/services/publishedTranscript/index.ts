@@ -47,7 +47,7 @@ export async function findPublishedTranscript(
 	episode: Episode,
 ): Promise<PublishedTranscript | undefined> {
 	const key = episode.podcastName;
-	const loaded = await feeds.load([key], "held");
+	const loaded = await feeds.load([key], "cached");
 	let item = feeds.episodeMetadata(key, episode);
 	// A full cache keeps only a feed's newest items, so only an older episode waits for the
 	// whole feed. A feed the first load failed to fetch is not asked twice.

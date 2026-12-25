@@ -166,6 +166,23 @@ describe("findPublishedTranscript", () => {
 		expect(load).toHaveBeenCalledOnce();
 	});
 
+	test("finds a transcript published since the held copy of the feed went stale", async () => {
+		const storage = new MemoryStorage();
+		const before = repository([item([])], storage);
+		before.load.mockImplementation(async () => ({
+			feed: { title: "Channel" },
+			episodes: [item([])],
+			maxAgeMs: 0,
+		}));
+		await before.feeds.load(["Show"], "network");
+		const { feeds, load } = repository([item([{ url: "t.vtt", type: "text/vtt" }])], storage);
+
+		await expect(findPublishedTranscript(feeds, episodeOf(show))).resolves.toMatchObject({
+			reference: "t.vtt",
+		});
+		expect(load).toHaveBeenCalledOnce();
+	});
+
 	test("finds the episode's item by its guid after the feed rotated its enclosure URL", async () => {
 		const { feeds } = repository([
 			{
