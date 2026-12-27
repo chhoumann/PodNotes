@@ -66,6 +66,14 @@
 		}),
 	);
 
+	// Not in the root's `class` expression, which would rewrite the whole attribute and drop the
+	// class Obsidian adds there for `onWindowMigrated`. Pre, because a player panel measures its
+	// rows as it mounts, and their size depends on these classes.
+	$effect.pre(() => {
+		root?.classList.toggle("is-compact", layout === "compact");
+		root?.classList.toggle("is-wide", layout === "wide");
+	});
+
 	$effect(() => {
 		void $savedFeeds;
 		void feeds.ensureAll({ online: $online });
@@ -79,10 +87,7 @@
 </script>
 
 <div
-	class="podcast-view"
-	class:is-compact={layout === "compact"}
-	class:is-wide={layout === "wide"}
-	class:is-phone={Platform.isPhone}
+	class={["podcast-view", { "is-phone": Platform.isPhone }]}
 	style:--pn-status-bar="{statusBar}px"
 	bind:this={root}
 	{@attach observeWidth((width) => {
@@ -103,7 +108,7 @@
 			<AddPodcastPage firstRun={true} />
 		</div>
 	{:else}
-		<div class="pn-body" class:pn-split={layout === "wide"} inert={overlaid}>
+		<div class={["pn-body", { "pn-split": layout === "wide" }]} inert={overlaid}>
 			{#if layout === "wide"}
 				<Rail {counts} active={activeRoot(page)} />
 			{/if}
@@ -118,8 +123,7 @@
 					{#if head.back}
 						<button
 							type="button"
-							class:pn-iconbtn={head.search}
-							class:pn-back={!head.search}
+							class={head.search ? "pn-iconbtn" : "pn-back"}
 							aria-label="Back to {head.back}"
 							onclick={() => navigation.back()}
 						>
@@ -166,7 +170,7 @@
 							{@attach icon("refresh-cw")}
 						></button>
 					{:else if head.action === "podcast" && page.kind === "feed"}
-						{@const key = page.key}
+						{const key = $derived(page.key)}
 						<button
 							type="button"
 							class="pn-iconbtn"
@@ -194,7 +198,7 @@
 							{@attach icon("more-horizontal")}
 						></button>
 					{:else if head.action === "playlist" && page.kind === "playlist"}
-						{@const name = page.name}
+						{const name = $derived(page.name)}
 						<button
 							type="button"
 							class="pn-iconbtn"

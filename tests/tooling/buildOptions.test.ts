@@ -3,27 +3,33 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { compileFunction } from "node:vm";
 import { build } from "vite";
-import { expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const root = path.resolve(import.meta.dirname, "../..");
 
-it("preserves getter reads and compact injected CSS through the production build", async () => {
-	const scratch = path.join(root, ".obsidian-e2e-artifacts");
-	mkdirSync(scratch, { recursive: true });
-	const dir = mkdtempSync(path.join(scratch, "build-options-"));
-	vi.stubEnv("NODE_ENV", "production");
-	try {
-		writeFileSync(
-			path.join(dir, "Component.svelte"),
-			'<div class="fixture">Example</div><style>.fixture { --empty: ; width: calc(100% - 2px); }</style>',
-		);
+describe("the production build", { timeout: 20_000 }, () => {
+	let dir: string;
+
+	beforeEach(() => {
+		const scratch = path.join(root, ".obsidian-e2e-artifacts");
+		mkdirSync(scratch, { recursive: true });
+		dir = mkdtempSync(path.join(scratch, "build-options-"));
+		vi.stubEnv("NODE_ENV", "production");
+	});
+
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		rmSync(dir, { recursive: true, force: true });
+	});
+
+	function buildComponent(source: string, extra = "") {
+		writeFileSync(path.join(dir, "Component.svelte"), source);
 		const entry = path.join(dir, "entry.js");
 		writeFileSync(
 			entry,
-			`export { default as Component } from "./Component.svelte";
-			export function readGetter(object) { object.current; }`,
+			`export { default as Component } from "./Component.svelte";\n${extra}`,
 		);
-		const result = await build({
+		return build({
 			configFile: path.join(root, "vite.config.ts"),
 			configLoader: "bundle",
 			mode: "production",
@@ -38,6 +44,13 @@ it("preserves getter reads and compact injected CSS through the production build
 			],
 			build: { write: false, lib: { entry } },
 		});
+	}
+
+	it("preserves getter reads and compact injected CSS", async () => {
+		const result = await buildComponent(
+			'<div class="fixture">Example</div><style>.fixture { --empty: ; width: calc(100% - 2px); }</style>',
+			"export function readGetter(object) { object.current; }",
+		);
 		if (!Array.isArray(result)) throw new Error("Expected library build outputs");
 		const output = result.flatMap((chunk) => chunk.output);
 		expect(output.map((chunk) => chunk.fileName)).toEqual(["main.js"]);
@@ -55,8 +68,11 @@ it("preserves getter reads and compact injected CSS through the production build
 			},
 		});
 		expect(reads).toBe(1);
-	} finally {
-		vi.unstubAllEnvs();
-		rmSync(dir, { recursive: true, force: true });
-	}
-}, 20_000);
+	});
+
+	it("rejects legacy prop declarations", async () => {
+		await expect(
+			buildComponent("<script>export let value;</script><p>{value}</p>"),
+		).rejects.toThrow(/Cannot use.*export let.*runes mode/);
+	});
+});

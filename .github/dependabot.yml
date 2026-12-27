@@ -37,6 +37,10 @@ updates:
       - dependency-name: "@types/node"
         update-types:
           - "version-update:semver-major"
+      # Vitest 5.1.2 cannot read a Blob from jsdom 31.3.0 (vitest-dev/vitest#12288).
+      - dependency-name: "jsdom"
+        versions:
+          - "31.3.0"
   - package-ecosystem: "github-actions"
     directories:
       - "/"

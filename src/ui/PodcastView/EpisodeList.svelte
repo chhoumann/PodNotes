@@ -25,7 +25,7 @@
 {#snippet rows(list: readonly ListEntry[])}
 	<div class="pn-list" role="list">
 		{#each rowKeys(list) as [key, entry] (key)}
-			{@const { episode, isAvailable } = entry}
+			{const { episode, isAvailable } = $derived(entry)}
 			<EpisodeRow
 				{episode}
 				{cover}
@@ -49,13 +49,13 @@
 {/snippet}
 
 {#if group && !$online}
-	{@const split = splitOffline(entries, $downloadedEpisodes)}
+	{const split = $derived(splitOffline(entries, $downloadedEpisodes))}
 	{#if split.offline.length > 0}
 		<h2 class="pn-h2 is-first">Available offline</h2>
 		{@render rows(split.offline)}
 	{/if}
 	{#if split.online.length > 0}
-		<h2 class="pn-h2" class:is-first={split.offline.length === 0}>Needs a connection</h2>
+		<h2 class={["pn-h2", { "is-first": split.offline.length === 0 }]}>Needs a connection</h2>
 		{@render rows(split.online)}
 	{/if}
 {:else}

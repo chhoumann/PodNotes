@@ -93,7 +93,7 @@
 	<div class="pn-tb">
 		<h2 class="pn-np-title" title={episode.title}>{episode.title}</h2>
 		{#if sourcePage}
-			{@const page = sourcePage}
+			{const page = $derived(sourcePage)}
 			<button type="button" class="pn-bare pn-np-pod" onclick={() => navigation.go(page)}>
 				{source}
 			</button>
@@ -192,7 +192,11 @@
 		{/if}
 	</div>
 	<div class="pn-capture">
-		<button type="button" class="pn-btn mod-cta pn-cap" class:is-done={added} onclick={capture}>
+		<button
+			type="button"
+			class={["pn-btn mod-cta pn-cap", { "is-done": added }]}
+			onclick={capture}
+		>
 			<span {@attach icon(added ? "check" : "clock-plus")}></span><span>
 				{added ? "Added" : "Timestamp"}
 			</span>

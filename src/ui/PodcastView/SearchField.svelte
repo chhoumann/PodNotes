@@ -21,7 +21,7 @@
 	let input: HTMLInputElement;
 </script>
 
-<div class="pn-search" class:is-large={large}>
+<div class={["pn-search", { "is-large": large }]}>
 	<span class="pn-search-icon" {@attach icon("search")}></span>
 	<input
 		bind:this={input}

@@ -27,8 +27,7 @@
 		<li>
 			<button
 				type="button"
-				class="pn-bare pn-row"
-				class:is-now={index === current}
+				class={["pn-bare pn-row", { "is-now": index === current }]}
 				aria-current={index === current || undefined}
 				onclick={() => onseek(chapter.startTime)}
 			>

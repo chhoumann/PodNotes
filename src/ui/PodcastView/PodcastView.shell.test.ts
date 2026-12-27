@@ -123,6 +123,17 @@ describe("navigation", () => {
 		await tick();
 		expect(view).toHaveClass("is-wide");
 	});
+
+	test("a layout change keeps the class Obsidian adds to follow the view to a popout", async () => {
+		const { view, resize } = renderView(320);
+		view.classList.add("node-insert-event");
+
+		resize(820);
+		await tick();
+
+		expect(view).toHaveClass("is-wide", "node-insert-event");
+		expect(view).not.toHaveClass("is-compact");
+	});
 });
 
 describe("landmarks", () => {
