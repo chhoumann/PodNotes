@@ -1,3 +1,4 @@
+import { Blob, File } from "node:buffer";
 import { TFile } from "obsidian";
 import { readable } from "svelte/store";
 import { afterEach, beforeEach, vi } from "vitest";
@@ -15,11 +16,19 @@ export const noticeMessages: string[] = [];
 /** Stands in for the audio download. The providers answer through `providerMock`. */
 export const getEpisodeAudioBufferMock = vi.fn();
 
+/** Node's FormData, which jsdom hides behind its own. */
+const { constructor: NodeFormData } = await new Response("", {
+	headers: { "content-type": "application/x-www-form-urlencoded" },
+}).formData();
+
 /**
  * Resets the mock above, `providerMock`, `noticeMessages` and the catalogs read before each
  * test of the calling file, and blocks `fetch` as Obsidian's CORS check does for a provider. The file
  * still mocks `obsidian` and `../downloadEpisode` with these handles, because `vi.mock`
  * applies only to its own file.
+ *
+ * Files and forms are Node's, like the Request that encodes them. Given jsdom's, the Request
+ * of Node 24 and later sends an upload without its bytes.
  */
 export function installTranscriptionMocks(): void {
 	beforeEach(async () => {
@@ -29,6 +38,9 @@ export function installTranscriptionMocks(): void {
 		(await import("src/services/transcription")).catalogs.set(new Map());
 		providerMock.mockReset();
 		vi.stubGlobal("fetch", corsBlockedFetch);
+		vi.stubGlobal("Blob", Blob);
+		vi.stubGlobal("File", File);
+		vi.stubGlobal("FormData", NodeFormData);
 		getEpisodeAudioBufferMock.mockResolvedValue({
 			buffer: new ArrayBuffer(1024),
 			extension: "mp3",

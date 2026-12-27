@@ -57,6 +57,15 @@ const transcribe = (plugin: PodNotes, episode = mockEpisode) =>
 		}
 	).transcribeEpisode({ episode, source: { kind: "audio" } });
 
+/**
+ * Fake time that only a wait moves, straight to its end. The notice's ticks stay real: they
+ * would move the clock while a form is encoded, which takes as long as the platform likes.
+ */
+const fakeWaits = () => {
+	vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+	vi.setTimerTickMode("nextTimerAsync");
+};
+
 /** The last message of the job's progress notice, after every timer has run. */
 const finalNotice = async (plugin: PodNotes, episode = mockEpisode): Promise<string> => {
 	vi.useFakeTimers();
@@ -82,7 +91,6 @@ const savedNote = (plugin: PodNotes) =>
 const openAIReturns = (text: string) =>
 	providerMock.mockImplementation(async () => Response.json({ text }));
 
-// Vitest's jsdom Request names every multipart file "blob", so these tests tell parts apart by size.
 const sentFile = async (request: RequestUrlParam) => (await sentForm(request)).get("file") as File;
 
 const openAIError = (status: number, error: Record<string, unknown>) => async () =>
@@ -567,6 +575,8 @@ describe("TranscriptionService", () => {
 
 	describe("an OpenAI transcript", () => {
 		test("sends OpenAI the model, the episode file and the JSON format", async () => {
+			const audio = new Uint8Array(2048).map((_, index) => (index * 23) % 251);
+			getEpisodeAudioBufferMock.mockResolvedValue({ buffer: audio.buffer, extension: "mp3" });
 			openAIReturns("Hello.");
 
 			await transcribe(createMockPlugin());
@@ -581,8 +591,9 @@ describe("TranscriptionService", () => {
 			expect(form.get("model")).toBe("gpt-transcribe");
 			expect(form.get("response_format")).toBe("json");
 			const file = form.get("file") as File;
+			expect(file.name).toBe("audio.mp3");
 			expect(file.type).toBe("audio/mp3");
-			expect(file.size).toBe(1024);
+			expect(new Uint8Array(await file.arrayBuffer())).toEqual(audio);
 		});
 
 		test("is saved as paragraphs without timestamps", async () => {
@@ -860,7 +871,7 @@ describe("TranscriptionService", () => {
 			["429 with retry-after-ms", () => rateLimited({ "retry-after-ms": "1500" }), 1500],
 			["503", () => new Response("", { status: 503 }), 1000],
 		])("%s is sent again after the wait and the note is saved", async (_name, fail, waitMs) => {
-			vi.useFakeTimers();
+			fakeWaits();
 			try {
 				const sentAt: number[] = [];
 				providerMock.mockImplementation(async () => {
@@ -869,9 +880,7 @@ describe("TranscriptionService", () => {
 				});
 				const plugin = createMockPlugin();
 
-				const pending = transcribe(plugin);
-				await vi.runAllTimersAsync();
-				await pending;
+				await transcribe(plugin);
 
 				expect(sentAt.map((time) => time - sentAt[0])).toEqual([0, waitMs]);
 				expect(savedNote(plugin)).toBe("# Test Episode\n\nRecovered.");
@@ -908,7 +917,7 @@ describe("TranscriptionService", () => {
 		});
 
 		test("a provider that takes two hours to answer still gives a note", async () => {
-			vi.useFakeTimers();
+			fakeWaits();
 			try {
 				providerMock.mockImplementation(
 					() =>
@@ -921,9 +930,7 @@ describe("TranscriptionService", () => {
 				);
 				const plugin = createMockPlugin();
 
-				const pending = transcribe(plugin);
-				await vi.advanceTimersByTimeAsync(2 * 3_600_000);
-				await pending;
+				await transcribe(plugin);
 
 				expect(savedNote(plugin)).toBe("# Test Episode\n\nSlow.");
 				expect(providerMock).toHaveBeenCalledOnce();
