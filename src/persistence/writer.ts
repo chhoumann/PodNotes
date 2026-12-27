@@ -61,6 +61,8 @@ export type WriterStart<Doc> =
 	| { readonly base: null; readonly refusal: Refusal };
 
 export interface WriterEvents {
+	/** Memory took in changes made elsewhere. A save asked for here is kept. */
+	onPublished(): void;
 	/** A refusal began or changed its reason, or ended (null). */
 	onRefusal(refusal: Refusal | null): void;
 	/** A save's write failed; once per failure streak. */
@@ -284,6 +286,7 @@ export class DataFileWriter<Doc> {
 		} finally {
 			this.publishing = false;
 		}
+		this.events.onPublished();
 	}
 
 	private cancelTimer(): void {

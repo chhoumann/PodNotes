@@ -1,3 +1,4 @@
+import { rename, rm, utimes, writeFile } from "node:fs/promises";
 import { describe, expect, onTestFinished, test } from "vitest";
 import { createPodNotesE2EHarness, type PodNotesData } from "./harness";
 import { closeSettings, leaveField, openPodNotesSettings, settingValue } from "./journey/actions";
@@ -172,6 +173,32 @@ describe("PodNotes settings saves", () => {
 			expect(await settingValue(obsidian, name)).toBe("Second sync");
 		},
 	);
+
+	test("open Settings show a synced change whose file keeps an earlier modified time", async () => {
+		const { obsidian, plugin } = getContext();
+		const dataPath = await plugin.dataPath();
+		const beside = `${dataPath}.synced`;
+		onTestFinished(() => rm(beside, { force: true }));
+		await openPodNotesSettings(obsidian);
+		onTestFinished(() => closeSettings(obsidian));
+		const synced = await plugin.data<PodNotesData>().read();
+		synced.note = { path: "Synced path", template: "Synced template" };
+
+		// A sync client that keeps modified times writes beside the file and moves it over.
+		const savedOnOtherDevice = new Date(Date.now() - 60_000);
+		await writeFile(beside, JSON.stringify(synced));
+		await utimes(beside, savedOnOtherDevice, savedOnOtherDevice);
+		await rename(beside, dataPath);
+
+		expect(
+			await eventually(
+				obsidian,
+				() => settingValue(obsidian, "Episode note path"),
+				"Synced path",
+			),
+		).toBe("Synced path");
+		expect(await settingValue(obsidian, "Episode note template")).toBe("Synced template");
+	});
 
 	test("leaving a field saves a return to its original text before the debounce", async () => {
 		const { obsidian, plugin } = getContext();

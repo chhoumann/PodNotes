@@ -108,6 +108,7 @@ export default class PodNotes extends Plugin implements IPodNotes {
 	// Every save after load, and every change synced in from elsewhere, goes through it.
 	private writer: DataFileWriter<PersistedPodNotesDataV2> | null = null;
 	private refusalNotice: Notice | null = null;
+	private settingsTab: PodNotesSettingsTab | null = null;
 	private persistenceUnknownFields: Record<string, unknown> = {};
 
 	override async onload() {
@@ -196,7 +197,8 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		// focused on lifecycle wiring (stores, view, ribbon, protocol, media session).
 		registerCommands(this);
 
-		this.addSettingTab(new PodNotesSettingsTab(this.app, this));
+		this.settingsTab = new PodNotesSettingsTab(this.app, this);
+		this.addSettingTab(this.settingsTab);
 
 		this.navigation = new Navigation();
 		this.registerView(VIEW_TYPE, (leaf: WorkspaceLeaf) => new MainView(leaf, this));
@@ -466,7 +468,6 @@ export default class PodNotes extends Plugin implements IPodNotes {
 		return this.writer?.flush() ?? Promise.resolve();
 	}
 
-	// Obsidian refreshes an open settings tab once this resolves.
 	override async onExternalSettingsChange(): Promise<void> {
 		if (!this.writer) return;
 		await this.writer.onExternalChange();
@@ -486,6 +487,9 @@ export default class PodNotes extends Plugin implements IPodNotes {
 				? { base: null, refusal: this.startupRefusal }
 				: { base: this.localDocument() },
 			{
+				// Obsidian refreshes open Settings only for a change it reports itself, not for
+				// one the raw event or a save finds first.
+				onPublished: () => this.settingsTab?.update(),
 				onRefusal: (refusal) => this.showRefusal(refusal),
 				onWriteFailed: () => new Notice("PodNotes could not save your changes."),
 			},

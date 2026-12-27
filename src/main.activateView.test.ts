@@ -9,6 +9,7 @@ import * as obsidian from "obsidian";
 import { tick } from "svelte";
 import type { Episode } from "./types/Episode";
 import { MainView } from "./ui/PodcastView";
+import type { PodNotesSettingsTab } from "./ui/settings/PodNotesSettingsTab";
 
 // Regression coverage for #55: "Show PodNotes" / the ribbon icon must reliably
 // surface the view. The bug was that the command was gated on the leaf NOT
@@ -536,6 +537,29 @@ describe("PodNotes onload wiring (#55)", () => {
 
 		report(".obsidian/plugins/podnotes/data.json");
 		await vi.waitFor(() => expect(Object.keys(plugin.settings.savedFeeds)).toEqual(["Synced"]));
+	});
+
+	it("shows a change Obsidian reports only as a raw vault event in open Settings", async () => {
+		const { plugin } = await loadPlugin({ schemaVersion: 2 });
+		const listeners = vi.mocked(plugin.app.vault.on).mock.calls as unknown as Array<
+			[string, (path: string) => void]
+		>;
+		Object.assign(plugin.app, { plugins: { plugins: {}, manifests: {} } });
+		const tab = vi.mocked(plugin.addSettingTab).mock.lastCall![0] as PodNotesSettingsTab;
+		tab.display();
+		const skipBack = () =>
+			tab.containerEl.querySelector<HTMLInputElement>('input[name="Skip back (s)"]')?.value;
+		await pastReportSettle();
+		expect(skipBack()).toBe("15");
+
+		vi.mocked(plugin.loadData).mockResolvedValue(
+			encodePodNotesData({ ...structuredClone(DEFAULT_SETTINGS), skipBackwardLength: 42 }),
+		);
+		for (const [name, listener] of listeners)
+			if (name === "raw") listener(".obsidian/plugins/podnotes/data.json");
+
+		await vi.waitFor(() => expect(plugin.settings.skipBackwardLength).toBe(42));
+		expect(skipBack()).toBe("42");
 	});
 
 	it("takes a data.json change that landed while it loaded", async () => {
