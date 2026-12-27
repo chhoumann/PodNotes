@@ -349,14 +349,16 @@ describe("resilience journeys", () => {
 			await server.stop();
 			await expect(fetch(loopbackFeed)).rejects.toThrow();
 
+			const dataPath = await plugin.dataPath();
 			await restartObsidian(obsidian, async () => {
-				await plugin.data<Record<string, any>>().patch((data) => {
-					data.savedFeeds["Journey Never Loaded"] = {
-						title: "Journey Never Loaded",
-						url: server.feedUrl({ ...show, slug: "never-loaded" }),
-						artworkUrl: server.artworkUrl(show),
-					};
-				});
+				// Edited by this process while Obsidian is gone.
+				const data = JSON.parse(await fs.readFile(dataPath, "utf8"));
+				data.savedFeeds["Journey Never Loaded"] = {
+					title: "Journey Never Loaded",
+					url: server.feedUrl({ ...show, slug: "never-loaded" }),
+					artworkUrl: server.artworkUrl(show),
+				};
+				await plugin.data().write(data);
 			});
 
 			await showPodNotes(obsidian);
