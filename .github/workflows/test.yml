@@ -25,7 +25,7 @@ jobs:
       matrix:
         include:
           - name: Lint and format
-            run: pnpm run lint && pnpm run format:check
+            run: pnpm run lint && pnpm run knip && pnpm run format:check
           - name: Build and sizes
             run: pnpm run build && pnpm run size && pnpm run size:data
           - name: Unit tests 1/2

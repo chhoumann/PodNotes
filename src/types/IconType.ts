@@ -1,7 +1,7 @@
 // Lucide icon names accepted by Obsidian's setIcon / addCommand icon option.
 // ICON_LIST exists only to derive IconType, the union of the names it lists.
 
-export const ICON_LIST = [
+const ICON_LIST = [
 	"activity",
 	"airplay",
 	"alarm-check",

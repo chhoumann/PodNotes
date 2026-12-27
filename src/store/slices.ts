@@ -9,9 +9,6 @@ import { getEpisodeKey, getProgressKey, isSameEpisode } from "src/utility/episod
 import { getPlayedEpisode, getPlayedEpisodeAliasKeys } from "src/utility/episodeStatus";
 import { recordStore } from "./recordStore";
 
-export type PlayedEpisodesStore = ReturnType<typeof playedEpisodesStore>;
-export type QueueStore = ReturnType<typeof queueStore>;
-
 export function playedEpisodesStore() {
 	const store = recordStore<PlayedEpisode>();
 	const { subscribe, update, set } = store;

@@ -20,7 +20,7 @@ export type PlaybackObservation = Readonly<{
 	media: Readonly<{ src: string; paused: boolean; seconds: number }> | null;
 }>;
 
-export type SavedProgress = Readonly<{ seconds: number; duration: number; finished: boolean }>;
+type SavedProgress = Readonly<{ seconds: number; duration: number; finished: boolean }>;
 
 export type SavedLibrary = Readonly<{
 	subscriptions: ReadonlyArray<Readonly<{ title: string; url: string }>>;

@@ -19,7 +19,7 @@ export type Page =
 	| { kind: "playlist"; name: string };
 
 export type RootKind = Exclude<Page["kind"], "feed" | "playlist">;
-export type RootPage = Extract<Page, { kind: RootKind }>;
+type RootPage = Extract<Page, { kind: RootKind }>;
 /** The pages that list episodes with no filter bar, in the order their list keeps. */
 export type ListPage = Extract<Page, { kind: "latest" | "played" | "playlist" | "local" }>;
 
@@ -46,7 +46,7 @@ export const LIST_ROOTS = ROOTS.filter(({ kind }) => kind !== "add" && kind !== 
 /** The counts the rail and the Library rows show beside a root. */
 export type RootCounts = Readonly<Partial<Record<RootKind, number>>>;
 
-export function isRoot(page: Page): page is RootPage {
+function isRoot(page: Page): page is RootPage {
 	return page.kind !== "feed" && page.kind !== "playlist";
 }
 

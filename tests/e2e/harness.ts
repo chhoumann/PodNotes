@@ -295,25 +295,6 @@ async function flushPodNotesSaves(obsidian: ObsidianClient): Promise<void> {
 	);
 }
 
-export function expectKnownFailure<T>(
-	issue: number,
-	captured: T,
-	known: { correct: (value: T) => void; reproduces: (value: T) => boolean },
-): void {
-	let failure: unknown;
-	try {
-		known.correct(captured);
-	} catch (error) {
-		failure = error;
-	}
-	if (failure === undefined) {
-		throw new Error(
-			`#${issue} no longer reproduces: remove its known-failure marker. Captured ${JSON.stringify(captured)}`,
-		);
-	}
-	if (!known.reproduces(captured)) throw failure;
-}
-
 export async function openPodNotesView(obsidian: ObsidianClient): Promise<void> {
 	const result = await evalJsonAsync<{
 		activeViewType: string | null;

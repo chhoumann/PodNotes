@@ -317,7 +317,7 @@ export class ConfirmationModal extends Modal {
 	}
 }
 
-export class SuggestModal<T> extends Modal {
+class SuggestModal<T> extends Modal {
 	declare protected readonly itemType?: T;
 	inputEl = document.createElement("input");
 

@@ -34,6 +34,7 @@ CI runs all of these on every pull request. Before you push, run the ones your c
 
 ```
 pnpm run lint
+pnpm run knip
 pnpm run format:check
 pnpm run typecheck
 pnpm run build

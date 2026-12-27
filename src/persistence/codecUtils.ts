@@ -72,20 +72,6 @@ export function readNonNegativeNumber(
 	return fallback;
 }
 
-export function readPositiveNumber(
-	record: UnknownRecord,
-	key: string,
-	fallback: number,
-	warnings: Set<string>,
-	basePath: string,
-): number {
-	const value = record[key];
-	if (value === undefined) return fallback;
-	if (typeof value === "number" && Number.isFinite(value) && value > 0) return value;
-	warn(warnings, joinPath(basePath, key), "expected a positive number");
-	return fallback;
-}
-
 export function readClampedNumber(
 	record: UnknownRecord,
 	key: string,
