@@ -5,7 +5,14 @@ import { onTestFinished } from "vitest";
 import e2eConfig from "../../../obsidian-e2e.config.mjs";
 import { CREDENTIALS } from "../../../src/types/Credentials";
 import { installWriteRecorder } from "../../../scripts/write-counts.mjs";
-import { jsLiteral, PLUGIN_ID, RELOAD_OPTIONS, VIEW_TYPE } from "../runtime";
+import {
+	jsLiteral,
+	PLUGIN_ID,
+	readOptionalVaultBytes,
+	readVaultBytes,
+	RELOAD_OPTIONS,
+	VIEW_TYPE,
+} from "../runtime";
 import { collectRuntimeErrors } from "../runtime-evidence";
 import { assertSingleWindow, dismissNotices, setMobileEmulation, setOffline } from "./actions";
 import type { FixtureEpisode, FixtureFeed, FixtureServer } from "./fixtures";
@@ -108,12 +115,8 @@ export async function snapshotJourneyState(obsidian: ObsidianClient): Promise<vo
 	const vault = await obsidian.vaultPath();
 	const workspaceFiles = await Promise.all(
 		WORKSPACE_FILES.map(async (name) => {
-			const filePath = path.join(vault, ".obsidian", name);
-			const bytes = await fs.readFile(filePath).catch((error: NodeJS.ErrnoException) => {
-				if (error.code !== "ENOENT") throw error;
-				return null;
-			});
-			return { path: filePath, bytes };
+			const bytes = await readOptionalVaultBytes(obsidian, `.obsidian/${name}`);
+			return { path: path.join(vault, ".obsidian", name), bytes };
 		}),
 	);
 	snapshots.set(obsidian, { ...runtime, workspaceFiles });
@@ -577,10 +580,6 @@ export async function playbackOver(
 	)
 		throw new Error(`Paused playback changed during observation: ${JSON.stringify(second)}`);
 	return [first, second];
-}
-
-export async function readVaultBytes(obsidian: ObsidianClient, filePath: string): Promise<Buffer> {
-	return await fs.readFile(path.join(await obsidian.vaultPath(), filePath));
 }
 
 export async function readVaultText(obsidian: ObsidianClient, filePath: string): Promise<string> {

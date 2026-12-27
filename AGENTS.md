@@ -250,6 +250,10 @@ matches no test fails the run.
   `settingsPopoutWindow` config, when Obsidian would open it in a popout.
   The harness reapplies the runner's required app settings on every restart.
 - Each test gets its own `sandbox` folder inside its file's sandbox.
+- Read `data.json` with `plugin.data()` and any other vault file with
+  `readVaultBytes` from `tests/e2e/runtime.ts`, never with `node:fs` while
+  Obsidian runs. Obsidian rewrites files in place, so an outside read can find
+  one empty.
 - Build code for Obsidian to evaluate with `jsLiteral` from
   `tests/e2e/runtime.ts`, never with `JSON.stringify` alone.
 - `harness-lifecycle.test.ts` runs the suites in `tests/e2e/harness-fixtures`

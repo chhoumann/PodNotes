@@ -256,7 +256,6 @@ describe("PodNotes data.json changed elsewhere", () => {
 
 	test("saves an unsaved edit and keeps the change made elsewhere when disabled during their read", async () => {
 		const { obsidian, plugin } = getContext();
-		const dataPath = await plugin.dataPath();
 		// A write through the harness first, so it restores this file after the test.
 		await plugin.data<PodNotesData>().patch((data) => data);
 
@@ -289,7 +288,7 @@ describe("PodNotes data.json changed elsewhere", () => {
 
 		expect(disk.savedFeeds?.[SYNCED_FEED.title]).toEqual(SYNCED_FEED);
 		expect(disk.defaultVolume).toBe(0.27);
-		expect(JSON.parse(await readFile(dataPath, "utf8")).defaultVolume).toBe(0.27);
+		expect((await plugin.data<PodNotesData>().read()).defaultVolume).toBe(0.27);
 	});
 
 	test("adopts data.json once it becomes readable after a start that could not read it", async () => {

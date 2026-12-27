@@ -1,8 +1,9 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import type { ObsidianClient } from "obsidian-e2e";
-import { runAllSteps, jsLiteral } from "./runtime";
+import { jsLiteral, readOptionalVaultBytes, runAllSteps } from "./runtime";
 
+const PLUGIN_LIST = ".obsidian/community-plugins.json";
 const RECORDER_ID = /^podnotes-e2e-errors-\d+$/;
 const RECORDER_NAME = "PodNotes E2E error recorder";
 const INSTALL_FILES = new Set(["errors.jsonl", "main.js", "manifest.json.tmp", "manifest.json"]);
@@ -30,9 +31,9 @@ export async function installRuntimeEvidence(obsidian: ObsidianClient): Promise<
 	if (owner) throw new Error("Runtime evidence is already installed in this process.");
 	const vault = await obsidian.vaultPath();
 	const plugins = path.join(vault, ".obsidian", "plugins");
-	const configPath = path.join(vault, ".obsidian", "community-plugins.json");
+	const configPath = path.join(vault, PLUGIN_LIST);
 	await removeStaleRecorders(obsidian, plugins, configPath);
-	const configBytes = await readOptional(configPath);
+	const configBytes = await readOptionalVaultBytes(obsidian, PLUGIN_LIST);
 	const enabled = await obsidian.dev.evalJson<string[]>("[...app.plugins.enabledPlugins]");
 	const id = `podnotes-e2e-errors-${process.pid}`;
 	const directory = path.join(plugins, id);
@@ -231,7 +232,7 @@ async function removeStaleRecorders(
 			return [];
 		})
 	).filter((name) => RECORDER_ID.test(name));
-	const configBytes = await readOptional(configPath);
+	const configBytes = await readOptionalVaultBytes(obsidian, PLUGIN_LIST);
 	const persisted: unknown = configBytes === null ? [] : JSON.parse(configBytes.toString("utf8"));
 	if (!Array.isArray(persisted)) throw new Error(`${configPath} is not a list of plugin ids.`);
 	const runtime = await obsidian.dev.evalJson<string[]>(

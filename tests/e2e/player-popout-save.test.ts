@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 import {
 	createLocalEpisode,
@@ -66,8 +65,8 @@ async function closePopout(obsidian: Obsidian): Promise<void> {
 	).toBe(true);
 }
 
-async function savedTime(dataPath: string): Promise<number | null> {
-	const data = JSON.parse(await readFile(dataPath, "utf8")) as PodNotesData;
+async function savedTime(): Promise<number | null> {
+	const data = await getContext().plugin.data<PodNotesData>().read();
 	return data.playedEpisodes?.[PROGRESS_KEY]?.time ?? null;
 }
 
@@ -107,9 +106,7 @@ for (const order of ["opened in a popout", "moved to a popout while playing"] as
 					`document.querySelector("audio.podnotes-media")?.paused === false`,
 				),
 			).toBe(true);
-			const data = JSON.parse(
-				await readFile(await plugin.dataPath(), "utf8"),
-			) as PodNotesData;
+			const data = await plugin.data<PodNotesData>().read();
 			expect(data.currentEpisode?.title).toBe(EPISODE_TITLE);
 		} finally {
 			await closePopoutAndReload(obsidian);
@@ -120,18 +117,17 @@ for (const order of ["opened in a popout", "moved to a popout while playing"] as
 test("keeps data.json intact through a reload right after a popout player closes (#370)", async () => {
 	const { obsidian, plugin } = getContext();
 	await play("opened in a popout");
-	const dataPath = await plugin.dataPath();
 	try {
-		await obsidian.waitFor(async () => ((await savedTime(dataPath)) ?? 0) >= 5, {
+		await obsidian.waitFor(async () => ((await savedTime()) ?? 0) >= 5, {
 			timeoutMs: 20_000,
 			intervalMs: 200,
 			message: "A playback checkpoint reached data.json.",
 		});
-		const saved = (await savedTime(dataPath)) as number;
+		const saved = (await savedTime()) as number;
 		await closePopout(obsidian);
 		await reloadObsidian(obsidian);
 
-		const data = JSON.parse(await readFile(dataPath, "utf8")) as PodNotesData;
+		const data = await plugin.data<PodNotesData>().read();
 		expect(data.currentEpisode?.title).toBe(EPISODE_TITLE);
 		expect(data.playedEpisodes?.[PROGRESS_KEY]?.time).toBeGreaterThanOrEqual(saved);
 		const restored = await getPlaybackState(obsidian);
