@@ -37,7 +37,7 @@ export function stubLegacyStorage(): Map<string, string> {
 }
 
 /** The lifetime the feeds of these tests are served with. */
-export const FEED_MAX_AGE_MS = 6 * 3_600_000;
+const FEED_MAX_AGE_MS = 6 * 3_600_000;
 
 /** The parsed feed whose projection for a subscription yields `episodes`. */
 export function feedDocument(

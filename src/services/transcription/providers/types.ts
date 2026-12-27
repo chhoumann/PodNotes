@@ -77,7 +77,7 @@ export type Send = (request: ProviderRequest) => Promise<unknown>;
 export type Listing = ReadonlyMap<string, string | undefined>;
 
 /** A catalog as read, with how long its server lets it be used without asking again. */
-export interface Catalog {
+interface Catalog {
 	readonly listing: Listing;
 	readonly maxAgeMs: number;
 }

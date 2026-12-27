@@ -5,7 +5,7 @@ import type { ObsidianClient } from "obsidian-e2e";
 import { FIXTURE_HOST } from "../../../scripts/e2e-instance.mjs";
 import { jsLiteral } from "../runtime";
 
-export type FixtureTranscript = Readonly<{
+type FixtureTranscript = Readonly<{
 	path: string;
 	type: string;
 	absolute?: boolean;
@@ -63,7 +63,7 @@ export type FixtureServer = Readonly<{
 	stop(): Promise<void>;
 }>;
 
-export type ServerTranscription = Readonly<{
+type ServerTranscription = Readonly<{
 	authorization: string | null;
 	model: string | null;
 	responseFormat: string | null;

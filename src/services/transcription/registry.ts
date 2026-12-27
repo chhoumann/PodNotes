@@ -58,7 +58,7 @@ export interface ProviderChoice {
 }
 
 /** A provider a newer PodNotes stored. This version keeps the setting and cannot run it. */
-export interface UnknownProviderChoice {
+interface UnknownProviderChoice {
 	readonly provider: undefined;
 	/** The provider's ID as stored. */
 	readonly label: string;

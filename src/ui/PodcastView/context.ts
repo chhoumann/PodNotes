@@ -17,7 +17,7 @@ import type { PodcastSearch } from "./podcastSearch";
 import type { Device } from "src/services/privateFeeds";
 
 /** The user's library, as the view reads it, and the preference its lists toggle. */
-export interface Library {
+interface Library {
 	readonly savedFeeds: Readable<Record<string, PodcastFeed>>;
 	readonly queue: Readable<Playlist>;
 	readonly favorites: Readable<Playlist>;

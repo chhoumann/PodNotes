@@ -43,7 +43,7 @@ export interface FeedState {
 export type LoadMode = "held" | "cached" | "complete" | "network" | "restart";
 
 /** What a server gave to ask later whether a document changed. */
-export interface FeedValidators {
+interface FeedValidators {
 	readonly etag?: string;
 	readonly lastModified?: string;
 }

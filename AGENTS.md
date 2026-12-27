@@ -51,6 +51,7 @@ Obsidian loads it whether or not the view has mounted.
 - `pnpm run dev`: watch-mode development build via Vite.
 - `pnpm run typecheck`: run TypeScript 7's native `tsc --noEmit` for source and test projects.
 - `pnpm run lint`: run oxlint against TypeScript sources and tooling scripts (includes the `obsidian-policy` review rules and the `svelte-policy` internals guard via jsPlugins), then the `svelte-policy` component checker, configured by `svelte-policy.json`.
+- `pnpm run knip`: fail on unused files, exports, and dependencies. Delete what it reports. Add an entry to `knip.json` only for a file that something outside the import graph runs, such as a script started by hand. `docs/` is not checked.
 - `pnpm run format:check`: run the configured oxfmt check (`pnpm run format` to write).
 - `pnpm run check:a11y`: run `lint:tsconfig`, then run `svelte-check --tsgo-experimental-api --fail-on-warnings` for source and test projects.
 - `pnpm run lint:tsconfig`: fail with TS18003 when `tsconfig.json` or `tsconfig.test.json` matches no files, using the native compiler without type checking.
@@ -79,6 +80,7 @@ Before opening a PR, run the checks your change affects. CI runs all of them:
 
 ```bash
 pnpm run lint
+pnpm run knip
 pnpm run format:check
 pnpm run typecheck
 pnpm run build

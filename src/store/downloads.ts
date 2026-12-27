@@ -3,8 +3,6 @@ import type { Episode } from "src/types/Episode";
 import type DownloadedEpisode from "src/types/DownloadedEpisode";
 import { recordStore } from "./recordStore";
 
-export type DownloadsStore = ReturnType<typeof downloadsStore>;
-
 /**
  * The authoritative set of offline-available episodes, keyed by podcast name.
  * Both the download flow and manually added local files write here; the Local

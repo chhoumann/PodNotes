@@ -85,7 +85,7 @@ export function getEpisodeKey(episode: Episode | null | undefined): string {
  * Checks if an episode matches a given key.
  * Handles both new composite keys and legacy title-only keys.
  */
-export function episodeMatchesKey(episode: Episode | null | undefined, key: string): boolean {
+function episodeMatchesKey(episode: Episode | null | undefined, key: string): boolean {
 	if (!episode || !key) {
 		return false;
 	}

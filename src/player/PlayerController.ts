@@ -86,9 +86,9 @@ const SAVE_POSITION_THROTTLE_MS = 5000;
 /** HTMLMediaElement.HAVE_NOTHING: the element holds no media. */
 const HAVE_NOTHING = 0;
 /** A seek at or past the end stops this far short of it, so a seek never finishes an episode. */
-export const END_MARGIN_S = 0.25;
+const END_MARGIN_S = 0.25;
 /** The media element's class, wherever it is. */
-export const MEDIA_CLASS = "podnotes-media";
+const MEDIA_CLASS = "podnotes-media";
 
 const isTime = (value: number) => Number.isFinite(value) && value >= 0;
 const isOptionalTime = (value: number | undefined) => value === undefined || isTime(value);

@@ -1,0 +1,15 @@
+{
+	"$schema": "./node_modules/knip/schema.json",
+	"entry": [
+		"obsidian-e2e.config.mjs",
+		".claude/skills/verify/*.mjs",
+		"scripts/omd-seed.mjs",
+		"tests/fixtures/fuzzy-search/generate.mjs",
+		"tests/mobile/*.js"
+	],
+	"project": ["**/*.{js,mjs,ts,svelte}", "!docs/**"],
+	"ignoreBinaries": ["ffmpeg"],
+	"vitest": {
+		"config": ["**/vitest{,.*}.config.ts"]
+	}
+}
