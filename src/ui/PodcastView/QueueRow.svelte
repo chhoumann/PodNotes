@@ -54,8 +54,7 @@
 		<!-- A touch that starts on the grip starts none of Obsidian's mobile swipes, such as the pull-down action. -->
 		<button
 			type="button"
-			class="pn-iconbtn pn-grip"
-			class:is-dragging={dragging}
+			class={["pn-iconbtn pn-grip", { "is-dragging": dragging }]}
 			data-queue-key={getEpisodeKey(episode)}
 			data-ignore-swipe="true"
 			aria-label="Reorder {episode.title}, position {index +

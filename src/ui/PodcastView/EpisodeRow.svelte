@@ -65,11 +65,15 @@
 </script>
 
 <div
-	class="pn-ep"
-	class:is-played={row.played}
-	class:is-current={row.current}
-	class:is-queue={queue}
-	class:is-dragging={dragging}
+	class={[
+		"pn-ep",
+		{
+			"is-played": row.played,
+			"is-current": row.current,
+			"is-queue": queue,
+			"is-dragging": dragging,
+		},
+	]}
 	role="listitem"
 >
 	{@render leading?.()}
@@ -88,7 +92,7 @@
 			<span class="pn-ep-title">{episode.title}</span>
 			<span class="pn-ep-meta">
 				{#if row.current}
-					<span class="pn-eq" class:paused={!row.playing}><i></i><i></i><i></i></span>
+					<span class={["pn-eq", { paused: !row.playing }]}><i></i><i></i><i></i></span>
 				{/if}
 				{#if row.played}<span {@attach icon("check")}></span>{/if}
 				{#if row.source}

@@ -30,7 +30,7 @@
 			? undefined
 			: (event) => showMenu(playlistMenu(playlist.name, services), anchorOf(event))}
 	>
-		<span class="pn-plicon" class:is-fav={favorite} {@attach icon(tile)}></span>
+		<span class={["pn-plicon", { "is-fav": favorite }]} {@attach icon(tile)}></span>
 		<span class="txt">
 			<span class="t">{playlist.name}</span>
 			<span class="s">{summary(playlist)}</span>

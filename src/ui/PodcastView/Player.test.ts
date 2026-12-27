@@ -658,6 +658,32 @@ describe("the player's panels", () => {
 		expect(currentRowTop(list), "its 100 px end where the 20 px fade starts").toBe(40);
 	});
 
+	// The layout sets the panel's padding and the wrapping of its rows, so a scroll measured in
+	// the old layout leaves the current chapter out of sight in the new one.
+	test.each([
+		{ from: 820, to: 400, control: "tab", layout: "is-compact" },
+		{ from: 400, to: 820, control: "button", layout: "is-wide" },
+	])(
+		"from $from to $to px, Chapters scrolls to the current chapter in the $layout layout",
+		async ({ from, to, control, layout }) => {
+			const { container } = await openPlayer(withChapters, from);
+			const view = container.querySelector(".podcast-view")!;
+			await fireEvent.click(await screen.findByRole(control, { name: "Chapters" }));
+			const layouts: string[][] = [];
+			vi.spyOn(Element.prototype, "scrollTop", "set").mockImplementation(function (
+				this: Element,
+			) {
+				if (this !== screen.getByRole("list", { name: "Chapters" })) return;
+				layouts.push(["is-compact", "is-wide"].filter((name) => view.matches(`.${name}`)));
+			});
+
+			widths.resize(view, to);
+			await tick();
+
+			expect(layouts).toEqual([[layout]]);
+		},
+	);
+
 	describe("Up next", () => {
 		const [one, two, three] = ["One", "Two", "Three"].map(queued);
 

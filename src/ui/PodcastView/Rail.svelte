@@ -19,8 +19,7 @@
 		{#each ROOTS.filter(({ kind }) => kind !== "add") as root (root.kind)}
 			<button
 				type="button"
-				class="pn-navitem"
-				class:is-active={active === root.kind}
+				class={["pn-navitem", { "is-active": active === root.kind }]}
 				aria-current={active === root.kind ? "page" : undefined}
 				onclick={() => navigation.goRoot(root.kind)}
 			>
