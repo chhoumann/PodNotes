@@ -49,12 +49,11 @@ Obsidian loads it whether or not the view has mounted.
 ## Common Commands
 - `pnpm install --frozen-lockfile`: install the locked dependencies for local development.
 - `pnpm run dev`: watch-mode development build via Vite.
-- `pnpm run typecheck`: run TypeScript 7's native `tsc --noEmit` for source and test projects.
+- `pnpm run typecheck`: run `tsc --noEmit` for source and test projects, including Svelte components.
 - `pnpm run lint`: run oxlint against TypeScript sources and tooling scripts (includes the `obsidian-policy` review rules and the `svelte-policy` internals guard via jsPlugins), then the `svelte-policy` component checker, configured by `svelte-policy.json`.
 - `pnpm run knip`: fail on unused files, exports, and dependencies. Delete what it reports. Add an entry to `knip.json` only for a file that something outside the import graph runs, such as a script started by hand. `docs/` is not checked.
 - `pnpm run format:check`: run the configured oxfmt check (`pnpm run format` to write).
-- `pnpm run check:a11y`: run `lint:tsconfig`, then run `svelte-check --tsgo-experimental-api --fail-on-warnings` for source and test projects.
-- `pnpm run lint:tsconfig`: fail with TS18003 when `tsconfig.json` or `tsconfig.test.json` matches no files, using the native compiler without type checking.
+- `pnpm run check:a11y`: run `svelte-check --fail-on-warnings` for source and test projects.
 - `pnpm run test`: run Svelte checks and the application Vitest suite.
 - `pnpm run test:unit`: run `typecheck`, then the application Vitest suite, without the Svelte checks. Bare `vitest` does not type-check.
 - `pnpm run test:tooling`: run the real-process Svelte checker failure tests and the build's syntax floor test, including rejection of tagged templates that disable Obsidian's eval cache. CI runs these separately on every PR.
@@ -63,16 +62,13 @@ Obsidian loads it whether or not the view has mounted.
 - `pnpm run review:models`: compare the curated transcription models in `src/services/transcription/providers/` with OpenRouter's public catalog, report models that are gone, ending, newer in a curated family, or not curated, and exit 1 when a curated OpenRouter model is gone or past its end date. The `Model review` workflow runs it weekly and keeps one `model-review` issue current. It is not a required check.
 - `pnpm run docs:build`: build the Starlight documentation and check its internal links.
 
-`@typescript/native` aliases TypeScript 7. `typecheck` and `lint:tsconfig` call
-its compiler by path because the package manager can link the shared `tsc` command to either
-compiler after an incremental install. svelte-check type-checks through that
-compiler's API (`--tsgo-experimental-api`), but it still loads the `typescript`
-package. Keep `typescript` on version 6.
+`contentMappers` in `tsconfig.base.json` lets TypeScript 7 read `.svelte` files
+through `@sveltejs/ts-content-mapper`, for `tsc` and svelte-check alike. The mapper
+is external code, so every `tsc` call needs `--runExternalCode`.
 
-svelte-check's native API path passes when a tsconfig matches no files, which
-`lint:tsconfig` catches. `tests/tooling/svelteCheck.test.ts` runs the real
-`check:a11y` in temporary workspaces and requires it to fail on that case and
-when the native compiler cannot start.
+`tests/tooling/svelteCheck.test.ts` runs the real `check:a11y` in temporary
+workspaces and requires it to fail when a tsconfig matches no files and when the
+native compiler cannot start.
 
 After `pnpm run build`, `pnpm run size` reports the raw and gzip (level 9) bytes of root `main.js`. It fails only when there is no production bundle to measure. `pnpm run size:data` reports a synthetic v2 stress library with 50 feeds, 2,000 history entries, and 200 saved episodes from frozen NPR metadata, including duplicated snapshots. Its 1.5 MB document goal is advisory. Pass an additive candidate JSON path to report optional-field overhead without changing existing data. In the isolated Obsidian instance, `pnpm run count:writes start`, `report`, and `stop` record writes to PodNotes' exact `data.json` path. Stop the recorder before stopping the instance, because recorder commands start a stopped instance; plugin reloads invalidate its counts.
 
