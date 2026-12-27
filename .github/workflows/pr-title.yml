@@ -14,7 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Read the title from the API: a re-run reuses the original event payload.
-      # The planner ignores the "!" breaking marker, so the pattern rejects it.
+      # Breaking changes are marked only with a BREAKING CHANGE: footer, so the
+      # pattern rejects "!", which the planner would also read as a major.
       - name: Lint PR title
         env:
           GH_TOKEN: ${{ github.token }}
