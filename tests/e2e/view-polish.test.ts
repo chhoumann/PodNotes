@@ -10,7 +10,7 @@ import {
 } from "./journey/actions";
 import { click, pressKey } from "./journey/input";
 import { PLAYER_VIEW, ui } from "./journey/targets";
-import { eventually, isShown, waitUntilShown } from "./journey/wait";
+import { eventually, isShown, waitUntilMenuTakesKeys, waitUntilShown } from "./journey/wait";
 import { type FixtureFeed, pubDate, startFixtureServer } from "./journey/fixtures";
 import { seedLibrary } from "./journey/library";
 import { jsLiteral, RELOAD_OPTIONS } from "./runtime";
@@ -188,14 +188,7 @@ test("on a phone, the Escape that closes a row's menu in the right drawer leaves
 	await showList(obsidian, "Latest episodes");
 	await click(obsidian, ui.episodeMenu("First Steps"));
 	await waitUntilShown(obsidian, ui.menuItem("Add to queue"));
-	// Obsidian gives a menu the keys a timer tick after it shows.
-	await obsidian.waitFor(
-		() =>
-			obsidian.dev.evalJson<boolean>(
-				'(app.keymap.getWindowStack(activeWindow).scope.keys ?? []).some((key) => key.key === "ArrowDown")',
-			),
-		{ timeoutMs: 5_000, intervalMs: 50, message: "the menu to take the keys" },
-	);
+	await waitUntilMenuTakesKeys(obsidian);
 	// Where focus is in the task after the Escape, and 200 ms later, past the menu's 150 ms hide.
 	await obsidian.dev.evalJson(`(() => {
 		const more = (${ui.episodeMenu("First Steps").elements})[0];
