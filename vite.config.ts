@@ -7,7 +7,6 @@ import { createBuildArtifactPlugin } from "./scripts/build-artifacts.ts";
 import { stripCssComments } from "./scripts/css-comments.ts";
 import { compactCss } from "./scripts/compact-css.ts";
 import { svelteWithoutHydration } from "./scripts/svelte-without-hydration.ts";
-import { svelteSizeGuards } from "./scripts/svelte-size-guards.ts";
 import { syntaxFloor } from "./scripts/syntax-floor.ts";
 
 // Obsidian's Android app sets no WebView minimum and its own code is ES2020, and its
@@ -79,7 +78,6 @@ export default defineConfig(({ mode }) => {
 			}),
 			// Development builds keep their source maps, which this transform does not update.
 			isProd && svelteWithoutHydration(),
-			svelteSizeGuards(),
 			syntaxFloor(),
 			createBuildArtifactPlugin({ isProduction: isProd, outDir, rootDir }),
 		],

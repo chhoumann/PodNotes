@@ -33,8 +33,10 @@
 {/if}
 <div class="pn-grid">
 	{#each Object.entries($savedFeeds) as [key, feed] (key)}
-		{@const feedState = $feeds.get(key)}
-		{@const failed = feedState !== undefined && shownFailure(feedState, $online) !== undefined}
+		{const feedState = $derived($feeds.get(key))}
+		{const failed = $derived(
+			feedState !== undefined && shownFailure(feedState, $online) !== undefined,
+		)}
 		<button
 			type="button"
 			class="pn-bare pn-gridcard"

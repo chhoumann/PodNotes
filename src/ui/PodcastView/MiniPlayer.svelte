@@ -38,7 +38,7 @@
 {/snippet}
 
 {#if episode}
-	<section class="pn-mini" class:is-wide={layout === "wide"} aria-labelledby="{id}-name">
+	<section class={["pn-mini", { "is-wide": layout === "wide" }]} aria-labelledby="{id}-name">
 		<span id="{id}-name" hidden>Now playing</span>
 		<span id="{id}-progress" hidden>Episode progress</span>
 		{#if layout === "compact"}

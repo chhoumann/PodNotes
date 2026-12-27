@@ -221,7 +221,7 @@
 		{#if load.kind === "loading"}
 			<div class="pn-panel-empty" role="status">Loading transcript</div>
 		{:else if load.kind !== "ready"}
-			{@const failed = load.kind === "error"}
+			{const failed = $derived(load.kind === "error")}
 			<div class="pn-panel-empty" role={failed ? "alert" : undefined}>
 				<span
 					class="pn-panel-empty-icon"
@@ -269,16 +269,17 @@
 						<div class="pn-tx-spk">{line.speaker}</div>
 					{/if}
 					{#if line.start === undefined}
-						<p class="pn-row" class:is-hit={needle && at === hit}>
+						<p class={["pn-row", { "is-hit": needle && at === hit }]}>
 							{@render text(line.text)}
 						</p>
 					{:else}
-						{@const start = line.start}
+						{const start = $derived(line.start)}
 						<button
 							type="button"
-							class="pn-bare pn-row"
-							class:is-now={index === current}
-							class:is-hit={needle && at === hit}
+							class={[
+								"pn-bare pn-row",
+								{ "is-now": index === current, "is-hit": needle && at === hit },
+							]}
 							aria-current={index === current || undefined}
 							onclick={() => seek(start)}
 						>

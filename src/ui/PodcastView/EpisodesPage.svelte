@@ -56,8 +56,8 @@
 </script>
 
 {#if feedState}
-	{@const { feed, channel } = feedState}
-	{@const error = shownFailure(feedState, $online)}
+	{const { feed, channel } = $derived(feedState)}
+	{const error = $derived(shownFailure(feedState, $online))}
 	<div class="pn-hero">
 		<Cover src={feed.artworkUrl} title={feed.title} />
 		<div>

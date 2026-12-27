@@ -211,7 +211,7 @@
 	</div>
 {/snippet}
 
-<section class="pn-player" class:is-wide={wide} aria-labelledby="{id}-name" bind:this={section}>
+<section class={["pn-player", { "is-wide": wide }]} aria-labelledby="{id}-name" bind:this={section}>
 	<span id="{id}-name" hidden>Player</span>
 	<header class="pn-np-head">
 		<button
@@ -252,8 +252,7 @@
 					<div class="pn-video" {@attach player.videoStage} bind:this={videoFrame}>
 						<button
 							type="button"
-							class="pn-bare pn-vplay"
-							class:is-paused={!playing}
+							class={["pn-bare pn-vplay", { "is-paused": !playing }]}
 							aria-label={playing ? "Pause" : "Play"}
 							onclick={() => player.toggle()}
 						>

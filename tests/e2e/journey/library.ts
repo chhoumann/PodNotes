@@ -100,6 +100,23 @@ type JourneySnapshot = Readonly<{
 
 const snapshots = new WeakMap<ObsidianClient, JourneySnapshot>();
 
+/**
+ * Obsidian rewrites its config files in place up to 1 s after it starts. Until that is
+ * done, the harness can read one of them empty.
+ */
+export async function finishConfigSaves(obsidian: ObsidianClient): Promise<void> {
+	await obsidian.dev.evalJsonAsync(`(async () => {
+		await Promise.all([
+			app.plugins.requestSaveConfig.run(),
+			app.internalPlugins.requestSaveConfig.run(),
+			app.vault.requestSaveConfig.run(),
+			app.workspace.requestSaveLayout.run(),
+		]);
+		await app.vault.adapter.promise;
+		return true;
+	})()`);
+}
+
 export async function snapshotJourneyState(obsidian: ObsidianClient): Promise<void> {
 	if (snapshots.has(obsidian)) throw new Error("Journey state was not restored.");
 	const runtime = await obsidian.dev.evalJson<Omit<JourneySnapshot, "workspaceFiles">>(`({

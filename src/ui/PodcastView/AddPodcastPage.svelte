@@ -88,7 +88,7 @@
 	</div>
 	<div class="pn-results">
 		{#each $search.results as result (result.feed.url)}
-			{@const added = actions.savedKey($savedFeeds, result.feed.url) !== undefined}
+			{const added = $derived(actions.savedKey($savedFeeds, result.feed.url) !== undefined)}
 			<button
 				type="button"
 				class="pn-bare pn-result"
@@ -104,7 +104,7 @@
 							</span>{/if}{details(result)}
 					</span>
 				</span>
-				<span class="end" class:added {@attach icon(added ? "check" : "plus")}></span>
+				<span class={["end", { added }]} {@attach icon(added ? "check" : "plus")}></span>
 			</button>
 		{/each}
 	</div>

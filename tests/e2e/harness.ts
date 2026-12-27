@@ -26,6 +26,7 @@ import {
 	setOffline,
 } from "./journey/actions";
 import {
+	finishConfigSaves,
 	hasJourneySnapshot,
 	normalizeJourneyLayout,
 	restoreJourneyCache,
@@ -103,6 +104,7 @@ export function createPodNotesE2EHarness(testName: string) {
 						"The fixture host resolver is missing. Stop this worktree's instance, then run pnpm run start:e2e-obsidian.",
 					);
 				wasEnabled = await suiteClient.plugin(PLUGIN_ID).isEnabled();
+				await finishConfigSaves(suiteClient);
 				await snapshotJourneyState(suiteClient);
 				snapshotted = true;
 				await normalizeJourneyLayout(suiteClient);
