@@ -5,4 +5,4 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
   # Ours, published 2026-12-27 (remove after 2027-01-03 UTC).
-  - obsidian-e2e@0.19.1
+  - obsidian-e2e@0.19.3
