@@ -13,7 +13,14 @@ import {
 import { click, hover, pressKey, touchDrag, typeInto } from "./journey/input";
 import { observePlayback, seedLibrary, waitForLibrary, waitForPlayback } from "./journey/library";
 import { PLAYER_VIEW, ui, type UiTarget } from "./journey/targets";
-import { eventually, isShown, shownMenu, waitUntilFocused, waitUntilShown } from "./journey/wait";
+import {
+	eventually,
+	isShown,
+	shownMenu,
+	waitUntilFocused,
+	waitUntilMenuTakesKeys,
+	waitUntilShown,
+} from "./journey/wait";
 import { jsLiteral } from "./runtime";
 import { assertNoNewRuntimeErrors } from "./runtime-evidence";
 
@@ -334,6 +341,7 @@ test("an episode's menu shows its description, safe and redacted, while another 
 	await click(obsidian, ui.episodeMenu("Pictures only"));
 	await waitUntilShown(obsidian, ui.menuItem("Create note"));
 	expect((await shownMenu(obsidian)).map(({ title }) => title)).not.toContain("Show description");
+	await waitUntilMenuTakesKeys(obsidian);
 	await pressKey(obsidian, "Escape");
 
 	await click(obsidian, ui.episode("Plain text"), { button: "right" });

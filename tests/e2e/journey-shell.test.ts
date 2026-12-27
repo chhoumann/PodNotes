@@ -9,7 +9,14 @@ import {
 } from "./journey/actions";
 import { click, pressKey, scrollPage } from "./journey/input";
 import { ui } from "./journey/targets";
-import { isShown, listedEpisodes, pageScrollTop, shownMenu, waitUntilShown } from "./journey/wait";
+import {
+	isShown,
+	listedEpisodes,
+	pageScrollTop,
+	shownMenu,
+	waitUntilMenuTakesKeys,
+	waitUntilShown,
+} from "./journey/wait";
 import {
 	type FixtureEpisode,
 	type FixtureFeed,
@@ -283,6 +290,7 @@ describe("view shell journeys", () => {
 		await click(obsidian, ui.episodeMenu(OTHER.title));
 		await waitUntilShown(obsidian, ui.menuItem("Play"));
 		expect(await titles(), "the overflow button's menu").toEqual(order);
+		await waitUntilMenuTakesKeys(obsidian);
 		await pressKey(obsidian, "Escape");
 		await click(obsidian, ui.episode(OTHER.title), { button: "right" });
 		await waitUntilShown(obsidian, ui.menuItem("Play"));
@@ -307,6 +315,7 @@ describe("view shell journeys", () => {
 			{ title: "Walks", checked: true },
 			{ title: "New playlist", checked: false },
 		]);
+		await waitUntilMenuTakesKeys(obsidian);
 		await pressKey(obsidian, "Escape");
 
 		await click(obsidian, ui.episodeMenu(OTHER.title));
@@ -320,6 +329,7 @@ describe("view shell journeys", () => {
 		await click(obsidian, ui.episodeMenu(OTHER.title));
 		await waitUntilShown(obsidian, ui.menuItem("Mark as unplayed"));
 		expect(await titles()).not.toContain("Mark as played");
+		await waitUntilMenuTakesKeys(obsidian);
 		await pressKey(obsidian, "Escape");
 
 		await click(obsidian, ui.episode(LONG.title));
