@@ -86,6 +86,20 @@ export async function shownMenu(obsidian: ObsidianClient): Promise<ShownMenuItem
 	);
 }
 
+/**
+ * Waits until the open menu takes the keys. Obsidian gives them to a menu a timer tick after
+ * it shows, so a key pressed sooner than a person could goes to the view under it.
+ */
+export async function waitUntilMenuTakesKeys(obsidian: ObsidianClient): Promise<void> {
+	await obsidian.waitFor(
+		() =>
+			obsidian.dev.evalJson<boolean>(
+				'(app.keymap.getWindowStack(activeWindow).scope.keys ?? []).some((key) => key.key === "ArrowDown")',
+			),
+		{ timeoutMs: 5_000, intervalMs: 50, message: "the menu to take the keys" },
+	);
+}
+
 export async function feedsLoading(obsidian: ObsidianClient): Promise<boolean> {
 	return await obsidian.dev.evalJson<boolean>(`(() => {
 		let states;
