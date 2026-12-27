@@ -54,7 +54,7 @@
 		"jsdom": "~31.2.0",
 		"knip": "6.57.0",
 		"obsidian": "1.16.0",
-		"obsidian-e2e": "^0.18.1",
+		"obsidian-e2e": "^0.19.1",
 		"obsidian-policy": "^0.3.0",
 		"oxfmt": "^0.83.0",
 		"oxlint": "^1.98.0",

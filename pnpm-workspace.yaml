@@ -4,5 +4,5 @@
 # us, and remove the entry once that version is 7 days old.
 minimumReleaseAge: 10080
 minimumReleaseAgeExclude:
-  # Ours, published 2026-12-19 (remove after 2026-12-26 UTC).
-  - obsidian-e2e@0.18.1
+  # Ours, published 2026-12-27 (remove after 2027-01-03 UTC).
+  - obsidian-e2e@0.19.1
