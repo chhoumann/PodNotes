@@ -342,7 +342,7 @@ when the GitHub release is public, its tag points at the release commit, and
 `main.js`, `manifest.json`, and `styles.css` match their recorded SHA-256 digests.
 
 Three release workflows in `.github/workflows/` call reusable workflows in
-`chhoumann/obsidian-plugin-workflows` pinned to v5.2.0 (`5e721525775ffc0461c9628e0ad05c50315356af`):
+`chhoumann/obsidian-plugin-workflows` pinned to v6.0.1 (`39952f61cf127991b526f3773b817f28699836a9`):
 
 1. `Prepare release` (`release-prepare.yml`) runs after a green `Test` push run
    on `master`, or by `workflow_dispatch` with an optional `targetSha`. It skips
@@ -352,19 +352,20 @@ Three release workflows in `.github/workflows/` call reusable workflows in
    `BREAKING CHANGE:` footer is major. The pinned `release-policy` makes
    `build(deps)` a patch, so production Dependabot bumps release and
    `build(deps-dev)` bumps do not. A `build(deps)` commit stays a patch even
-   with a `BREAKING CHANGE:` footer. The analyzer ignores the `!` marker, so the
-   PR title check rejects it. The `podnotes-release-bot` GitHub App then opens
-   or refreshes one draft PR from `release/<version>` titled
-   `release(version): Release <version>`, with the generated notes in its body.
+   with a `BREAKING CHANGE:` footer. The planner also reads the `!` marker as
+   breaking, but the PR title check rejects it, so use the footer. The
+   `podnotes-release-bot` GitHub App then opens one draft PR from
+   `release/<version>` titled `release(version): Release <version>`, with the
+   generated notes in its body, or refreshes the open one.
    It changes exactly `package.json`, `manifest.json`, and `versions.json`.
    `pnpm-lock.yaml` records no root version, so it never changes. Release PRs that a newer plan supersedes are closed.
    Dispatch it with `dryRun` set to `true` to plan without opening or
    refreshing the release PR.
 2. `Trigger release` (`release-trigger.yml`) runs on `pull_request_target`
    `closed` for a merged `release/*` PR into `master`. It validates the bot
-   author, branch, title, exact version-file diff, merger, squash parent, and
-   tree, creates the `release-run/<version>` recovery branch at the release
-   commit, and dispatches `release.yml` on it.
+   author, branch, provenance marker in the PR body, exact version-file diff,
+   merger, squash parent, and tree, creates the `release-run/<version>` recovery
+   branch at the release commit, and dispatches `release.yml` on it.
 3. `Release` (`release.yml`) validates again, recomputes the version, builds,
    and runs `pnpm run lint`, `pnpm run format:check`, `pnpm run typecheck`, `pnpm run size`,
    `pnpm run test`, `pnpm run test:tooling`, and `pnpm run docs:build`. It creates the `<version>` tag, attests
@@ -374,11 +375,13 @@ Three release workflows in `.github/workflows/` call reusable workflows in
 
 The App, not `GITHUB_TOKEN`, opens the release PR, so it gets the normal PR
 checks. Review the exact diff, wait for the required checks, mark it ready, and
-squash-merge it with the generated title unchanged. Only the repository owner
-(`chhoumann`) may merge it, and only directly onto its recorded base. When
-`master` moves, the ruleset marks the PR out of date until the bot refreshes it
-after the next green `Test` push run. Each refresh puts the PR back in draft
-and restarts its checks.
+squash-merge it. The PR title and the squash commit message may be edited, but
+the title must still pass the PR title check. Leave the provenance marker comment
+at the end of the PR body in place. Only the repository owner (`chhoumann`) may
+merge it, and only directly onto its recorded base. When `master` moves, the
+ruleset marks the PR out of date until the bot refreshes it after the next green
+`Test` push run. Each refresh rewrites the PR body and restarts the checks, but
+keeps the title and the draft or ready state.
 
 Never update a release PR's branch yourself, not even with
 `gh pr update-branch`. The bot refuses to overwrite a branch head it did not
@@ -388,8 +391,8 @@ PR merges, close it and delete its `release/<version>` branch. The next green
 
 When a feature requires a newer Obsidian API, raise `manifest.json`
 `minAppVersion` in the feature PR and leave existing `versions.json` entries
-unchanged. The floor can only go up, and the release PR records it under the
-new version.
+unchanged. It may also go down, but released `versions.json` entries never
+change. The release PR records the current value under the new version.
 
 Setup: install the `podnotes-release-bot` App with the `RELEASE_APP_CLIENT_ID`
 variable and the `RELEASE_APP_PRIVATE_KEY` secret. The default `GITHUB_TOKEN`
