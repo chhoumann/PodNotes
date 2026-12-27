@@ -46,7 +46,6 @@ const defects: Record<string, { files: Files; diagnostic: string }> = {
 	},
 };
 
-// svelte-check passes when its tsconfig matches no files, so lint:tsconfig must fail first.
 const unmatchedTsconfig = JSON.stringify({
 	extends: "./tsconfig.base.json",
 	include: ["missing/**/*.ts"],
@@ -54,11 +53,11 @@ const unmatchedTsconfig = JSON.stringify({
 const emptyProjects: Record<string, { files: Files; output: RegExp }> = {
 	"source tsconfig": {
 		files: { "tsconfig.json": unmatchedTsconfig },
-		output: /error TS18003: No inputs were found in config file '[^']*\btsconfig\.json'/,
+		output: /Error: No inputs were found in config file '[^']*\btsconfig\.json'/,
 	},
 	"test tsconfig": {
 		files: { "tsconfig.test.json": unmatchedTsconfig },
-		output: /error TS18003: No inputs were found in config file '[^']*\btsconfig\.test\.json'/,
+		output: /Error: No inputs were found in config file '[^']*\btsconfig\.test\.json'/,
 	},
 };
 
@@ -100,38 +99,19 @@ function diagnostics(output: string): string[] {
 	return lines.flatMap((line, index) => {
 		const path = /^(.+):\d+:\d+$/.exec(line)?.[1];
 		const [, severity, message] =
-			/^(Error|Warn): (.*?)(?: \(ts\))?$/.exec(lines[index + 1] ?? "") ?? [];
+			/^(Error|Warn): (.*?) *(?:\(ts\))?$/.exec(lines[index + 1] ?? "") ?? [];
 		if (!path || !severity) return [];
 		const code = /^https:\/\/svelte\.dev\/e\/(\w+) /.exec(lines[index + 2] ?? "")?.[1];
 		return [`${basename(path)} ${severity} ${code ?? message}`];
 	});
 }
 
-// TypeScript 7 finds its platform package with fs.existsSync and runs it with
-// child_process.spawn, both taken from process.getBuiltinModule when called.
-function compilerFault(workspace: string, fakeCompiler: string | null): NodeJS.ProcessEnv {
+// svelte-check runs TypeScript's tsc script, which finds its platform package with
+// fs.existsSync and replaces itself with that compiler through process.execve.
+function compilerFault(workspace: string, fault: string): NodeJS.ProcessEnv {
 	const hook = join(workspace, ".fault/hook.mjs");
 	mkdirSync(dirname(hook), { recursive: true });
-	writeFileSync(
-		hook,
-		[
-			'import { basename } from "node:path";',
-			`const fakeCompiler = ${JSON.stringify(fakeCompiler)};`,
-			"const platformPackage = /[\\\\/]@typescript[\\\\/]typescript-/;",
-			'if (basename(process.argv[1] ?? "") === "svelte-check") {',
-			"\tif (!fakeCompiler) {",
-			'\t\tconst fs = process.getBuiltinModule("node:fs");',
-			"\t\tconst { existsSync } = fs;",
-			"\t\tfs.existsSync = (path) => !platformPackage.test(String(path)) && existsSync(path);",
-			"\t} else {",
-			'\t\tconst childProcess = process.getBuiltinModule("node:child_process");',
-			"\t\tconst { spawn } = childProcess;",
-			"\t\tchildProcess.spawn = (exe, ...rest) =>",
-			"\t\t\tspawn(platformPackage.test(String(exe)) ? fakeCompiler : exe, ...rest);",
-			"\t}",
-			"}",
-		].join("\n"),
-	);
+	writeFileSync(hook, fault);
 	const preload = `--import ${pathToFileURL(hook).href}`;
 	return { NODE_OPTIONS: [process.env.NODE_OPTIONS, preload].filter(Boolean).join(" ") };
 }
@@ -156,13 +136,12 @@ describe("pnpm run check:a11y", () => {
 		90_000,
 	);
 
-	// tsc exits 2 when it reports errors, and pnpm passes that code through.
 	it.each(Object.entries(emptyProjects))(
 		"fails when the %s matches no files",
 		(_, { files, output }) => {
 			withWorkspace(files, (workspace) => {
 				const result = runCheck(workspace);
-				expect(result.status, result.output).toBe(2);
+				expect(result.status, result.output).toBe(1);
 				expect(result.output).toMatch(output);
 			});
 		},
@@ -171,12 +150,21 @@ describe("pnpm run check:a11y", () => {
 
 	it("fails when the native compiler cannot be resolved", () => {
 		withWorkspace({}, (workspace) => {
-			const { status, output } = runCheck(workspace, compilerFault(workspace, null));
+			const missingPackage = `
+				import fs from "node:fs";
+				const { existsSync } = fs;
+				fs.existsSync = (path) =>
+					!/[\\\\/]@typescript[\\\\/]typescript-/.test(String(path)) && existsSync(path);
+			`;
+			const { status, output } = runCheck(
+				workspace,
+				compilerFault(workspace, missingPackage),
+			);
 			expect(status, output).toBe(1);
 			expect(output).toContain(
 				`Unable to resolve @typescript/typescript-${process.platform}-${process.arch}.`,
 			);
-			expect(output).toContain("svelte-check failed");
+			expect(output).toContain("SvelteCheckTs7Error: TypeScript CLI failed");
 		});
 	}, 90_000);
 
@@ -185,16 +173,21 @@ describe("pnpm run check:a11y", () => {
 		"fails when the native compiler is killed",
 		() => {
 			withWorkspace({}, (workspace) => {
-				const compiler = join(workspace, ".fault/tsc");
-				mkdirSync(dirname(compiler), { recursive: true });
-				writeFileSync(
-					compiler,
-					'#!/bin/sh\nps -o args= -p $PPID > "$0.parent"\nkill -KILL $$\n',
-				);
+				const compiler = join(workspace, "killed-tsc");
+				writeFileSync(compiler, "#!/bin/sh\nkill -KILL $$\n");
 				chmodSync(compiler, 0o755);
-				const { status, output } = runCheck(workspace, compilerFault(workspace, compiler));
+				const killedCompiler = `
+					const { execve } = process;
+					process.execve = (_, ...rest) => execve(${JSON.stringify(compiler)}, ...rest);
+				`;
+				const { status, output } = runCheck(
+					workspace,
+					compilerFault(workspace, killedCompiler),
+				);
 				expect(status, output).toBe(1);
-				expect(readFileSync(`${compiler}.parent`, "utf8")).toContain("svelte-check");
+				expect(output).toContain(
+					"SvelteCheckTs7Error: TypeScript CLI terminated (SIGKILL)",
+				);
 				expect(output).not.toContain("svelte-check found");
 			});
 		},
