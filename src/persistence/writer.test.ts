@@ -68,7 +68,7 @@ function memoryFile(initial: Doc = doc()) {
 function setup(initial: Doc = doc(), start: WriterStart<Doc> = { base: structuredClone(initial) }) {
 	const file = memoryFile(initial);
 	const clock = manualClock();
-	const events = { onRefusal: vi.fn(), onWriteFailed: vi.fn() };
+	const events = { onPublished: vi.fn(), onRefusal: vi.fn(), onWriteFailed: vi.fn() };
 	const writer = new DataFileWriter<Doc>(file.access, clock, start, events);
 	return { ...file, clock, events, writer };
 }
@@ -145,6 +145,25 @@ describe("adopted documents that need a rewrite", () => {
 });
 
 describe("DataFileWriter saves", () => {
+	it("saves an edit completed when a save takes in a synced change", async () => {
+		const { events, state, writer } = setup();
+		withFeed(state.disk!, "Synced");
+		events.onPublished.mockImplementationOnce(() => {
+			state.memory.defaultVolume = 0.25;
+			writer.request();
+		});
+		state.memory.defaultVolume = 0.5;
+
+		await writer.save();
+		await settled();
+
+		expect(events.onPublished).toHaveBeenCalledTimes(1);
+		expect(state.disk).toMatchObject({
+			defaultVolume: 0.25,
+			savedFeeds: { Synced: { title: "Synced" } },
+		});
+	});
+
 	it("saves a change right away, once for a burst of changes", async () => {
 		const { clock, state, writer } = setup();
 		state.memory.defaultVolume = 0.5;
