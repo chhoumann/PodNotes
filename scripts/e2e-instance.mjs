@@ -11,12 +11,11 @@ const resolverFlag = `--host-resolver-rules=${FIXTURE_RESOLVER_RULES}`;
 const exec = promisify(execFile);
 
 /** @type {import("obsidian-e2e/runner").SpawnDetachedFn} */
-const spawnLogged = async (file, args, { env, cwd, logPath }) => {
+const spawnLogged = async (file, args, { env, logPath }) => {
 	const log = await open(logPath, "a", 0o600);
 	try {
 		const child = spawn(file, [...args], {
 			env,
-			cwd,
 			detached: true,
 			stdio: ["ignore", log.fd, log.fd],
 		});
