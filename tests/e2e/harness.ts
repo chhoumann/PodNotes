@@ -1,7 +1,9 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+	type JsonFileUpdater,
 	type ObsidianClient,
+	type PluginHandle,
 	createObsidianClient,
 	createSandboxApi,
 	resolveObsidianEnvOptions,
@@ -36,6 +38,7 @@ import {
 	jsLiteral,
 	PLUGIN_ID,
 	podNotesReady,
+	readVaultBytes,
 	RELOAD_OPTIONS,
 	VIEW_TYPE,
 	WAIT_OPTS,
@@ -137,7 +140,7 @@ export function createPodNotesE2EHarness(testName: string) {
 		const { obsidian, plugin } = getFileContext();
 		return {
 			obsidian,
-			plugin,
+			plugin: readingThroughObsidian(obsidian, plugin),
 			get sandbox(): SandboxApi {
 				if (!testSandbox) throw new Error("The sandbox exists only inside a test.");
 				return testSandbox;
@@ -145,7 +148,8 @@ export function createPodNotesE2EHarness(testName: string) {
 		};
 	};
 	aroundEach(async (runTest, { task }) => {
-		const { obsidian, plugin, sandbox } = getFileContext();
+		const { obsidian, sandbox } = getFileContext();
+		const { plugin } = getContext();
 		await assertNoNewRuntimeErrors(obsidian, "before this test started");
 		await assertSingleWindow(obsidian);
 		await assertSettingsOpenInMainWindow(obsidian);
@@ -179,6 +183,32 @@ export function createPodNotesE2EHarness(testName: string) {
 		);
 	});
 	return getContext;
+}
+
+/**
+ * `plugin`, with data.json read through Obsidian, also by `patch`, `waitForData` and
+ * `updateDataAndReload`. Writes still come from this process, as a sync client's do.
+ */
+function readingThroughObsidian(obsidian: ObsidianClient, plugin: PluginHandle): PluginHandle {
+	return {
+		...plugin,
+		data<T>() {
+			const { write } = plugin.data<T>();
+			const read = async (): Promise<T> =>
+				JSON.parse(
+					(
+						await readVaultBytes(obsidian, `.obsidian/plugins/${PLUGIN_ID}/data.json`)
+					).toString("utf8"),
+				);
+			const patch = async (update: JsonFileUpdater<T>): Promise<T> => {
+				const draft = await read();
+				const next = (await update(draft)) ?? draft;
+				await write(next);
+				return next;
+			};
+			return { read, write, patch };
+		},
+	};
 }
 
 const createSharedHarness = createPluginHarness({

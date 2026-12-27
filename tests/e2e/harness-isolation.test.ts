@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, onTestFinished, test } from "vitest";
 import { createPodNotesE2EHarness } from "./harness";
@@ -18,8 +18,10 @@ import {
 	restoreJourneyWorkspace,
 	snapshotJourneyState,
 } from "./journey/library";
-import { jsLiteral, waitForPodNotesReady } from "./runtime";
+import { jsLiteral, readVaultBytes, waitForPodNotesReady } from "./runtime";
 
+const CORE_PLUGINS = ".obsidian/core-plugins.json";
+const APP_CONFIG = ".obsidian/app.json";
 const getContext = createPodNotesE2EHarness("harness-isolation");
 
 test("refuses a restart with an extra window before closing the test vault", async () => {
@@ -43,8 +45,8 @@ test("refuses a restart with an extra window before closing the test vault", asy
 
 test("restores the explorer runtime state and exact persisted core-plugin config", async () => {
 	const { obsidian, plugin } = getContext();
-	const corePath = path.join(await obsidian.vaultPath(), ".obsidian", "core-plugins.json");
-	const originalBytes = await readFile(corePath);
+	const corePath = path.join(await obsidian.vaultPath(), CORE_PLUGINS);
+	const originalBytes = await readVaultBytes(obsidian, CORE_PLUGINS);
 	// Appending valid JSON whitespace always differs, even after an interrupted seed.
 	const seeded = Buffer.concat([originalBytes, Buffer.from("\n")]);
 	onTestFinished(() => writeFile(corePath, originalBytes));
@@ -70,13 +72,13 @@ test("restores the explorer runtime state and exact persisted core-plugin config
 			'app.internalPlugins.getPluginById("file-explorer").enabled',
 		),
 	).toBe(!enabled);
-	expect(await readFile(corePath)).not.toEqual(seeded);
+	expect(await readVaultBytes(obsidian, CORE_PLUGINS)).not.toEqual(seeded);
 
 	await restoreJourneyCache(obsidian);
 	await plugin.enable();
 	await waitForPodNotesReady(obsidian);
 	// The runtime save must not stand in for the exact-byte rollback.
-	expect(await readFile(corePath)).not.toEqual(seeded);
+	expect(await readVaultBytes(obsidian, CORE_PLUGINS)).not.toEqual(seeded);
 	await obsidian.dev.evalJson(
 		"app.internalPlugins.requestSaveConfig.cancel(), app.internalPlugins.requestSaveConfig(), true",
 	);
@@ -84,7 +86,7 @@ test("restores the explorer runtime state and exact persisted core-plugin config
 	const deadline = Date.now() + 2500;
 	const restored = await obsidian.waitFor(
 		async () => {
-			const bytes = await readFile(corePath);
+			const bytes = await readVaultBytes(obsidian, CORE_PLUGINS);
 			return !bytes.equals(seeded) || Date.now() >= deadline ? { bytes } : false;
 		},
 		{
@@ -100,19 +102,19 @@ test("restores the explorer runtime state and exact persisted core-plugin config
 			'app.internalPlugins.getPluginById("file-explorer").enabled',
 		),
 	).toBe(enabled);
-	expect(await readFile(corePath)).toEqual(seeded);
+	expect(await readVaultBytes(obsidian, CORE_PLUGINS)).toEqual(seeded);
 });
 
 describe("a restart that finds app.json broken", () => {
 	let appPath = "";
-	let originalBytes = Buffer.alloc(0);
+	let originalBytes: Buffer = Buffer.alloc(0);
 	let original: Record<string, unknown> = {};
 	let seeded = Buffer.alloc(0);
 	let seededConfig: Record<string, unknown> = {};
 	beforeAll(async () => {
 		const { obsidian } = getContext();
-		appPath = path.join(await obsidian.vaultPath(), ".obsidian", "app.json");
-		originalBytes = await readFile(appPath);
+		appPath = path.join(await obsidian.vaultPath(), APP_CONFIG);
+		originalBytes = await readVaultBytes(obsidian, APP_CONFIG);
 		original = await obsidian.dev.evalJson<Record<string, unknown>>("app.vault.config");
 		seededConfig = { ...original, podnotesE2eUnrelated: "kept" };
 		// Tabs and a final newline, which Obsidian's own saves never write.
@@ -157,7 +159,7 @@ describe("a restart that finds app.json broken", () => {
 			expect(await obsidian.dev.evalJson("app.vault.config")).toEqual(seededConfig);
 			// Obsidian saves a changed config 1 s after the change.
 			await obsidian.sleep(2_500);
-			expect(await readFile(appPath)).toEqual(seeded);
+			expect(await readVaultBytes(obsidian, APP_CONFIG)).toEqual(seeded);
 		},
 	);
 });

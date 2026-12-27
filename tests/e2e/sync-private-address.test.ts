@@ -69,7 +69,10 @@ test.each(["raw event", "external settings handler"])(
 				{ ...WAIT_OPTS, message: "the synced private feed was adopted" },
 			);
 			await expect
-				.poll(() => readFile(path, "utf8"), { timeout: 5_000, interval: 100 })
+				.poll(async () => JSON.stringify(await plugin.data().read()), {
+					timeout: 5_000,
+					interval: 100,
+				})
 				.not.toContain(sentinel);
 			const disk = await plugin.data<Record<string, unknown>>().read();
 			expect(disk).toMatchObject({

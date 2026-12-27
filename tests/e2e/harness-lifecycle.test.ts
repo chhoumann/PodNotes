@@ -7,7 +7,7 @@ import { createObsidianClient, resolveObsidianEnvOptions } from "obsidian-e2e";
 import { acquireVaultRunLock } from "obsidian-e2e/vitest";
 import { beforeAll, expect, test } from "vitest";
 import { setOffline } from "./journey/actions";
-import { jsLiteral, runAllSteps } from "./runtime";
+import { jsLiteral, readOptionalVaultBytes, readVaultBytes, runAllSteps } from "./runtime";
 import {
 	assertNoNewRuntimeErrors,
 	closeRuntimeEvidence,
@@ -16,6 +16,8 @@ import {
 } from "./runtime-evidence";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const PLUGIN_LIST = ".obsidian/community-plugins.json";
+const WORKSPACE = ".obsidian/workspace.json";
 const RECORDER = /^podnotes-e2e-errors-\d+$/;
 const obsidian = createObsidianClient(resolveObsidianEnvOptions({ legacyPrefix: "PODNOTES" }));
 
@@ -94,18 +96,11 @@ async function obsidianDir(): Promise<string> {
 	return path.join(await obsidian.vaultPath(), ".obsidian");
 }
 
-async function readOptional(filePath: string): Promise<Buffer | null> {
-	return await fs.readFile(filePath).catch((error: NodeJS.ErrnoException) => {
-		if (error.code !== "ENOENT") throw error;
-		return null;
-	});
-}
-
 async function pluginState() {
 	const dir = await obsidianDir();
 	return {
-		config: await readOptional(path.join(dir, "community-plugins.json")),
-		data: await readOptional(path.join(dir, "plugins", "podnotes", "data.json")),
+		config: await readOptionalVaultBytes(obsidian, PLUGIN_LIST),
+		data: await readOptionalVaultBytes(obsidian, ".obsidian/plugins/podnotes/data.json"),
 		enabled: await obsidian.dev.evalJson<string[]>("[...app.plugins.enabledPlugins]"),
 		recorders: (await fs.readdir(path.join(dir, "plugins"))).filter((name) =>
 			RECORDER.test(name),
@@ -314,7 +309,7 @@ test.for([true, false])(
 		const workspacePath = path.join(dir, "workspace.json");
 		const { before, original } = await withVaultLock(async () => ({
 			before: await pluginState(),
-			original: await fs.readFile(workspacePath),
+			original: await readVaultBytes(obsidian, WORKSPACE),
 		}));
 		try {
 			const seeded = await withVaultLock(async () => {
@@ -354,8 +349,8 @@ test.for([true, false])(
 			})()`);
 				await setOffline(obsidian, true);
 				return {
-					config: await fs.readFile(path.join(dir, "community-plugins.json"), "utf8"),
-					workspace: await fs.readFile(workspacePath),
+					config: (await readVaultBytes(obsidian, PLUGIN_LIST)).toString("utf8"),
+					workspace: await readVaultBytes(obsidian, WORKSPACE),
 				};
 			});
 			const result = await runFixture("reused-vault", signal);
@@ -373,7 +368,7 @@ test.for([true, false])(
 					JSON.parse(seeded.config).filter((id: string) => id !== stale),
 				);
 				await expect(fs.stat(unrelated)).resolves.toBeTruthy();
-				expect(await fs.readFile(workspacePath)).toEqual(seeded.workspace);
+				expect(await readVaultBytes(obsidian, WORKSPACE)).toEqual(seeded.workspace);
 				expect(
 					await obsidian.dev.evalJson<boolean>("app.workspace.leftSplit.collapsed"),
 				).toBe(true);

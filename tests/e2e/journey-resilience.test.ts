@@ -64,7 +64,6 @@ import {
 	observePlayback,
 	playerLeafCount,
 	readLibrary,
-	readVaultBytes,
 	readVaultText,
 	seedLibrary,
 	storedEpisode,
@@ -72,7 +71,7 @@ import {
 	waitForPlayback,
 	writeVaultFile,
 } from "./journey/library";
-import { jsLiteral, PLUGIN_ID, RELOAD_OPTIONS } from "./runtime";
+import { jsLiteral, PLUGIN_ID, readVaultBytes, RELOAD_OPTIONS } from "./runtime";
 
 const getContext = createPodNotesE2EHarness("journey-resilience");
 const isolatedInstance = Boolean(process.env.OBSIDIAN_E2E_OBSIDIAN_HOME);
@@ -225,7 +224,7 @@ describe("resilience journeys", () => {
 		onTestFinished(() => closeSettings(obsidian));
 
 		const dataPath = await plugin.dataPath();
-		const synced = JSON.parse(await fs.readFile(dataPath, "utf8"));
+		const synced = await plugin.data<Record<string, any>>().read();
 		synced.savedFeeds["Journey Remote Feed"] = {
 			title: "Journey Remote Feed",
 			url: server.feedUrl(remote),
@@ -350,14 +349,16 @@ describe("resilience journeys", () => {
 			await server.stop();
 			await expect(fetch(loopbackFeed)).rejects.toThrow();
 
+			const dataPath = await plugin.dataPath();
 			await restartObsidian(obsidian, async () => {
-				await plugin.data<Record<string, any>>().patch((data) => {
-					data.savedFeeds["Journey Never Loaded"] = {
-						title: "Journey Never Loaded",
-						url: server.feedUrl({ ...show, slug: "never-loaded" }),
-						artworkUrl: server.artworkUrl(show),
-					};
-				});
+				// Edited by this process while Obsidian is gone.
+				const data = JSON.parse(await fs.readFile(dataPath, "utf8"));
+				data.savedFeeds["Journey Never Loaded"] = {
+					title: "Journey Never Loaded",
+					url: server.feedUrl({ ...show, slug: "never-loaded" }),
+					artworkUrl: server.artworkUrl(show),
+				};
+				await plugin.data().write(data);
 			});
 
 			await showPodNotes(obsidian);

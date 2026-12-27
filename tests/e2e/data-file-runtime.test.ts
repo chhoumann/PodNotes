@@ -223,7 +223,7 @@ describe("PodNotes data file", () => {
 		);
 		await waitForPodNotesReady(obsidian);
 
-		const data = JSON.parse(await readFile(await plugin.dataPath(), "utf8")) as PodNotesData;
+		const data = await plugin.data<PodNotesData>().read();
 		expect(data.currentEpisode?.title).toBe(episode.title);
 		expect(data.downloadedEpisodes?.[episode.podcastName]).toHaveLength(1);
 	});
