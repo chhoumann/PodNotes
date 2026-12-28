@@ -1535,7 +1535,7 @@ describe("TranscriptionService", () => {
 			"x-ai/grok-stt-1.0": "2026-11-15",
 			"elevenlabs/scribe-v3": null,
 			"microsoft/mai-transcribe-2.5": null,
-			"mistralai/voxtral-mini-transcribe-3-0": null,
+			"mistralai/voxtral-mini-transcribe-3-1": null,
 			"qwen/qwen3-asr-1.7b": null,
 		});
 		/** Answers the catalog with `listed`, and each transcription request with `answer`. */
@@ -1778,7 +1778,7 @@ describe("TranscriptionService", () => {
 		});
 
 		describe("models without speaker labels", () => {
-			const VOXTRAL = "mistralai/voxtral-mini-transcribe-3-0";
+			const VOXTRAL = "mistralai/voxtral-mini-transcribe-3-1";
 			const QWEN = "qwen/qwen3-asr-1.7b";
 			/** Voxtral's verbose_json: timed segments and no words. */
 			const segmentsAnswer = {
@@ -1797,7 +1797,7 @@ describe("TranscriptionService", () => {
 			test.each([
 				[
 					VOXTRAL,
-					"Voxtral Mini Transcribe 3",
+					"Voxtral Mini Transcribe 3.1",
 					segmentsAnswer,
 					{ model: VOXTRAL, response_format: "verbose_json" },
 				],

@@ -14,7 +14,10 @@ const CATALOG_URL = "https://openrouter.ai/api/v1/models?output_modalities=trans
  * 1,980 s were answered in 15 to 31 s, so these leave room.
  */
 const PART_CAPS = { maxUploadBytes: 18_000_000, maxSeconds: 1800 };
-/** Voxtral and Qwen3 ASR took 33 to 35 s to answer 20 MB, so they get smaller parts. */
+/**
+ * Voxtral Mini Transcribe 3 and Qwen3 ASR took 33 to 35 s to answer 20 MB, and Voxtral Mini
+ * Transcribe 3.1 took 25 s to answer 11 MB of 900 s, so they get smaller parts.
+ */
 const SLOW_PART_CAPS = { maxUploadBytes: 12_000_000, maxSeconds: 900 };
 
 type Body = (input: PartInput) => Promise<ProviderRequest["body"]>;
@@ -109,8 +112,8 @@ const MODELS: NonEmpty<ModelProfile & { readonly body: Body }> = [
 		body: wordTimes,
 	},
 	{
-		id: "mistralai/voxtral-mini-transcribe-3-0",
-		label: "Voxtral Mini Transcribe 3",
+		id: "mistralai/voxtral-mini-transcribe-3-1",
+		label: "Voxtral Mini Transcribe 3.1",
 		speakers: false,
 		url: false,
 		...SLOW_PART_CAPS,

@@ -503,7 +503,7 @@ describe("Transcripts", () => {
 				["x-ai/grok-stt-2.0", "Grok STT 2.0"],
 				["elevenlabs/scribe-v3", "ElevenLabs Scribe v3"],
 				["microsoft/mai-transcribe-2.5", "MAI-Transcribe 2.5"],
-				["mistralai/voxtral-mini-transcribe-3-0", "Voxtral Mini Transcribe 3"],
+				["mistralai/voxtral-mini-transcribe-3-1", "Voxtral Mini Transcribe 3.1"],
 				["qwen/qwen3-asr-1.7b", "Qwen3 ASR 1.7B"],
 			]);
 			expect(model()).toHaveDisplayValue("Recommended (Grok STT 2.0)");
@@ -511,7 +511,7 @@ describe("Transcripts", () => {
 		});
 
 		test.each([
-			["mistralai/voxtral-mini-transcribe-3-0", "Voxtral Mini Transcribe 3"],
+			["mistralai/voxtral-mini-transcribe-3-1", "Voxtral Mini Transcribe 3.1"],
 			["qwen/qwen3-asr-1.7b", "Qwen3 ASR 1.7B"],
 		])(
 			"choosing %s says Speaker labels are not available, and choosing Grok STT 2.0 again lifts that",

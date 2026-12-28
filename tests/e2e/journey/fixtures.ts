@@ -724,7 +724,7 @@ export async function installOpenRouterStub(
 			{ id: 1, start: 12, end: answering.at(-1).end, text: " " + ${jsLiteral(second)} },
 		];
 		const answers = {
-			"mistralai/voxtral-mini-transcribe-3-0": (granularities) =>
+			"mistralai/voxtral-mini-transcribe-3-1": (granularities) =>
 				granularities.length > 0
 					? [400, { error: { message: "Provider returned 400", code: 400 } }]
 					: [200, { text, segments }],
@@ -778,7 +778,7 @@ export async function installOpenRouterStub(
 			}
 			if (channel === "request-url" && request?.url === ${jsLiteral(OPENROUTER_CATALOG_URL)}) {
 				catalogReads.push(new Headers(request.headers).get("authorization"));
-				queueMicrotask(() => reply(replyChannel, { data: ["x-ai/grok-stt-2.0", "elevenlabs/scribe-v3", "microsoft/mai-transcribe-2.5", "mistralai/voxtral-mini-transcribe-3-0", "qwen/qwen3-asr-1.7b"].map((id) => ({ id, expiration_date: null })) }));
+				queueMicrotask(() => reply(replyChannel, { data: ["x-ai/grok-stt-2.0", "elevenlabs/scribe-v3", "microsoft/mai-transcribe-2.5", "mistralai/voxtral-mini-transcribe-3-1", "qwen/qwen3-asr-1.7b"].map((id) => ({ id, expiration_date: null })) }));
 				return;
 			}
 			return originalSend.call(ipc, channel, replyChannel, request, ...rest);
