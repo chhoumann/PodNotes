@@ -5,9 +5,7 @@ import path from "node:path";
 
 const appName =
 	process.env.PODNOTES_OBSIDIAN_APP ??
-	(process.platform === "linux"
-		? path.join(os.homedir(), ".local/share/obsidian-versions/obsidian-1.14.4/obsidian")
-		: undefined);
+	(process.platform === "linux" ? "/opt/Obsidian/obsidian" : undefined);
 
 export default {
 	appName,
