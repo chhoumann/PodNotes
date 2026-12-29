@@ -165,7 +165,7 @@ pnpm run build && pnpm run obsidian:e2e --reload eval code='app.plugins.plugins.
 
 | | macOS | Linux (headless) |
 | --- | --- | --- |
-| App | `Obsidian.app` via `open` | `~/.local/share/obsidian-versions/obsidian-1.14.4/obsidian`, under `xvfb-run` when `DISPLAY` is unset |
+| App | `Obsidian.app` via `open` | `/opt/Obsidian/obsidian`, on a private Xvfb display when `DISPLAY` is unset |
 | CLI | `obsidian` on `PATH` | `obsidian-cli` next to the app |
 | Profile | `/private/tmp/podnotes-obsidian-e2e/<vault>-<hash>/` | `~/.cache/podnotes-e2e/<vault>-<hash>/` |
 | Evidence | `pnpm exec obsidian-e2e capture launch` (a separate instance) | the capture commands below, against this instance |
@@ -185,25 +185,25 @@ pnpm run build && pnpm run obsidian:e2e --reload eval code='app.plugins.plugins.
   does not fit.
 
 ### Obsidian versions (Linux)
-The isolated instance runs Obsidian 1.14.4 by default. `manifest.json`
-`minAppVersion` is 1.13.4. The Test workflow runs the desktop integration tests
-on 1.13.4 and 1.15.1 using the release archives and checksums in
-`.github/workflows/test.yml`. Never run an Obsidian executable yourself,
+The isolated instance runs `/opt/Obsidian/obsidian`, where the `.deb` installs,
+by default. `manifest.json` `minAppVersion` is 1.13.4. The Test workflow runs
+the desktop integration tests on 1.13.4 and 1.15.1 using the release archives and
+checksums in `.github/workflows/test.yml`. Never run an Obsidian executable yourself,
 not even with `--version`: it opens the host's real profile. Launch it only
 through the package scripts, with `PODNOTES_OBSIDIAN_APP` below to pick a build.
-Install 1.14.4 once, without root, from the official release asset, and check
-its SHA-256:
+Install another version, such as the 1.13.4 floor, without root from the official
+release asset, and check its SHA-256:
 
 ```bash
 dir="$HOME/.local/share/obsidian-versions"
 mkdir -p "$dir"
-curl -fL -o "$dir/obsidian-1.14.4.tar.gz" \
-  https://github.com/obsidianmd/obsidian-releases/releases/download/v1.14.4/obsidian-1.14.4.tar.gz
-echo "e70b7cd63787e7f798a84fec453f5c446b91877bd3f612e8fb98e9b76cc81120  $dir/obsidian-1.14.4.tar.gz" | sha256sum -c -
-tar -xzf "$dir/obsidian-1.14.4.tar.gz" -C "$dir" && rm "$dir/obsidian-1.14.4.tar.gz"
+curl -fL -o "$dir/obsidian-1.13.4.tar.gz" \
+  https://github.com/obsidianmd/obsidian-releases/releases/download/v1.13.4/obsidian-1.13.4.tar.gz
+echo "ebac249f949b6894819fbb4bc5657ec8892f006cefed955d34a6c1ffe262f16b  $dir/obsidian-1.13.4.tar.gz" | sha256sum -c -
+tar -xzf "$dir/obsidian-1.13.4.tar.gz" -C "$dir" && rm "$dir/obsidian-1.13.4.tar.gz"
 ```
 
-The archive unpacks to `obsidian-1.14.4/`, with `obsidian` and `obsidian-cli`
+The archive unpacks to `obsidian-1.13.4/`, with `obsidian` and `obsidian-cli`
 side by side. Two variables select another build:
 
 - `PODNOTES_OBSIDIAN_APP` is the Obsidian executable.
@@ -211,16 +211,16 @@ side by side. Two variables select another build:
   next to `PODNOTES_OBSIDIAN_APP`, so set it only when the client lives
   elsewhere.
 
-To test another installed build, for example the Linux `.deb`, run:
+To test the 1.13.4 build, run:
 
 ```bash
-PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian pnpm run test:e2e
+PODNOTES_OBSIDIAN_APP=~/.local/share/obsidian-versions/obsidian-1.13.4/obsidian pnpm run test:e2e
 ```
 
 For other commands, stop this worktree's instance before you switch builds.
 The runner refuses to reuse an instance that a different build launched, and
-its error calls that a mid-session update. Every command against a 1.13.x
-instance needs the same variable.
+its error calls that a mid-session update. Every command against that instance
+needs the same variable.
 
 ### E2E suite
 `pnpm run test:e2e` is the one command. Vitest arguments pass through

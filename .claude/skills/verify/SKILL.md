@@ -26,19 +26,18 @@ Ready when it prints `Obsidian instance launched for "podnotes-<worktree>"` (or
 pnpm run build && pnpm run obsidian:e2e --reload eval code='app.plugins.plugins.podnotes.manifest.version'
 ```
 
-On Linux the instance runs Obsidian 1.14.4. To verify on the 1.13.x floor, stop
-the instance first, then prefix every command, `ui.mjs` included, with the
-older build:
+On Linux the instance runs the Obsidian installed at `/opt/Obsidian`. To verify
+on the 1.13.4 floor, install it as AGENTS.md "Obsidian versions" shows, stop the
+instance, then prefix every command, `ui.mjs` included, with the older build:
 
 ```bash
 pnpm run stop:e2e-obsidian
-PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian pnpm run start:e2e-obsidian
-PODNOTES_OBSIDIAN_APP=/opt/Obsidian/obsidian pnpm run obsidian:e2e version
+PODNOTES_OBSIDIAN_APP=~/.local/share/obsidian-versions/obsidian-1.13.4/obsidian pnpm run start:e2e-obsidian
+PODNOTES_OBSIDIAN_APP=~/.local/share/obsidian-versions/obsidian-1.13.4/obsidian pnpm run obsidian:e2e version
 ```
 
 `start:e2e-obsidian` and `obsidian:e2e` refuse an instance from a different build.
-Stop the instance to return to 1.14.4. AGENTS.md "Obsidian versions" covers
-installing 1.14.4.
+Stop the instance to return to the default.
 
 A fresh vault (`.obsidian-e2e-vaults/podnotes-<worktree>/`) has PodNotes'
 default settings and every core plugin off. Turn on what the user paths below
