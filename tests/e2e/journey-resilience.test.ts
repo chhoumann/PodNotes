@@ -1019,7 +1019,7 @@ describe("resilience journeys", () => {
 		}, 60_000);
 
 		test.each([
-			["J-TR-11", "mistralai/voxtral-mini-transcribe-3-0", "voxtral", []],
+			["J-TR-11", "mistralai/voxtral-mini-transcribe-3-1", "voxtral", []],
 			["J-TR-12", "qwen/qwen3-asr-1.7b", "qwen", ["word"]],
 		])(
 			"%s %s gets the upload as multipart, and its note is timed without speaker labels",

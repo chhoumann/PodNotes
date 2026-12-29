@@ -47,7 +47,7 @@ const OPENROUTER_MODELS = [
 	"x-ai/grok-stt-2.0",
 	"elevenlabs/scribe-v3",
 	"microsoft/mai-transcribe-2.5",
-	"mistralai/voxtral-mini-transcribe-3-0",
+	"mistralai/voxtral-mini-transcribe-3-1",
 	"qwen/qwen3-asr-1.7b",
 ];
 
@@ -113,7 +113,7 @@ const watchSource = (turns) => `(() => {
 	// Voxtral times segments and refuses word times. Qwen3 ASR times words, labels no speaker,
 	// and keeps the punctuation only in its text.
 	const plainOpenRouter = {
-		"mistralai/voxtral-mini-transcribe-3-0": (form) =>
+		"mistralai/voxtral-mini-transcribe-3-1": (form) =>
 			form.has("timestamp_granularities[]")
 				? Promise.reject({ status: 400, json: { error: { message: "Provider returned 400", code: 400 } } })
 				: {
