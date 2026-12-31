@@ -195,9 +195,7 @@ html:root {
 }
 .sl-markdown-content h2:not(:where(.not-content *)) {
 	font-size: 1.625rem;
-	font-weight: 640;
 }
 .sl-markdown-content h3:not(:where(.not-content *)) {
 	font-size: 1.1875rem;
-	font-weight: 640;
 }

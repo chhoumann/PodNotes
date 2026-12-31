@@ -92,14 +92,13 @@ const overrides = new Map(
 );
 
 /**
- * Adds PodNotes' colors, headings, and screenshot styles to every page, after the theme's,
- * and swaps in its own head and header.
+ * Swaps in PodNotes' own head, which also brings its styles to every page, and header.
  * @type {import("astro").AstroIntegration}
  */
 const podnotesSite = {
 	name: "podnotes-site",
 	hooks: {
-		"astro:config:setup": ({ injectScript, updateConfig }) => {
+		"astro:config:setup": ({ updateConfig }) => {
 			updateConfig({
 				vite: {
 					plugins: [
@@ -119,10 +118,6 @@ const podnotesSite = {
 					],
 				},
 			});
-			for (const file of ["palette", "podnotes"]) {
-				const css = fileURLToPath(new URL(`./src/styles/${file}.css`, import.meta.url));
-				injectScript("page-ssr", `import ${JSON.stringify(css)};`);
-			}
 		},
 	},
 };

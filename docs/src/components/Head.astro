@@ -2,9 +2,12 @@
 // Takes the place of the shared theme's Head, which preloads JetBrains Mono on every page.
 // These two draw the text a reader sees first: the display font sets every page's title.
 // astro.config.mjs puts it in place of the theme's and sets the theme-color tags.
+// Every page renders it, so the site's own styles are imported here, after the theme's.
 import Default from "@astrojs/starlight/components/Head.astro";
 import displayLatin from "@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2?url";
 import interLatin from "@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2?url";
+import "../styles/palette.css";
+import "../styles/podnotes.css";
 ---
 
 <Default />
