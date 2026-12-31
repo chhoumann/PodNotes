@@ -331,8 +331,8 @@ after a UI change instead of adding images by hand.
 
 Use `pnpm run docs:build` to validate docs locally. It installs the docs
 dependencies, runs `astro build`, and fails on a broken internal link or
-anchor, a page missing from the sidebar, or a published heading id that no
-longer resolves. Run `pnpm --dir docs run check` for `astro check`. Cloudflare Pages builds from `docs/` and publishes `docs/dist`,
+anchor, a page missing from the sidebar or without the site's styles, or a
+published heading id that no longer resolves. Run `pnpm --dir docs run check` for `astro check`. Cloudflare Pages builds from `docs/` and publishes `docs/dist`,
 configured in `docs/wrangler.jsonc`. See `docs/README.md` for the docs project
 layout.
 
