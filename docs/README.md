@@ -14,13 +14,15 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   the light and dark themes, **Copy Markdown**, and the LLM files below.
 - `astro.config.mjs` describes the site: its name, links, and sidebar, passed to
   the theme's `createObsidianDocsConfig`. It also adds PodNotes' Markdown
-  plugins from `src/podnotes-markdown.mjs` and two stylesheets, which load after
-  the theme's: `src/styles/palette.css`, the site's colors and heading font, and
-  `src/styles/podnotes.css`, for screenshots and tables.
+  plugins from `src/podnotes-markdown.mjs`.
 - `src/pages/index.astro` is the home page, with its styles in
   `src/styles/landing.css` and its working demo in `src/components/Demo.astro`.
   `src/content/docs/index.md` holds the same facts as text, for `/index.md` and
   `llms.txt`. When you change one, change the other.
+- `src/components/Head.astro` takes the place of the theme's head on every page. It
+  imports two stylesheets, which load after the theme's: `src/styles/palette.css`, the
+  site's colors and heading font, and `src/styles/podnotes.css`, for screenshots and
+  tables.
 - `src/components/Header.astro` adds the home page's **Docs** link to the theme's
   header, and preloads the two fonts every page shows first. The build puts all CSS
   inline and keeps fonts out of it, so a page's first paint waits for nothing but the
@@ -42,7 +44,8 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
 - After every build, `scripts/legacy-fragments.mjs` fails it if an id in
   `legacy-fragments.json` has no target, and `scripts/check-links.mjs` fails it
   if a page links to a page or `#fragment` that does not exist. The home page's
-  old ids are in `src/pages/index.astro`.
+  old ids are in `src/pages/index.astro`. `scripts/check-styles.mjs` fails it if a page
+  lacks the site's own styles, or if Starlight's CSS comes after the home page's.
 - `public/` holds static assets served as-is. Older images live in
   `public/resources/` and stay for existing links.
 
@@ -103,7 +106,7 @@ node docs/scripts/brand.mjs
 pnpm install
 pnpm run dev      # local dev server
 pnpm run check    # astro check
-pnpm run build    # production build into dist/, then the link checks
+pnpm run build    # production build into dist/, then the link and style checks
 pnpm run preview  # serve the production build
 ```
 

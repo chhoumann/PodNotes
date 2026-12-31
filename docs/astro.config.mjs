@@ -84,27 +84,22 @@ if (here && here.getBoundingClientRect().bottom > innerHeight - 24) pane.scrollT
 	],
 });
 
-/**
- * What this site uses in place of the theme's components: Starlight's own head, because the
- * theme's preloads its code font on every page, and the header from src/components.
- */
-const overrides = new Map([
-	["virtual:starlight/components/Head", "@astrojs/starlight/components/Head.astro"],
-	[
-		"virtual:starlight/components/Header",
-		fileURLToPath(new URL("./src/components/Header.astro", import.meta.url)),
-	],
-]);
+/** The theme's components that this site replaces with its own from src/components. */
+const overrides = new Map(
+	["Head", "Header"].map((name) => [
+		`virtual:starlight/components/${name}`,
+		fileURLToPath(new URL(`./src/components/${name}.astro`, import.meta.url)),
+	]),
+);
 
 /**
- * Adds PodNotes' colors, headings, and screenshot styles to every page, after the theme's,
- * and swaps in the overrides.
+ * Swaps in PodNotes' own head, which also brings its styles to every page, and header.
  * @type {import("astro").AstroIntegration}
  */
 const podnotesSite = {
 	name: "podnotes-site",
 	hooks: {
-		"astro:config:setup": ({ injectScript, updateConfig }) => {
+		"astro:config:setup": ({ updateConfig }) => {
 			updateConfig({
 				vite: {
 					plugins: [
@@ -124,10 +119,6 @@ const podnotesSite = {
 					],
 				},
 			});
-			for (const file of ["palette", "podnotes"]) {
-				const css = fileURLToPath(new URL(`./src/styles/${file}.css`, import.meta.url));
-				injectScript("page-ssr", `import ${JSON.stringify(css)};`);
-			}
 		},
 	},
 };

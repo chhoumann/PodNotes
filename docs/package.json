@@ -4,7 +4,7 @@
 	"type": "module",
 	"scripts": {
 		"dev": "astro dev",
-		"build": "astro build && node scripts/legacy-fragments.mjs check && node scripts/check-links.mjs",
+		"build": "astro build && node scripts/legacy-fragments.mjs check && node scripts/check-links.mjs && node scripts/check-styles.mjs",
 		"check": "astro check",
 		"docs:build": "pnpm run build",
 		"preview": "astro preview"

@@ -1,11 +1,9 @@
 /* The home page (src/pages/index.astro) and its demo (src/components/Demo.astro). */
 
 /* The one letter the demo needs from Inter's 133 KB extended Latin
- * file: pyftsubset inter-latin-ext-opsz-normal.woff2 --unicodes=U+0107
- * It has its own name, because in one family the order of the built CSS decides
- * which face wins, and the theme's would load as well. */
+ * file: pyftsubset inter-latin-ext-opsz-normal.woff2 --unicodes=U+0107 */
 @font-face {
-	font-family: "Inter C Acute";
+	font-family: "Inter Variable";
 	font-weight: 100 900;
 	font-display: swap;
 	src: url("../fonts/inter-c-acute.woff2") format("woff2-variations");
@@ -552,7 +550,6 @@ pn-demo {
 }
 .pn-who {
 	padding: 0.25rem 0 0 3.25rem;
-	font-family: "Inter C Acute", var(--og-font-sans);
 	font-size: 0.8125rem;
 	font-weight: 650;
 }

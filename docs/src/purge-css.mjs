@@ -1,7 +1,7 @@
-// Drops the CSS that a built page cannot use from its inline stylesheet, about a third of
+// Drops the CSS that a built page cannot use from its inline stylesheet, about a quarter of
 // it on the home page. The styles come before the title in the page, so without them the
-// title arrives and paints sooner. A rule stays when the page or a script has the names in its selector, so
-// what a script adds later keeps its styles.
+// title arrives and paints sooner. A rule stays when the page or a script has the names in
+// its selector, so what a script adds later keeps its styles.
 import { globSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
