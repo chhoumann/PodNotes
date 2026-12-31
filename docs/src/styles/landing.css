@@ -2,8 +2,8 @@
 
 /* The one letter the demo needs from Inter's 133 KB extended Latin
  * file: pyftsubset inter-latin-ext-opsz-normal.woff2 --unicodes=U+0107
- * It has its own name, because in one family the face that comes last in the
- * built CSS wins, and that is the theme's. */
+ * It has its own name, because in one family the order of the built CSS decides
+ * which face wins, and the theme's would load as well. */
 @font-face {
 	font-family: "Inter C Acute";
 	font-weight: 100 900;
