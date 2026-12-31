@@ -46,10 +46,16 @@ test("refuses a restart with an extra window before closing the test vault", asy
 
 test("opens the left sidebar at 280 px while Obsidian draws no frames", async () => {
 	const { obsidian } = getContext();
-	const gpu = await obsidian.dev.evalJson<number>(`(() => {
-		app.workspace.leftSplit.collapse();
-		return require("@electron/remote").app.getAppMetrics().find(({ type }) => type === "GPU").pid;
-	})()`);
+	await obsidian.dev.evalJson(
+		"app.workspace.leftSplit.setSize(300), app.workspace.leftSplit.collapse(), true",
+	);
+	await obsidian.waitFor(
+		() => obsidian.dev.evalJson<boolean>("!app.workspace.leftSplit.containerEl.isShown()"),
+		{ timeoutMs: 5_000, intervalMs: 100, message: "the left sidebar collapsed" },
+	);
+	const gpu = await obsidian.dev.evalJson<number>(
+		'require("@electron/remote").app.getAppMetrics().find(({ type }) => type === "GPU").pid',
+	);
 	const width = () =>
 		obsidian.dev.evalJson<number>(
 			"app.workspace.leftSplit.containerEl.getBoundingClientRect().width",

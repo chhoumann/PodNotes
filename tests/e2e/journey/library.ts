@@ -146,6 +146,8 @@ export async function normalizeJourneyLayout(obsidian: ObsidianClient): Promise<
 		left.setSize(280);
 		left.expand();
 		// It slides open from width 0, and stays there while the GPU process draws no frames.
+		// Obsidian 1.13 starts the slide in the next task.
+		await new Promise((resolve) => setTimeout(resolve));
 		for (const animation of left.containerEl.getAnimations()) animation.finish();
 		app.workspace.requestSaveLayout.cancel();
 		await app.workspace.saveLayout();
