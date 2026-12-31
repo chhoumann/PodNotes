@@ -27,7 +27,9 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   header, and preloads the two fonts every page shows first. The build puts all CSS
   inline and keeps fonts out of it, so a page's first paint waits for nothing but the
   page. Then `src/purge-css.mjs` drops the rules a page cannot use. It keeps every name
-  that a script in the build has, so write class names in scripts whole.
+  that a script in the build has, so write class names in scripts whole. A `data-*`
+  attribute that a script only sets through `dataset.fooBar` needs its name,
+  `data-foo-bar`, in the page or a script too.
 - `public/_headers` sets how long browsers keep pages and hashed files. Cloudflare
   Pages applies it to every deployment, previews included.
 - `src/content/docs/` holds the pages as markdown. Each page sets `slug:`
