@@ -58,7 +58,7 @@
 			data-queue-key={getEpisodeKey(episode)}
 			data-ignore-swipe="true"
 			aria-label="Reorder {episode.title}, position {index +
-				1} of {count}. Use arrow keys to move."
+			1} of {count}. Use arrow keys to move."
 			onpointerdown={(event) => onstart(event, episode)}
 			onkeydown={nudge}
 			{@attach icon("grip-vertical")}

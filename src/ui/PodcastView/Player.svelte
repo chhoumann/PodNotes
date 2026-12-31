@@ -158,7 +158,8 @@
 <!-- Also when the frame goes, as when the next episode in the queue is audio. -->
 <svelte:document
 	onfullscreenchange={() =>
-		(isFullscreen = !!videoFrame && viewRoot.doc.fullscreenElement === videoFrame)}
+		(isFullscreen = !!videoFrame && viewRoot.doc.fullscreenElement === videoFrame)
+	}
 />
 
 {#snippet artwork()}
@@ -263,7 +264,8 @@
 							class="pn-fs"
 							aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
 							onclick={() =>
-								isFullscreen ? viewRoot.doc.exitFullscreen() : fullscreen()}
+								isFullscreen ? viewRoot.doc.exitFullscreen() : fullscreen()
+							}
 							{@attach icon(isFullscreen ? "minimize" : "maximize")}
 						></button>
 					</div>

@@ -50,7 +50,8 @@
 			onclick={() =>
 				pickFile(".opml", importOPML, {
 					tooLargeMessage: "That file is too large to be an OPML file.",
-				})}
+				})
+			}
 		>
 			<span {@attach icon("upload")}></span>Import OPML
 		</button>
@@ -99,9 +100,11 @@
 				<span class="txt">
 					<span class="t">{result.feed.title}</span>
 					<span class="s">
-						{#if result.via}<span class="pn-linkchip">
+						{#if result.via}
+							<span class="pn-linkchip">
 								<span {@attach icon("link")}></span>{result.via}
-							</span>{/if}{details(result)}
+							</span>
+						{/if}{details(result)}
 					</span>
 				</span>
 				<span class={["end", { added }]} {@attach icon(added ? "check" : "plus")}></span>

@@ -197,7 +197,8 @@
 			class={["pn-btn mod-cta pn-cap", { "is-done": added }]}
 			onclick={capture}
 		>
-			<span {@attach icon(added ? "check" : "clock-plus")}></span><span>
+			<span {@attach icon(added ? "check" : "clock-plus")}></span
+			><span>
 				{added ? "Added" : "Timestamp"}
 			</span>
 		</button>

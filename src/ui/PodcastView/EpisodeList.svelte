@@ -42,7 +42,8 @@
 							playedKey: entry.playedEpisodeKey,
 						}),
 						at,
-					)}
+					)
+				}
 			/>
 		{/each}
 	</div>

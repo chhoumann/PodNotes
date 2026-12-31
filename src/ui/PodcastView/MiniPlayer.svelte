@@ -53,9 +53,7 @@
 			<Cover src={episode.artworkUrl} title={episode.podcastName} tile={tileOf(episode)} />
 			<span class="pn-mini-txt">
 				<span class="pn-mini-t">{episode.title}</span>
-				<span class="pn-mini-s">
-					{sourceOf(episode)}{left}
-				</span>
+				<span class="pn-mini-s">{sourceOf(episode)}{left}</span>
 			</span>
 		</button>
 		{#if layout === "wide"}
