@@ -14,6 +14,7 @@ import { click } from "./journey/input";
 import { ui, type UiTarget } from "./journey/targets";
 
 import {
+	normalizeJourneyLayout,
 	restoreJourneyCache,
 	restoreJourneyWorkspace,
 	snapshotJourneyState,
@@ -41,6 +42,29 @@ test("refuses a restart with an extra window before closing the test vault", asy
 		);
 		await assertSingleWindow(obsidian);
 	}
+});
+
+test("opens the left sidebar at 280 px while Obsidian draws no frames", async () => {
+	const { obsidian } = getContext();
+	const gpu = await obsidian.dev.evalJson<number>(`(() => {
+		app.workspace.leftSplit.collapse();
+		return require("@electron/remote").app.getAppMetrics().find(({ type }) => type === "GPU").pid;
+	})()`);
+	const width = () =>
+		obsidian.dev.evalJson<number>(
+			"app.workspace.leftSplit.containerEl.getBoundingClientRect().width",
+		);
+	process.kill(gpu, "SIGSTOP");
+	try {
+		await normalizeJourneyLayout(obsidian);
+		expect(await width()).toBe(280);
+	} finally {
+		process.kill(gpu, "SIGCONT");
+	}
+	await obsidian.dev.evalJsonAsync(
+		"new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+	);
+	expect(await width(), "once frames resume").toBe(280);
 });
 
 test("restores the explorer runtime state and exact persisted core-plugin config", async () => {
