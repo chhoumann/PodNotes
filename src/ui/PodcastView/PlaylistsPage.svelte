@@ -26,9 +26,11 @@
 		type="button"
 		class="pn-bare pn-plrow"
 		onclick={() => navigation.go({ kind: "playlist", name: playlist.name })}
-		oncontextmenu={favorite
-			? undefined
-			: (event) => showMenu(playlistMenu(playlist.name, services), anchorOf(event))}
+		oncontextmenu={
+			favorite
+				? undefined
+				: (event) => showMenu(playlistMenu(playlist.name, services), anchorOf(event))
+		}
 	>
 		<span class={["pn-plicon", { "is-fav": favorite }]} {@attach icon(tile)}></span>
 		<span class="txt">

@@ -300,9 +300,21 @@
 	</div>
 </div>
 
-{#snippet text(value: string)}{#if needle}{#each pieces(value) as piece, i (i)}{#if i % 2}<mark>
+{#snippet text(value: string)}
+	{#if needle}
+		{#each pieces(value) as piece, i (i)}
+			{#if i % 2}
+				<mark>
 					{piece}
-				</mark>{:else}{piece}{/if}{/each}{:else}{value}{/if}{/snippet}
+				</mark>
+			{:else}
+				{piece}
+			{/if}
+		{/each}
+	{:else}
+		{value}
+	{/if}
+{/snippet}
 
 {#snippet head()}
 	{#if finding}
@@ -352,7 +364,8 @@
 		disabled={!note && !$online}
 		onclick={() => (note ? openNote(app, note) : saveTranscriptNote())}
 	>
-		<span class="pn-tx-icon" {@attach icon(note ? "file-text" : "file-plus")}></span><span>
+		<span class="pn-tx-icon" {@attach icon(note ? "file-text" : "file-plus")}></span
+		><span>
 			{note ? "Open note" : "Save as note"}
 		</span>
 	</button>

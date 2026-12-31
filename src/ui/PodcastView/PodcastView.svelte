@@ -177,7 +177,8 @@
 							aria-label="Podcast options"
 							aria-haspopup="menu"
 							onclick={(event) =>
-								showMenu(podcastMenu(key, services), anchorOf(event))}
+								showMenu(podcastMenu(key, services), anchorOf(event))
+							}
 							{@attach icon("more-horizontal")}
 						></button>
 					{:else if head.action === "local"}
@@ -205,7 +206,8 @@
 							aria-label="Playlist options"
 							aria-haspopup="menu"
 							onclick={(event) =>
-								showMenu(playlistMenu(name, services), anchorOf(event))}
+								showMenu(playlistMenu(name, services), anchorOf(event))
+							}
 							{@attach icon("more-horizontal")}
 						></button>
 					{/if}
@@ -215,7 +217,8 @@
 						class="pn-scroll"
 						{@attach restoreScroll(() => navigation.current.scrollTop)}
 						onscroll={(event) =>
-							navigation.rememberScroll(event.currentTarget.scrollTop)}
+							navigation.rememberScroll(event.currentTarget.scrollTop)
+						}
 					>
 						{#if head.pageTitle}
 							<div class="pn-title">

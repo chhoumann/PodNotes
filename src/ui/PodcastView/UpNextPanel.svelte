@@ -16,9 +16,8 @@
 {#snippet head()}
 	<span>
 		{count}
-		{count === 1 ? "episode" : "episodes"} · {formatMinutes(
-			secondsLeft($queue.episodes, $playedEpisodes),
-		)}
+		{count === 1 ? "episode" : "episodes"} ·
+		{formatMinutes(secondsLeft($queue.episodes, $playedEpisodes))}
 	</span>
 	<span class="pn-spacer"></span>
 	<button
