@@ -10,6 +10,7 @@ import {
 	podnotesShortCode,
 	podnotesStackedTables,
 } from "./src/podnotes-markdown.mjs";
+import { purgeCss } from "./src/purge-css.mjs";
 
 const siteUrl = "https://podnotes.obsidian.guide";
 
@@ -83,17 +84,21 @@ if (here && here.getBoundingClientRect().bottom > innerHeight - 24) pane.scrollT
 	],
 });
 
-/** The theme's components that this site replaces with its own from src/components. */
-const overrides = new Map(
-	["Head", "Header"].map((name) => [
-		`virtual:starlight/components/${name}`,
-		fileURLToPath(new URL(`./src/components/${name}.astro`, import.meta.url)),
-	]),
-);
+/**
+ * What this site uses in place of the theme's components: Starlight's own head, because the
+ * theme's preloads its code font on every page, and the header from src/components.
+ */
+const overrides = new Map([
+	["virtual:starlight/components/Head", "@astrojs/starlight/components/Head.astro"],
+	[
+		"virtual:starlight/components/Header",
+		fileURLToPath(new URL("./src/components/Header.astro", import.meta.url)),
+	],
+]);
 
 /**
  * Adds PodNotes' colors, headings, and screenshot styles to every page, after the theme's,
- * and swaps in its own head and header.
+ * and swaps in the overrides.
  * @type {import("astro").AstroIntegration}
  */
 const podnotesSite = {
@@ -133,6 +138,11 @@ const config = {
 	...theme,
 	// The first paint waits for the page alone, not for a second trip to fetch its CSS.
 	build: { inlineStylesheets: "always" },
+	// Small fonts stay files. As data URLs in the inline CSS they would hold up the first
+	// paint of every page, for letters that few pages show.
+	vite: {
+		build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
+	},
 	// src/pages/index.astro renders the home page. content/docs/index.md holds the same
 	// facts as text for /index.md, llms.txt, and search, and gives way to it.
 	prerenderConflictBehavior: "ignore",
@@ -149,7 +159,7 @@ const config = {
 			],
 		}),
 	},
-	integrations: [...(theme.integrations ?? []), podnotesSite],
+	integrations: [...(theme.integrations ?? []), podnotesSite, purgeCss],
 };
 
 export default config;
