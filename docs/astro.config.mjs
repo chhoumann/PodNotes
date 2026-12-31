@@ -10,6 +10,7 @@ import {
 	podnotesShortCode,
 	podnotesStackedTables,
 } from "./src/podnotes-markdown.mjs";
+import { purgeCss } from "./src/purge-css.mjs";
 
 const siteUrl = "https://podnotes.obsidian.guide";
 
@@ -128,6 +129,11 @@ const config = {
 	...theme,
 	// The first paint waits for the page alone, not for a second trip to fetch its CSS.
 	build: { inlineStylesheets: "always" },
+	// Small fonts stay files. As data URLs in the inline CSS they would hold up the first
+	// paint of every page, for letters that few pages show.
+	vite: {
+		build: { assetsInlineLimit: (file) => (file.endsWith(".woff2") ? false : undefined) },
+	},
 	// src/pages/index.astro renders the home page. content/docs/index.md holds the same
 	// facts as text for /index.md, llms.txt, and search, and gives way to it.
 	prerenderConflictBehavior: "ignore",
@@ -144,7 +150,7 @@ const config = {
 			],
 		}),
 	},
-	integrations: [...(theme.integrations ?? []), podnotesSite],
+	integrations: [...(theme.integrations ?? []), podnotesSite, purgeCss],
 };
 
 export default config;

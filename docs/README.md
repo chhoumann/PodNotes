@@ -17,14 +17,19 @@ standalone pnpm workspace with its own `pnpm-workspace.yaml` and
   plugins from `src/podnotes-markdown.mjs`.
 - `src/pages/index.astro` is the home page, with its styles in
   `src/styles/landing.css` and its working demo in `src/components/Demo.astro`.
-  `src/components/Header.astro` adds its **Docs** link to the theme's header.
   `src/content/docs/index.md` holds the same facts as text, for `/index.md` and
   `llms.txt`. When you change one, change the other.
 - `src/components/Head.astro` takes the place of the theme's head on every page. It
-  preloads the two fonts a page shows first and imports two stylesheets, which load
-  after the theme's: `src/styles/palette.css`, the site's colors and heading font, and
-  `src/styles/podnotes.css`, for screenshots and tables. The build puts all CSS inline,
-  so a page's first paint waits for nothing but the page.
+  imports two stylesheets, which load after the theme's: `src/styles/palette.css`, the
+  site's colors and heading font, and `src/styles/podnotes.css`, for screenshots and
+  tables.
+- `src/components/Header.astro` adds the home page's **Docs** link to the theme's
+  header, and preloads the two fonts every page shows first. The build puts all CSS
+  inline and keeps fonts out of it, so a page's first paint waits for nothing but the
+  page. Then `src/purge-css.mjs` drops the rules a page cannot use. It keeps every name
+  that a script in the build has, so write class names in scripts whole. A `data-*`
+  attribute that a script only sets through `dataset.fooBar` needs its name,
+  `data-foo-bar`, in the page or a script too.
 - `public/_headers` sets how long browsers keep pages and hashed files. Cloudflare
   Pages applies it to every deployment, previews included.
 - `src/content/docs/` holds the pages as markdown. Each page sets `slug:`

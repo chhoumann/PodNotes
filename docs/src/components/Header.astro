@@ -1,6 +1,12 @@
 ---
 // The shared theme's header, with a way into the docs on the home page, which shows no
 // sidebar. astro.config.mjs puts it in place of the theme's.
+//
+// It also preloads the two fonts that draw the text a reader sees first: the display font
+// sets every page's title. They are in the body because Chrome holds back the first paint
+// for a font that the head preloads, though the text has a fallback to show.
+import displayLatin from "@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2?url";
+import interLatin from "@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2?url";
 import ThemeHeader from "../obsidian-guide-theme/components/Header.astro";
 
 const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
@@ -8,3 +14,5 @@ const home = Boolean(Astro.locals.starlightRoute.entry.data.hero);
 
 <ThemeHeader />
 {home && <a class="pn-docs-link print:hidden" href="/getting-started/">Docs</a>}
+<link rel="preload" href={displayLatin} as="font" type="font/woff2" crossorigin />
+<link rel="preload" href={interLatin} as="font" type="font/woff2" crossorigin />

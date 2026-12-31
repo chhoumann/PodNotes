@@ -16,8 +16,10 @@
 	--pn-inset: max(var(--pn-gutter), calc((100% - var(--pn-wide)) / 2));
 	--sl-mobile-toc-height: 0rem;
 	--sl-content-inline-start: 0rem;
-	/* The hero runs to the window's edge. */
+	/* The hero runs to the window's edge. The scrollbar is there from the first paint, because
+	 * the page paints before it is tall enough to scroll. */
 	scrollbar-gutter: auto;
+	overflow-y: scroll;
 }
 @media (min-width: 50rem) {
 	:root[data-has-hero] {
@@ -806,9 +808,10 @@ pn-demo {
 		right: -20rem;
 		opacity: 0.6;
 	}
-	/* The player on top, and the line it writes below. */
+	/* The player on top, and the line it writes below. The note comes first in the page, so
+	 * the player's height is set for it to paint in place while the player still loads. */
 	.pn-window {
-		grid-template: auto 14.5rem / minmax(0, 1fr);
+		grid-template: minmax(calc(21.125rem + 1px), auto) 14.5rem / minmax(0, 1fr);
 		margin-inline: 0.75rem;
 	}
 	.pn-window > .pn-tabs,
